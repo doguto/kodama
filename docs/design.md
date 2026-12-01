@@ -68,7 +68,8 @@ struct Node {
 | --- | --- |
 | `status_` | 各ノードの直近の状態。実質的に意味を持つのは Running かどうか |
 | `cursor_` | 制御ノードが再開する子の添字（0 = なし）。ルートは添字0なので、子の添字と衝突しない |
-| `aux_` | Repeat・Retry の回数、Delay の待ち終わりフラグ |
+| `loop_count_` | Repeat・Retry が完了させた回数 |
+| `delay_done_` | Delay の待ち時間が終わったか |
 | `deadline_` | Timeout・Delay の期限 |
 | `dirty_` / `prefix_end_` | Reactive の差分評価用（後述） |
 | `memo_*` | 純粋な葉ノードのキャッシュ（後述） |
@@ -157,7 +158,7 @@ struct Approach : Leaf {
 | `ReactiveSequence` / `ReactiveFallback` | 毎 tick 先頭から評価し直す。実行中の子が変わったら前の子を halt、途中で止まったら実行中の子を halt。差分評価あり（後述） |
 | `Parallel` | 全部の子を tick する。完了した子は次から tick しない。成功数が `param`、失敗数が `param2` に達したら残りを halt して終了 |
 | `Inverter` / `ForceSuccess` / `ForceFailure` | 結果を反転・固定する。Running はそのまま |
-| `KeepRunning` | 子が Success なら Running を返し続ける（KeepRunningUntilFailure） |
+| `KeepRunningUntilFailure` | 子が Success なら Running を返し続ける。Failure で終了 |
 | `Repeat` / `Retry` | 1回の tick の中で、子が Running を返すか規定回数に達するまでループする。`-1` で無限 |
 | `Timeout` | 入ったときに期限を決める。子が Running のまま期限を過ぎたら、子を halt して Failure |
 | `Delay` | `param` ミリ秒のあいだ Running を返してから、子を実行する |

@@ -218,6 +218,29 @@ int main() {
     CHECK(bb->slot<int>("x")->watchers.empty());
     bb->set("x", 2);  // must not touch freed memory (ASan)
   }
+  // 12. Delay: Running until the wait is over, then runs the child once
+  {
+    S.clear(); Tree t;
+    t.begin(Kind::Delay, 20); t.leaf(R, "S", {}); t.end(); t.finalize();
+    S[0]->f = [] { return Status::Success; };
+    CHECK(t.tick() == Status::Running);
+    CHECK(S[0]->ticks == 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    CHECK(t.tick() == Status::Success);
+    CHECK(S[0]->ticks == 1);
+    CHECK(t.tick() == Status::Running);  // re-entry starts a new wait
+    CHECK(S[0]->ticks == 1);
+  }
+  // 13. KeepRunningUntilFailure
+  {
+    S.clear(); Tree t;
+    t.begin(Kind::KeepRunningUntilFailure); t.leaf(R, "S", {}); t.end(); t.finalize();
+    int k = 0;
+    S[0]->f = [&] { return ++k < 3 ? Status::Success : Status::Failure; };
+    CHECK(t.tick() == Status::Running);
+    CHECK(t.tick() == Status::Running);
+    CHECK(t.tick() == Status::Failure);
+  }
   std::printf(g_fail ? "%d FAILED\n" : "all tests passed\n", g_fail);
   return g_fail != 0;
 }

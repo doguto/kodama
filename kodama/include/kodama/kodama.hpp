@@ -271,7 +271,7 @@ enum class Kind : uint8_t {
   Retry,           // param = attempts (-1 inf)
   Timeout,         // param = msec
   Delay,           // param = msec
-  KeepRunning,     // KeepRunningUntilFailure
+  KeepRunningUntilFailure,
   Leaf,
 };
 
@@ -362,7 +362,8 @@ class Tree {
     if (nodes_.empty()) throw Error("empty tree");
     status_.assign(nodes_.size(), Status::Idle);
     cursor_.assign(nodes_.size(), 0);
-    aux_.assign(nodes_.size(), 0);
+    loop_count_.assign(nodes_.size(), 0);
+    delay_done_.assign(nodes_.size(), 0);
     deadline_.assign(nodes_.size(), {});
     memo_valid_.assign(leaves_.size(), 0);
     memo_status_.assign(leaves_.size(), Status::Idle);
@@ -416,7 +417,7 @@ class Tree {
       case Kind::Retry: return "Retry";
       case Kind::Timeout: return "Timeout";
       case Kind::Delay: return "Delay";
-      case Kind::KeepRunning: return "KeepRunningUntilFailure";
+      case Kind::KeepRunningUntilFailure: return "KeepRunningUntilFailure";
       case Kind::Leaf: return "Leaf";
     }
     return "?";
@@ -437,9 +438,9 @@ class Tree {
     Status s;
     switch (n.kind) {
       case Kind::Leaf: s = exec_leaf(n.leaf); break;
-      case Kind::Sequence: s = exec_seq(i, /*memory*/ false, Status::Success, Status::Failure); break;
-      case Kind::SequenceWithMemory: s = exec_seq(i, true, Status::Success, Status::Failure); break;
-      case Kind::Fallback: s = exec_seq(i, false, Status::Failure, Status::Success); break;
+      case Kind::Sequence: s = exec_ordered(i, /*memory*/ false, Status::Success, Status::Failure); break;
+      case Kind::SequenceWithMemory: s = exec_ordered(i, true, Status::Success, Status::Failure); break;
+      case Kind::Fallback: s = exec_ordered(i, false, Status::Failure, Status::Success); break;
       case Kind::ReactiveSequence: s = exec_reactive(i, Status::Success, Status::Failure); break;
       case Kind::ReactiveFallback: s = exec_reactive(i, Status::Failure, Status::Success); break;
       case Kind::Parallel: s = exec_parallel(i); break;
@@ -459,7 +460,7 @@ class Tree {
         if (s != Status::Running) s = Status::Failure;
         break;
       }
-      case Kind::KeepRunning: {
+      case Kind::KeepRunningUntilFailure: {
         s = exec(first_child(i));
         if (s == Status::Success) s = Status::Running;
         break;
@@ -478,11 +479,11 @@ class Tree {
       case Kind::Delay: {
         if (status_[i] != Status::Running) {
           deadline_[i] = ctx_.now() + std::chrono::milliseconds(n.param);
-          aux_[i] = 0;
+          delay_done_[i] = 0;
         }
-        if (!aux_[i]) {
+        if (!delay_done_[i]) {
           if (ctx_.now() < deadline_[i]) { s = Status::Running; break; }
-          aux_[i] = 1;
+          delay_done_[i] = 1;
         }
         s = exec(first_child(i));
         break;
@@ -512,7 +513,7 @@ class Tree {
   }
 
   // Sequence (cont=Success, stop=Failure) / Fallback (cont=Failure, stop=Success)
-  Status exec_seq(uint32_t i, bool memory, Status cont, Status stop) {
+  Status exec_ordered(uint32_t i, bool memory, Status cont, Status stop) {
     uint32_t c = cursor_[i] ? cursor_[i] : first_child(i);
     const uint32_t end = nodes_[i].end;
     while (c < end) {
@@ -587,14 +588,14 @@ class Tree {
   Status exec_loop(uint32_t i) {
     const Node& n = nodes_[i];
     const bool repeat = n.kind == Kind::Repeat;
-    if (status_[i] != Status::Running) aux_[i] = 0;
+    if (status_[i] != Status::Running) loop_count_[i] = 0;
     for (;;) {
       Status s = exec(first_child(i));
       if (s == Status::Running) return s;
       if (repeat ? s == Status::Failure : s == Status::Success) return s;
-      ++aux_[i];
+      ++loop_count_[i];
       status_[first_child(i)] = Status::Idle;
-      if (n.param >= 0 && aux_[i] >= n.param) return repeat ? Status::Success : Status::Failure;
+      if (n.param >= 0 && loop_count_[i] >= n.param) return repeat ? Status::Success : Status::Failure;
     }
   }
 
@@ -647,7 +648,7 @@ class Tree {
     for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c)) children++;
     switch (n.kind) {
       case Kind::Inverter: case Kind::ForceSuccess: case Kind::ForceFailure: case Kind::Repeat:
-      case Kind::Retry: case Kind::Timeout: case Kind::Delay: case Kind::KeepRunning:
+      case Kind::Retry: case Kind::Timeout: case Kind::Delay: case Kind::KeepRunningUntilFailure:
         if (children != 1) throw Error(names_[i] + ": decorator needs exactly 1 child");
         break;
       case Kind::Leaf: break;
@@ -662,7 +663,8 @@ class Tree {
   std::vector<std::unique_ptr<Leaf>> leaves_;
   std::vector<Status> status_;
   std::vector<uint32_t> cursor_;
-  std::vector<int64_t> aux_;
+  std::vector<int64_t> loop_count_;  // Repeat / Retry: completed cycles
+  std::vector<uint8_t> delay_done_;  // Delay: wait finished, child is running
   std::vector<Clock::time_point> deadline_;
   // memoization of pure leaves
   std::vector<uint8_t> memo_valid_;
