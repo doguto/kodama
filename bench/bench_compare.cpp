@@ -184,9 +184,10 @@ int main() {
                   [&](const char* id, const std::string& port, const std::string& val) {
                     if (port.empty()) b.leaf(R, id, {}); else b.leaf(R, id, { { port, val } }); });
     b.finalize();
-    std::printf("# robocon tree nodes: kodama=%zu\n", b.size());
+    
 
-    auto dist = [&](auto&& tickf, auto&& sensorf, const char* name) {
+    struct Dist { double mean, p50, p99, p999, max, allocs; };
+    auto dist = [&](auto&& tickf, auto&& sensorf) -> Dist {
       const int N = 200000;
       std::vector<double> v; v.reserve(N);
       long long a0 = g_allocs;
@@ -201,13 +202,18 @@ int main() {
       std::sort(v.begin(), v.end());
       auto q = [&](double p) { return v[std::min<size_t>(v.size() - 1, size_t(p * v.size()))]; };
       double mean = 0; for (double x : v) mean += x; mean /= v.size();
-      std::printf("robocon,%s,mean=%.0f,p50=%.0f,p99=%.0f,p99.9=%.0f,max=%.0f,allocs/tick=%.2f\n", name, mean, q(0.5), q(0.99), q(0.999), v.back(), al);
-      std::fflush(stdout);
+      return { mean, q(0.5), q(0.99), q(0.999), v.back(), al };
     };
     std::vector<std::string> keys; for (int i = 0; i < 20; i++) keys.push_back("c" + std::to_string(i));
     std::vector<kodama::Slot<int>*> slots; for (auto& k : keys) slots.push_back(b.blackboard().slot<int>(k));
-    dist([&] { a.tickExactlyOnce(); }, [&](int i) { bbA->set(keys[i / 10 % 20], 1 + (i / 10) % 2); }, "btcpp");
-    dist([&] { b.tick(); }, [&](int i) { auto* sl = slots[i / 10 % 20]; sl->value = 1 + (i / 10) % 2; sl->bump(); }, "kodama");
+    Dist da = dist([&] { a.tickExactlyOnce(); }, [&](int i) { bbA->set(keys[i / 10 % 20], 1 + (i / 10) % 2); });
+    Dist db = dist([&] { b.tick(); }, [&](int i) { auto* sl = slots[i / 10 % 20]; sl->value = 1 + (i / 10) % 2; sl->bump(); });
+    const int nn = (int)b.size();
+    row("robocon_latency", "mean", nn, M{ da.mean, da.allocs }, M{ db.mean, db.allocs });
+    row("robocon_latency", "p50", nn, M{ da.p50, da.allocs }, M{ db.p50, db.allocs });
+    row("robocon_latency", "p99", nn, M{ da.p99, da.allocs }, M{ db.p99, db.allocs });
+    row("robocon_latency", "p99.9", nn, M{ da.p999, da.allocs }, M{ db.p999, db.allocs });
+    row("robocon_latency", "max", nn, M{ da.max, da.allocs }, M{ db.max, db.allocs });
   }
   return 0;
 }

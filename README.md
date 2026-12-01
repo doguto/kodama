@@ -13,16 +13,9 @@ ROBOSTEP 向けの高速な Behavior Tree ライブラリ。BehaviorTree.CPP の
 
 ## BehaviorTree.CPP との比較
 
-同じマシン・同じバイナリで計測（クラウド VM、2 vCPU）。生データは [`docs/bench_results_2026-12-01.csv`](docs/bench_results_2026-12-01.csv)。
+![Tick latency on a robocon-like tree](bench/results/robocon_latency.svg)
 
-| ケース | BT.CPP 4.11.1 | kodama |
-| --- | --- | --- |
-| Noop 1個 | 183 ns | 6 ns |
-| Sequence + Noop×1024 | 260 μs | 8.3 μs |
-| ReactiveSequence 純粋な条件×256（入力に変化なし） | 76 μs | 11 ns |
-| `getInput`（リテラル） | 273 ns・確保1回 | 5 ns・確保0回 |
-| `Timeout` | 7.6 μs・確保4回 | 39 ns |
-| ロボコン想定のツリー 67ノード（p99） | 27.5 μs | 212 ns |
+ロボコン想定のツリー（67ノード、Reactive 条件30個、センサ値が10 tick に1回変わる）を20万 tick 回したときの1 tick あたりの時間。クラウド VM（2 vCPU）で、同じバイナリ内で両方を計測した。ほかのケースを含む全結果は [`bench/results/latest.csv`](bench/results/latest.csv)。
 
 ## ビルド
 
@@ -34,7 +27,15 @@ cmake -S kodama -B build && cmake --build build && ctest --test-dir build
 colcon build --packages-select kodama
 ```
 
-BehaviorTree.CPP との比較ベンチは `-DKODAMA_BUILD_BENCHMARKS=ON`（`behaviortree_cpp` が必要）。
+## ベンチマーク
+
+`bench/` に BehaviorTree.CPP との比較ベンチがある（`behaviortree_cpp` が必要）。
+
+```bash
+cmake -S bench -B build-bench && cmake --build build-bench
+./build-bench/bench_compare > bench/results/latest.csv
+python3 bench/plot.py bench/results/latest.csv bench/results/robocon_latency.svg
+```
 
 ## 使い方
 

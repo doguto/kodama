@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.16)
+project(kodama_bench LANGUAGES CXX)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+set(KODAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../kodama ${CMAKE_CURRENT_BINARY_DIR}/kodama)
+
+find_package(behaviortree_cpp REQUIRED)
+
+add_executable(bench_compare bench_compare.cpp)
+target_link_libraries(bench_compare PRIVATE kodama::kodama BT::behaviortree_cpp)
+target_compile_definitions(bench_compare PRIVATE NDEBUG)
