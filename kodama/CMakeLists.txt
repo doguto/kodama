@@ -13,7 +13,6 @@ add_library(kodama
   src/analysis.cpp
   src/builder.cpp
   src/executor.cpp
-  src/reloadable_tree.cpp
   src/inbox.cpp
   src/invalidation.cpp
   src/kind.cpp
@@ -39,7 +38,7 @@ include(cmake/kodamaTrees.cmake)
 
 if(KODAMA_BUILD_TESTS)
   enable_testing()
-  foreach(t builder ports executor threading tree_file reloadable_tree)
+  foreach(t builder ports executor threading tree_file)
     add_executable(kodama_test_${t} test/test_${t}.cpp)
     target_link_libraries(kodama_test_${t} PRIVATE kodama)
     target_compile_options(kodama_test_${t} PRIVATE -Wall -Wextra)
@@ -49,7 +48,6 @@ if(KODAMA_BUILD_TESTS)
   target_link_libraries(kodama_test_reference_fuzz PRIVATE kodama)
   add_test(NAME reference_fuzz COMMAND kodama_test_reference_fuzz 2000)
   target_compile_definitions(kodama_test_tree_file PRIVATE KODAMA_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test")
-  target_compile_definitions(kodama_test_reloadable_tree PRIVATE KODAMA_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test")
 
   add_test(NAME check_ok COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/robot.xml)
   add_test(NAME check_bad COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/broken.xml)

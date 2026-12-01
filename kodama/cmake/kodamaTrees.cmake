@@ -1,6 +1,6 @@
 # kodama_check_trees(<target> FILES <a.xml> ...)
 #   ビルド時に定義ファイルの構文と構造を検査する。誤りがあれば <target> のビルドが失敗する。
-#   ファイルは実行時に TreeFile / ReloadableTree で読む（インストールは呼び出し側で行う）。
+#   ファイルは実行時に TreeFile で読む（インストールは呼び出し側で行う）。
 function(kodama_check_trees target)
   cmake_parse_arguments(A "" "" "FILES" ${ARGN})
   if(NOT A_FILES)

@@ -61,7 +61,6 @@ flowchart BT
   facade["Tree<br/>（tree.hpp）"]
   xml["xml<br/>XML パーサ"]
   file["TreeFile<br/>（定義ファイル）"]
-  hot["ReloadableTree"]
   bb --> core
   node --> bb
   tree --> node
@@ -70,7 +69,6 @@ flowchart BT
   facade --> rt
   file --> tree
   file --> xml
-  hot --> facade
 ```
 
 | ファイル | 責務 |
@@ -99,7 +97,6 @@ flowchart BT
 | `runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
 | `trace/tracer.hpp` | 状態変化の通知先 `Tracer` |
 | `tree.hpp` | `Tree`：`TreeDef` から作る実行インスタンス。上の部品を束ねる窓口 |
-| `reloadable_tree.hpp` | `ReloadableTree`：定義ファイルから `Tree` を作り、作り直せる（ホットリロードは任意） |
 
 ### 定義とインスタンス
 
@@ -108,18 +105,18 @@ flowchart BT
 
 葉の純粋さと読むスロットは、葉を生成するまで分からない。だから、それに依存する解析（ガード部分・キャッシュの配置・watchers への登録）は、`TreeDef` ではなく `Tree` の生成時に行う。
 
-ホットリロードは「定義ファイルから `TreeDef` を作り直して、`Tree` を作り直す」で済むように、この分け方にしている。
+定義の読み直しは「定義ファイルから `TreeDef` を作り直して、`Tree` を作り直す」で済む。
 
 ### 定義ファイル
 
 ```mermaid
 flowchart LR
-  x["trees.xml"] --> p["xml::parse"] --> l["TreeFile<br/>SubTree 展開・キーの付け替え"] --> b["TreeBuilder → analyze"] --> d["TreeDef"] --> t["ReloadableTree / Tree"]
+  x["trees.xml"] --> p["xml::parse"] --> l["TreeFile<br/>SubTree 展開・キーの付け替え"] --> b["TreeBuilder → analyze"] --> d["TreeDef"] --> t["Tree"]
 ```
 
 - **SubTree の展開**：呼び出しごとに `Scope`（引数の表・`_autoremap`・非公開キーの接頭辞）を作り、葉の属性の `{key}` をここで書き換える。`{@key}` は根、引数にあれば呼び出し側で解決済みの値、`_autoremap` なら呼び出し側に委ね、どれでもなければ `呼び出し名#n/key`。展開後は普通のツリーなので、実行系は SubTree を知らない。ノード名は `Approach/Copy` のように呼び出しの経路を付ける
 - **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick は同じ `TreeDef` を動かすので速さは変わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
-- **ホットリロード（`watch`）**：tick の頭で 200ms 間引きで更新時刻を見て、変わっていれば新しい `Tree` を作り、成功したら古い方を halt して差し替える。実行中のノードの状態は引き継がない。間引きのための時刻読みで tick が数十 ns 増えるので、既定では無効
+- **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
 - **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文と構造を検査する。葉の種別が登録済みかどうかは `Registry` が実行時にしか分からないので、`Tree` の生成時に検査する
 
 ## データ構造
