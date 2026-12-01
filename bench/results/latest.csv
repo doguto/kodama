@@ -1,0 +1,33 @@
+group,label,n,btcpp_ns,btcpp_allocs,kodama_ns,kodama_allocs,speedup
+width,Sequence+Noop,1,370.2,0.00,11.0,0.00,33.5x
+width,Sequence+Noop,16,3077.4,0.00,90.6,0.00,34.0x
+width,Sequence+Noop,256,41440.1,0.00,1549.8,0.00,26.7x
+width,Sequence+Noop,1024,171544.3,0.00,5587.3,0.00,30.7x
+depth,nested_Sequence,1,368.2,0.00,9.8,0.00,37.7x
+depth,nested_Sequence,16,3066.7,0.00,95.8,0.00,32.0x
+depth,nested_Sequence,64,14897.2,0.00,408.6,0.00,36.5x
+depth,nested_Sequence,200,46370.1,0.00,1371.6,0.00,33.8x
+depth_running,nested_Sequence_RUNNING,1,222.6,0.00,10.4,0.00,21.5x
+depth_running,nested_Sequence_RUNNING,64,7630.1,0.00,372.8,0.00,20.5x
+depth_running,nested_Sequence_RUNNING,200,23722.4,0.00,1232.2,0.00,19.3x
+running_conds,Sequence,1,222.2,0.00,9.4,0.00,23.7x
+running_conds,ReactiveSequence(pure,memo),1,467.1,0.00,9.5,0.00,49.2x
+running_conds,ReactiveSequence(impure),1,464.6,0.00,15.7,0.00,29.6x
+running_conds,Sequence,16,222.6,0.00,9.4,0.00,23.6x
+running_conds,ReactiveSequence(pure,memo),16,4206.9,0.00,10.5,0.00,402.1x
+running_conds,ReactiveSequence(impure),16,4150.5,0.00,76.8,0.00,54.1x
+running_conds,Sequence,64,252.3,0.00,9.3,0.00,27.1x
+running_conds,ReactiveSequence(pure,memo),64,16548.6,0.00,10.7,0.00,1547.1x
+running_conds,ReactiveSequence(impure),64,16985.6,0.00,259.0,0.00,65.6x
+running_conds,Sequence,256,224.1,0.00,9.8,0.00,22.9x
+running_conds,ReactiveSequence(pure,memo),256,65266.4,0.00,9.9,0.00,6619.7x
+running_conds,ReactiveSequence(impure),256,73791.7,0.00,1171.4,0.00,63.0x
+leaf,Noop,1,175.8,0.00,4.8,0.00,36.6x
+leaf,ReadInt {k},1,249.4,0.00,5.1,0.00,49.2x
+leaf,ReadInt literal,1,237.7,1.00,5.7,0.00,41.4x
+leaf,Timeout(Noop),1,6152.4,4.00,36.0,0.00,170.7x
+robocon_latency,mean,67,8870.5,0.00,76.1,0.00,116.5x
+robocon_latency,p50,67,8195.0,0.00,57.0,0.00,143.8x
+robocon_latency,p99,67,22695.0,0.00,210.0,0.00,108.1x
+robocon_latency,p99.9,67,40470.0,0.00,411.0,0.00,98.5x
+robocon_latency,max,67,2134452.0,0.00,84603.0,0.00,25.2x

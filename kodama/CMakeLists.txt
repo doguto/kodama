@@ -2,7 +2,6 @@ cmake_minimum_required(VERSION 3.16)
 project(kodama VERSION 0.1.0 LANGUAGES CXX)
 
 option(KODAMA_BUILD_TESTS "Build kodama tests" ON)
-option(KODAMA_BUILD_BENCHMARKS "Build benchmarks against BehaviorTree.CPP (needs behaviortree_cpp)" OFF)
 
 # header-only core: no ROS dependency
 add_library(kodama INTERFACE)
@@ -22,12 +21,6 @@ if(KODAMA_BUILD_TESTS)
   add_test(NAME kodama_test_core COMMAND kodama_test_core)
 endif()
 
-if(KODAMA_BUILD_BENCHMARKS)
-  find_package(behaviortree_cpp REQUIRED)
-  add_executable(kodama_bench_compare bench/bench_compare.cpp)
-  target_link_libraries(kodama_bench_compare PRIVATE kodama BT::behaviortree_cpp)
-  target_compile_options(kodama_bench_compare PRIVATE -O2)
-endif()
 
 include(GNUInstallDirs)
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
