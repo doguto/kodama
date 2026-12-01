@@ -10,7 +10,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FixedLocator, NullLocator
+import matplotlib.patches
+import matplotlib.ticker
 
 BTCPP = "#f47230"   # categorical slot 2
 KODAMA = "#257de0"  # categorical slot 1
@@ -33,44 +34,42 @@ def main(src: str, dst: str) -> None:
     nodes = rows[0]["n"]
 
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 11, "svg.fonttype": "none"})
-    fig, ax = plt.subplots(figsize=(8, 3.2), dpi=100)
+    fig, ax = plt.subplots(figsize=(8, 3.8), dpi=100)
     fig.patch.set_facecolor("#ffffff")
 
-    ys = list(range(len(order)))[::-1]
-    for y, label in zip(ys, order):
-        a = float(data[label]["btcpp_ns"])
-        b = float(data[label]["kodama_ns"])
-        ax.plot([b, a], [y, y], color=AXIS, lw=2, zorder=1, solid_capstyle="round")
-        ax.scatter([a], [y], s=110, color=BTCPP, zorder=3, edgecolors="#ffffff", linewidths=2)
-        ax.scatter([b], [y], s=110, color=KODAMA, zorder=3, edgecolors="#ffffff", linewidths=2)
-        ax.annotate(fmt(a), (a, y), xytext=(0, 11), textcoords="offset points", ha="center", va="bottom", color=INK, fontsize=10)
-        ax.annotate(fmt(b), (b, y), xytext=(0, 11), textcoords="offset points", ha="center", va="bottom", color=INK, fontsize=10)
-        ax.annotate(f"{a / b:.0f}× faster", (a, y), xytext=(14, 0), textcoords="offset points", ha="left", va="center", color=INK2, fontsize=10)
+    w = 0.36
+    gap = 0.02  # surface gap between the two bars of a group
+    xs = range(len(order))
+    for x, label in zip(xs, order):
+        a = float(data[label]["btcpp_ns"]) / 1000
+        b = float(data[label]["kodama_ns"]) / 1000
+        ax.bar(x - w / 2 - gap / 2, a, w, color=BTCPP, zorder=2)
+        ax.bar(x + w / 2 + gap / 2, b, w, color=KODAMA, zorder=2)
+        ax.annotate(fmt(a * 1000), (x - w / 2 - gap / 2, a), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom", color=INK, fontsize=10)
+        ax.annotate(fmt(b * 1000), (x + w / 2 + gap / 2, b), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom", color=INK, fontsize=10)
+        ax.annotate(f"{a / b:.0f}× faster", (x + w / 2 + gap / 2, b), xytext=(0, 20), textcoords="offset points", ha="center", va="bottom", color=INK2, fontsize=9)
 
-    ax.set_xscale("log")
-    ax.set_xlim(20, 400000)
-    ticks = [10**k for k in range(2, 6)]
-    ax.xaxis.set_major_locator(FixedLocator(ticks))
-    ax.xaxis.set_minor_locator(NullLocator())
-    ax.set_xticklabels(["100 ns", "1 μs", "10 μs", "100 μs"], color=INK2)
-    ax.set_yticks(ys)
-    ax.set_yticklabels(order, color=INK)
-    ax.set_ylim(-0.6, len(order) - 0.3)
-    ax.tick_params(length=0)
-    ax.grid(axis="x", color=GRID, lw=1)
+    top = max(float(data[l]["btcpp_ns"]) for l in order) / 1000
+    ax.set_ylim(0, top * 1.18)
+    ax.set_xticks(list(xs))
+    ax.set_xticklabels(order, color=INK)
+    ax.tick_params(axis="x", length=0)
+    ax.tick_params(axis="y", length=0, colors=INK2)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g} μs"))
+    ax.grid(axis="y", color=GRID, lw=1)
     ax.set_axisbelow(True)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(AXIS)
-    ax.set_xlabel("tick latency (log scale, lower is better)", color=INK2, fontsize=10)
+    ax.set_ylabel("tick latency (lower is better)", color=INK2, fontsize=10)
 
     fig.suptitle(f"Tick latency on a robocon-like tree ({nodes} nodes, 200k ticks)", x=0.02, ha="left", color=INK, fontsize=12, y=0.98)
     handles = [
-        plt.Line2D([], [], marker="o", ls="", color=KODAMA, markersize=9, label="kodama"),
-        plt.Line2D([], [], marker="o", ls="", color=BTCPP, markersize=9, label="BehaviorTree.CPP 4.11.1"),
+        matplotlib.patches.Patch(color=BTCPP, label="BehaviorTree.CPP 4.11.1"),
+        matplotlib.patches.Patch(color=KODAMA, label="kodama"),
     ]
     fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.02, 0.9), ncol=2, frameon=False, labelcolor=INK2, fontsize=10, handletextpad=0.3, columnspacing=1.5)
-    fig.subplots_adjust(left=0.08, right=0.97, top=0.72, bottom=0.17)
+    fig.subplots_adjust(left=0.11, right=0.98, top=0.76, bottom=0.09)
     fig.savefig(dst)
     print("wrote", dst)
 
