@@ -64,10 +64,13 @@ int main() {
     write(q, "<kodama><Tree id='A'><S/></Tree></kodama>", 0);
     Fixture g;
     HotTree h2([&] { return TreeFile::load(q.string()).main(); }, q.string(), g.R);
+    int halts = 0;
     g.S[0]->f = [] { return Status::Running; };
+    g.S[0]->h = [&] { halts++; };  // 差し替え後は古い葉が破棄されるので、外で数える
     CHECK(h2.tick() == Status::Running);
     CHECK(h2.reload());
-    CHECK(g.S[0]->halts == 1);
+    CHECK(halts == 1);
+    CHECK(g.S.size() == 2);
     fs::remove(q);
   }
 
