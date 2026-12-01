@@ -4,7 +4,7 @@
 
 ## 目的と前提
 
-- ROBOSTEP のロボット向けの Behavior Tree。BehaviorTree.CPP（以下 BT.CPP）との互換性は考えない
+- 汎用的なロボット向けの Behavior Tree。BehaviorTree.CPP（以下 BT.CPP）との互換性は考えない
 - 実行環境は Linux PC + ROS 2 Jazzy（Ubuntu 24.04 / GCC 13）。C++20
 - 1 tick のコストを、制御周期（〜1kHz）に対して無視できる大きさにする
 - Groot2 互換は捨てる。可視化は自前で用意する
@@ -221,7 +221,7 @@ while (rclcpp::ok()) {
 | Sequence + Noop×1024 | 172 μs | 5.6 μs |
 | ReactiveSequence 純粋な条件×256 | 65 μs | 10 ns |
 | ReactiveSequence 純粋でない条件×256 | 74 μs | 1.2 μs |
-| ロボコン想定ツリー 67ノード p50 / p99 / p99.9 | 8.2 / 22.7 / 40.5 μs | 57 / 210 / 411 ns |
+| 典型的なロボットのツリー 67ノード p50 / p99 / p99.9 | 8.2 / 22.7 / 40.5 μs | 57 / 210 / 411 ns |
 
 ノード1個あたりは約5〜8ns。1 tick の最低コストは数 ns（時刻を使わない場合）。
 

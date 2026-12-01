@@ -3,7 +3,7 @@
 <package format="3">
   <name>kodama</name>
   <version>0.1.0</version>
-  <description>Fast behavior tree core for ROBOSTEP robots (no ROS dependency)</description>
+  <description>Fast behavior tree core for robots (no ROS dependency)</description>
   <maintainer email="kuto@example.com">Kuto</maintainer>
   <license>TBD</license>
 
