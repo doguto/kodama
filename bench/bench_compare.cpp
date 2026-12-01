@@ -58,6 +58,23 @@ Registry& R() {
 }
 }  // namespace rb
 
+
+// builder + instance in one object, to keep the scenarios below short
+struct KTree {
+  explicit KTree(const kodama::Registry& r) : reg(r) {}
+  void begin(kodama::Kind k, int32_t p = 0, int32_t p2 = 0) { b.begin(k, p, p2); }
+  void end() { b.end(); }
+  void leaf(const kodama::Registry&, const std::string& type, kodama::Attrs attrs) { b.leaf(type, std::move(attrs)); }
+  void finalize() { t = std::make_unique<kodama::Tree>(b.build(), reg, bb); }
+  kodama::Status tick() { return t->tick(); }
+  kodama::Blackboard& blackboard() { return *bb; }
+  size_t size() const { return t->size(); }
+  const kodama::Registry& reg;
+  kodama::TreeBuilder b;
+  std::shared_ptr<kodama::Blackboard> bb = std::make_shared<kodama::Blackboard>();
+  std::unique_ptr<kodama::Tree> t;
+};
+
 // ---------------- measurement
 struct M { double ns, allocs; };
 template <class F> M measure(F&& f) {
@@ -110,17 +127,17 @@ int main() {
 
   for (int n : { 1, 16, 256, 1024 }) {
     auto a = F.createTreeFromText(wrap("<Sequence>" + rep("<Noop/>", n) + "</Sequence>"));
-    kodama::Tree b; b.begin(kodama::Kind::Sequence); for (int i = 0; i < n; i++) b.leaf(R, "Noop", {}); b.end(); b.finalize();
+    KTree b(R); b.begin(kodama::Kind::Sequence); for (int i = 0; i < n; i++) b.leaf(R, "Noop", {}); b.end(); b.finalize();
     row("width", "Sequence+Noop", n, measure([&] { a.tickExactlyOnce(); }), measure([&] { b.tick(); }));
   }
   for (int d : { 1, 16, 64, 200 }) {
     auto a = F.createTreeFromText(wrap(rep("<Sequence>", d) + "<Noop/>" + rep("</Sequence>", d)));
-    kodama::Tree b; for (int i = 0; i < d; i++) b.begin(kodama::Kind::Sequence); b.leaf(R, "Noop", {}); for (int i = 0; i < d; i++) b.end(); b.finalize();
+    KTree b(R); for (int i = 0; i < d; i++) b.begin(kodama::Kind::Sequence); b.leaf(R, "Noop", {}); for (int i = 0; i < d; i++) b.end(); b.finalize();
     row("depth", "nested_Sequence", d, measure([&] { a.tickExactlyOnce(); }), measure([&] { b.tick(); }));
   }
   for (int d : { 1, 64, 200 }) {
     auto a = F.createTreeFromText(wrap(rep("<Sequence>", d) + "<Running/>" + rep("</Sequence>", d)));
-    kodama::Tree b; for (int i = 0; i < d; i++) b.begin(kodama::Kind::Sequence); b.leaf(R, "Running", {}); for (int i = 0; i < d; i++) b.end(); b.finalize();
+    KTree b(R); for (int i = 0; i < d; i++) b.begin(kodama::Kind::Sequence); b.leaf(R, "Running", {}); for (int i = 0; i < d; i++) b.end(); b.finalize();
     a.tickExactlyOnce(); b.tick();
     row("depth_running", "nested_Sequence_RUNNING", d, measure([&] { a.tickExactlyOnce(); }), measure([&] { b.tick(); }));
   }
@@ -130,7 +147,7 @@ int main() {
         if (ctl == "Sequence" && !pure) continue;
         auto bbA = BT::Blackboard::create(); bbA->set("x", 1);
         auto a = F.createTreeFromText(wrap("<" + ctl + ">" + rep("<IsPositive x=\"{x}\"/>", n) + "<Running/></" + ctl + ">"), bbA);
-        kodama::Tree b; b.blackboard().set("x", 1);
+        KTree b(R); b.blackboard().set("x", 1);
         b.begin(kind); for (int i = 0; i < n; i++) b.leaf(R, pure ? "IsPositive" : "IsPositiveImpure", { { "x", "{x}" } }); b.leaf(R, "Running", {}); b.end(); b.finalize();
         a.tickExactlyOnce(); b.tick();
         row("running_conds", ctl + (ctl == "Sequence" ? "" : pure ? "(pure_memo)" : "(impure)"), n,
@@ -143,16 +160,16 @@ int main() {
     auto a1 = F.createTreeFromText(wrap("<ReadInt in=\"{k}\"/>"), bbA);
     auto a2 = F.createTreeFromText(wrap("<ReadInt in=\"42\"/>"));
     auto a0 = F.createTreeFromText(wrap("<Noop/>"));
-    kodama::Tree b1; b1.blackboard().set("k", 42); b1.leaf(R, "ReadInt", { { "in", "{k}" } }); b1.finalize();
-    kodama::Tree b2; b2.leaf(R, "ReadInt", { { "in", "42" } }); b2.finalize();
-    kodama::Tree b0; b0.leaf(R, "Noop", {}); b0.finalize();
+    KTree b1(R); b1.blackboard().set("k", 42); b1.leaf(R, "ReadInt", { { "in", "{k}" } }); b1.finalize();
+    KTree b2(R); b2.leaf(R, "ReadInt", { { "in", "42" } }); b2.finalize();
+    KTree b0(R); b0.leaf(R, "Noop", {}); b0.finalize();
     row("leaf", "Noop", 1, measure([&] { a0.tickExactlyOnce(); }), measure([&] { b0.tick(); }));
     row("leaf", "ReadInt {k}", 1, measure([&] { a1.tickExactlyOnce(); }), measure([&] { b1.tick(); }));
     row("leaf", "ReadInt literal", 1, measure([&] { a2.tickExactlyOnce(); }), measure([&] { b2.tick(); }));
   }
   {
     auto a = F.createTreeFromText(wrap("<Timeout msec=\"100000\"><Noop/></Timeout>"));
-    kodama::Tree b; b.begin(kodama::Kind::Timeout, 100000); b.leaf(R, "Noop", {}); b.end(); b.finalize();
+    KTree b(R); b.begin(kodama::Kind::Timeout, 100000); b.leaf(R, "Noop", {}); b.end(); b.finalize();
     row("leaf", "Timeout(Noop)", 1, measure([&] { a.tickExactlyOnce(); }), measure([&] { b.tick(); }));
   }
 
@@ -174,7 +191,7 @@ int main() {
                   [&](const char* id, const std::string& port, const std::string& val) {
                     xml += std::string("<") + id + (port.empty() ? "" : " " + port + "=\"" + val + "\"") + "/>"; });
     auto a = F.createTreeFromText(wrap(xml), bbA);
-    kodama::Tree b;
+    KTree b(R);
     for (int i = 0; i < 10; i++) b.blackboard().set("e" + std::to_string(i), 0);
     for (int i = 0; i < 20; i++) b.blackboard().set("c" + std::to_string(i), 1);
     build_sample_tree([&](const char* k) {

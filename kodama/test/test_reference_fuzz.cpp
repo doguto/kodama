@@ -85,18 +85,18 @@ struct KWriter : Leaf {
   KWriter(Binder& b) : out(b.out<int>("out")) {}
   Status tick(Ctx&) override { out.set((++g_writer_v % 3) - 1); return Status::Success; }
 };
-static void kbuild(Tree& t, Registry& reg, const Desc& d) {
+static void kbuild(TreeBuilder& t, Registry& reg, const Desc& d) {
   if (d.kind == Kind::Leaf) {
     if (d.leaf == 0) {
       std::string id = "L" + std::to_string(d.id);
       int nid = d.id;
       std::string p = d.pattern;
       reg.add(id, [nid, p](Binder& b) { return std::make_unique<KScripted>(b, nid, p); });
-      t.leaf(reg, id, {});
+      t.leaf(id);
     } else if (d.leaf == 1) {
-      t.leaf(reg, "G", { { "x", "{k" + std::to_string(d.key) + "}" } });
+      t.leaf("G", { { "x", "{k" + std::to_string(d.key) + "}" } });
     } else {
-      t.leaf(reg, "W", { { "out", "{k" + std::to_string(d.key) + "}" } });
+      t.leaf("W", { { "out", "{k" + std::to_string(d.key) + "}" } });
     }
     return;
   }
@@ -243,12 +243,13 @@ static std::string run_kodama(const Desc& d, const Script& sc) {
   Registry reg;
   reg.add<KGuard>("G");
   reg.add<KWriter>("W");
-  Tree t;
-  for (int i = 0; i < 4; i++) t.blackboard().set("k" + std::to_string(i), 1);
-  kbuild(t, reg, d);
-  t.finalize();
+  auto bb = std::make_shared<Blackboard>();
+  for (int i = 0; i < 4; i++) bb->set("k" + std::to_string(i), 1);
+  TreeBuilder builder;
+  kbuild(builder, reg, d);
+  Tree t(builder.build(), reg, bb);
   for (int i = 0; i < sc.ticks; i++) {
-    if (sc.writes[i].first >= 0) t.blackboard().set("k" + std::to_string(sc.writes[i].first), sc.writes[i].second);
+    if (sc.writes[i].first >= 0) bb->set("k" + std::to_string(sc.writes[i].first), sc.writes[i].second);
     Status s = t.tick();
     log += "|" + std::to_string((int)s) + "\n";
     if (i == sc.halt_at) { t.halt(); log += "HALT\n"; }

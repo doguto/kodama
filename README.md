@@ -63,14 +63,20 @@ int main() {
   reg.add<IsTargetVisible>("IsTargetVisible");
   reg.add<Approach>("Approach");
 
-  Tree tree;
-  tree.begin(Kind::ReactiveSequence);
-    tree.leaf(reg, "IsTargetVisible", {{"visible", "{target_visible}"}});
-    tree.begin(Kind::Timeout, 3000);
-      tree.leaf(reg, "Approach", {{"speed", "0.8"}});
-    tree.end();
-  tree.end();
-  tree.finalize();
+  // 1. ツリーの定義を組み立てる（構造の検査と解析はここで終わる）
+  TreeBuilder b;
+  b.begin(Kind::ReactiveSequence);
+    b.leaf("IsTargetVisible", {{"visible", "{target_visible}"}});
+    b.begin(Kind::Timeout, 3000);
+      b.leaf("Approach", {{"speed", "0.8"}});
+    b.end();
+  b.end();
+  auto def = b.build();
+
+  // 2. 定義から実行インスタンスを作る（葉の生成とポートの解決はここで終わる）
+  auto bb = std::make_shared<Blackboard>();
+  bb->set("target_visible", false);
+  Tree tree(def, reg, bb);
 
   // センサのコールバック（別スレッド）から
   //   tree.post([](Blackboard& bb) { bb.set("target_visible", true); });
@@ -81,6 +87,27 @@ int main() {
     tree.sleep(std::chrono::milliseconds(10));  // wake() で即座に起きる
   }
 }
+```
+
+1つの `TreeDef` から、別々の Blackboard を持つ `Tree` を何個でも作れる。
+
+## ディレクトリ構成
+
+```
+kodama/                 コア（ROS 非依存）
+  include/kodama/
+    core/               Status・Error、文字列から値への変換
+    blackboard/         スロット、Blackboard、ポート（In / Out）
+    node/               葉ノードの API（Leaf・Ctx・Binder・Registry）
+    tree/               ツリーの定義（TreeDef）、TreeBuilder、構築時の解析
+    runtime/            実行（Executor・Strand）、キャッシュ、Reactive の印、post / wake
+    trace/              Tracer
+    tree.hpp            Tree（定義から作る実行インスタンス）
+    kodama.hpp          全部まとめて読むためのヘッダ
+  src/                  上の実装
+  test/                 モジュールごとのテストと、参照実装との差分テスト
+bench/                  BehaviorTree.CPP との比較ベンチ
+docs/                   設計メモ
 ```
 
 ## ロードマップ
