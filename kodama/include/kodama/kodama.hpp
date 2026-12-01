@@ -283,7 +283,7 @@ struct Node {
   int32_t param2 = 0;
 };
 
-enum class Engine : uint8_t { Recursive, SuperNode, Strand };
+enum class Engine : uint8_t { Recursive, SuperNode, Strand, Hybrid };
 
 class Tracer {
  public:
@@ -445,6 +445,8 @@ class Tree {
 
   Status exec(uint32_t i) {
     const Node& n = nodes_[i];
+    // Hybrid engine: record the running path while the recursion unwinds
+    const size_t rec_mark = rec_ ? rec_->v.size() : 0;
     Status s;
     switch (n.kind) {
       case Kind::Leaf: s = exec_leaf(n.leaf); break;
@@ -501,6 +503,10 @@ class Tree {
       default: throw Error("bad node kind");
     }
     set(i, s);
+    if (rec_) {
+      if (s == Status::Running) rec_->v.push_back(i);
+      else rec_->v.resize(rec_mark);
+    }
     return s;
   }
 
@@ -579,15 +585,31 @@ class Tree {
     int need_s = n.param > 0 ? n.param : (n.param < 0 ? total + n.param + 1 : total);
     int need_f = n.param2 > 0 ? n.param2 : (n.param2 < 0 ? total + n.param2 + 1 : 1);
     bool running = false;
-    for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c)) {
+    uint32_t k = 0;
+    for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c), k++) {
       Status s = status_[c];
-      if (s != Status::Success && s != Status::Failure) s = exec(c);
+      if (s != Status::Success && s != Status::Failure) {
+        if (rec_) {  // Hybrid: each branch records into its own strand
+          Strand& cs = strands_[pstr_[i] + k];
+          Strand* save = rec_;
+          cs.v.clear();
+          cs.seg.clear();
+          rec_ = &cs;
+          s = exec(c);
+          rec_ = save;
+          seal(cs, 0);
+        } else {
+          s = exec(c);
+        }
+      }
       if (s == Status::Success) succ++;
       else if (s == Status::Failure) fail++;
       else running = true;
     }
     if (succ >= need_s || fail >= need_f) {
       for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c)) halt_node(c);
+      if (rec_)
+        for (uint32_t j = 0; j < k; j++) { strands_[pstr_[i] + j].v.clear(); strands_[pstr_[i] + j].seg.clear(); }
       reset_subtree(i);
       return succ >= need_s ? Status::Success : Status::Failure;
     }
@@ -1083,8 +1105,10 @@ class Tree {
       if (is_leaf(t)) leaves_[nodes_[t].leaf]->halt();
       else if (nodes_[t].kind == Kind::Parallel) {
         uint32_t k = 0;
-        for (uint32_t c = first_child(t); c < nodes_[t].end; c = next_sibling(c), k++)
+        for (uint32_t c = first_child(t); c < nodes_[t].end; c = next_sibling(c), k++) {
           truncateB(strands_[pstr_[t] + k], 0);
+          status_[c] = Status::Idle;  // completed branches restart on re-entry
+        }
       } else cursor_[t] = 0;
       bpop(S, Status::Idle);
     }
@@ -1107,6 +1131,142 @@ class Tree {
       if (s != Status::Success && s != Status::Failure) {
         Strand& S = strands_[pstr_[i] + k];
         s = S.v.empty() ? startB(S, c) : driveB(S);
+      }
+      if (s == Status::Success) succ++;
+      else if (s == Status::Failure) fail++;
+    }
+    if (succ >= need_s || fail >= need_f) {
+      for (uint32_t j = 0; j < k; j++) truncateB(strands_[pstr_[i] + j], 0);
+      reset_subtree(i);
+      return succ >= need_s ? Status::Success : Status::Failure;
+    }
+    return Status::Running;
+  }
+
+
+  // ---------------------------------------------------------------- Hybrid
+  // Fresh subtrees are evaluated by the recursive exec(); when it returns
+  // Running, the path is recorded (leaf first, while unwinding) into a strand.
+  // Later ticks resume from the strand like the Strand engine.
+  void seal(Strand& S, size_t base) {
+    std::reverse(S.v.begin() + (long)base, S.v.end());
+    for (size_t p = base; p < S.v.size(); p++)
+      if (is_head(S.v[p])) S.seg.push_back((uint32_t)p);
+  }
+  Status startH(Strand& S, uint32_t c) {
+    size_t base = S.v.size();
+    Strand* save = rec_;
+    rec_ = &S;
+    Status s = exec(c);
+    rec_ = save;
+    if (s == Status::Running) seal(S, base);
+    return s;
+  }
+  Res applyH(Strand& S, Act a) {
+    for (;;) {
+      uint32_t t;
+      Status s;
+      if (a.t == 0) {
+        t = a.c;
+        s = startH(S, t);
+        if (s == Status::Running) return { R::Running, s };
+        if (S.v.empty()) return { R::Done, s };
+      } else if (a.t == 1) {
+        return { R::Running, Status::Running };
+      } else {
+        t = bpop(S, a.s);
+        s = a.s;
+        if (S.v.empty()) return { R::Done, s };
+      }
+      uint32_t p = S.v.back();
+      if (is_pass(p)) {
+        a = pt_child_done(p, t, s);
+      } else if (nodes_[p].kind == Kind::Timeout) {
+        a = a_done(s);
+      } else {  // reactive head: its running child finished
+        cursor_[p] = 0;
+        Status stop = stop_of(nodes_[p].kind);
+        if (s == stop) { a = a_done(s); continue; }
+        a = a_done(cont_of(nodes_[p].kind));
+        for (uint32_t c = next_sibling(t); c < nodes_[p].end; c = next_sibling(c)) {
+          Status cs = startH(S, c);
+          if (cs == Status::Running) { cursor_[p] = c; return { R::Running, cs }; }
+          if (cs == stop) { a = a_done(stop); break; }
+        }
+      }
+    }
+  }
+  Status after_applyH(Strand&, Res r) {
+    if (r.r == R::Running) return Status::Running;
+    return r.s;
+  }
+  Status exec_loopH(Strand& S) {
+    for (;;) {
+      uint32_t t = S.v.back();
+      Res r;
+      if (is_pass(t)) {
+        r = applyH(S, pt_resume(t));
+      } else {
+        Status s = is_leaf(t) ? exec_leaf(nodes_[t].leaf) : parallel_tickH(t);
+        if (s == Status::Running) return s;
+        r = applyH(S, a_done(s));
+      }
+      if (r.r == R::Running) return Status::Running;
+      if (r.r == R::Done) return r.s;
+    }
+  }
+  Status driveH(Strand& S) {
+    for (size_t k = 0; k < S.seg.size(); k++) {
+      uint32_t pos = S.seg[k];
+      uint32_t H = S.v[pos];
+      if (nodes_[H].kind == Kind::Timeout) {
+        if (ctx_.now() >= deadline_[H]) {
+          truncateB(S, pos + 1);
+          return after_applyH(S, applyH(S, a_done(Status::Failure)));
+        }
+        continue;
+      }
+      Status stop = stop_of(nodes_[H].kind);
+      uint32_t c = first_child(H);
+      if (!dirty_[H] && cursor_[H] >= prefix_end_[H]) c = prefix_end_[H];
+      dirty_[H] = 0;
+      for (; c < cursor_[H]; c = next_sibling(c)) {
+        Strand& X = strands_[rscr_[H]];
+        X.v.clear();
+        X.seg.clear();
+        Status s = is_leaf(c) ? exec(c) : startH(X, c);
+        if (s == Status::Running) {
+          truncateB(S, pos + 1);
+          uint32_t base = (uint32_t)S.v.size();
+          if (is_leaf(c)) S.v.push_back(c);
+          for (uint32_t v : X.v) S.v.push_back(v);
+          for (uint32_t g : X.seg) S.seg.push_back(g + base);
+          X.v.clear();
+          X.seg.clear();
+          cursor_[H] = c;
+          return s;
+        }
+        if (s == stop) {
+          truncateB(S, pos + 1);
+          cursor_[H] = 0;
+          return after_applyH(S, applyH(S, a_done(stop)));
+        }
+      }
+    }
+    return exec_loopH(S);
+  }
+  Status parallel_tickH(uint32_t i) {
+    const Node& n = nodes_[i];
+    int total = 0, succ = 0, fail = 0;
+    for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c)) total++;
+    int need_s = n.param > 0 ? n.param : (n.param < 0 ? total + n.param + 1 : total);
+    int need_f = n.param2 > 0 ? n.param2 : (n.param2 < 0 ? total + n.param2 + 1 : 1);
+    uint32_t k = 0;
+    for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c), k++) {
+      Status s = status_[c];
+      if (s != Status::Success && s != Status::Failure) {
+        Strand& S = strands_[pstr_[i] + k];
+        s = S.v.empty() ? startH(S, c) : driveH(S);
       }
       if (s == Status::Success) succ++;
       else if (s == Status::Failure) fail++;
@@ -1153,6 +1313,10 @@ class Tree {
     for (auto& s : strands_) { s.v.reserve(maxd); s.seg.reserve(maxd); }
   }
   Status tick_engine() {
+    if (engine_ == Engine::Hybrid) {
+      Strand& root = strands_[0];
+      return root.v.empty() ? startH(root, 0) : driveH(root);
+    }
     if (engine_ == Engine::SuperNode) {
       Stk& root = stks_[0];
       return root.empty() ? startA(root, 0) : driveA(root);
@@ -1170,6 +1334,7 @@ class Tree {
   std::vector<uint32_t> stk_off_, rscr_, pstr_;
   std::vector<Stk> stks_;
   std::vector<Strand> strands_;
+  Strand* rec_ = nullptr;
 
   std::shared_ptr<Blackboard> bb_;
   std::vector<Node> nodes_;

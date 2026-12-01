@@ -112,18 +112,19 @@ int main(int argc, char** argv) {
     std::string a = run(seed, Engine::Recursive, 60);
     std::string b = run(seed, Engine::SuperNode, 60);
     std::string c = run(seed, Engine::Strand, 60);
-    if (a != b || a != c) {
+    std::string h = run(seed, Engine::Hybrid, 60);
+    if (a != b || a != c || a != h) {
       if (bad < 3) {
-        std::printf("seed %d differs (supernode %s, strand %s)\n", seed, a == b ? "same" : "DIFF", a == c ? "same" : "DIFF");
+        std::printf("seed %d differs (supernode %s, strand %s, hybrid %s)\n", seed, a == b ? "same" : "DIFF", a == c ? "same" : "DIFF", a == h ? "same" : "DIFF");
         // print first differing line
         auto first_diff = [](const std::string& x, const std::string& y) {
           size_t i = 0, line = 0, start = 0;
           while (i < x.size() && i < y.size() && x[i] == y[i]) { if (x[i] == '\n') { line++; start = i + 1; } i++; }
           return std::make_pair(line, start);
         };
-        auto [ln, st] = first_diff(a, a == b ? c : b);
+        const std::string& o = a != b ? b : a != c ? c : h;
+        auto [ln, st] = first_diff(a, o);
         std::string ref = a.substr(st, a.find('\n', st) - st);
-        const std::string& o = a == b ? c : b;
         std::string oth = o.substr(st, o.find('\n', st) - st);
         std::printf("  tick %zu\n  recursive: %s\n  other    : %s\n", ln, ref.c_str(), oth.c_str());
       }

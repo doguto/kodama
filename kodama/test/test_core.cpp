@@ -333,9 +333,9 @@ static void run_all() {
 }
 
 int main() {
-  const char* names[] = { "Recursive", "SuperNode", "Strand" };
+  const char* names[] = { "Recursive", "SuperNode", "Strand", "Hybrid" };
   int total = 0;
-  for (int e = 0; e < 3; e++) {
+  for (int e = 0; e < 4; e++) {
     Tree::default_engine = (Engine)e;
     g_fail = 0;
     run_all();

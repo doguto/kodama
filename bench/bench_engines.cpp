@@ -56,10 +56,10 @@ using Build = std::function<void(Tree&)>;
 using PerTick = std::function<std::function<void(long)>(Tree&)>;
 
 static void bench(const char* group, const std::string& label, int n, Build build, PerTick per = nullptr) {
-  const Engine es[] = { Engine::Recursive, Engine::SuperNode, Engine::Strand };
-  M m[3];
+  const Engine es[] = { Engine::Recursive, Engine::SuperNode, Engine::Strand, Engine::Hybrid };
+  M m[4];
   size_t nodes = 0;
-  for (int e = 0; e < 3; e++) {
+  for (int e = 0; e < 4; e++) {
     Tree t;
     t.set_engine(es[e]);
     build(t);
@@ -69,8 +69,8 @@ static void bench(const char* group, const std::string& label, int n, Build buil
     if (per) { auto hook = per(t); m[e] = measure([&] { hook(k++); t.tick(); }); }
     else m[e] = measure([&] { t.tick(); });
   }
-  std::printf("%s,%s,%d,%zu,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f\n", group, label.c_str(), n, nodes, m[0].ns, m[1].ns, m[2].ns,
-              m[0].allocs, m[1].allocs, m[2].allocs);
+  std::printf("%s,%s,%d,%zu,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f\n", group, label.c_str(), n, nodes, m[0].ns, m[1].ns,
+              m[2].ns, m[3].ns, m[0].allocs, m[1].allocs, m[2].allocs, m[3].allocs);
   std::fflush(stdout);
 }
 
@@ -94,7 +94,7 @@ static void chain(Tree& t, int depth, const std::function<void(Tree&)>& leaf, in
 int main() {
   auto& reg = R();
   auto running = [&](Tree& t) { t.leaf(reg, "Running", {}); };
-  std::printf("group,case,n,nodes,recursive_ns,supernode_ns,strand_ns,recursive_allocs,supernode_allocs,strand_allocs\n");
+  std::printf("group,case,n,nodes,recursive_ns,supernode_ns,strand_ns,hybrid_ns,recursive_allocs,supernode_allocs,strand_allocs,hybrid_allocs\n");
 
   // 1. every node completes every tick (no running state to resume)
   for (int n : { 16, 256, 1024 })
