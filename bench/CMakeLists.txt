@@ -13,3 +13,7 @@ find_package(behaviortree_cpp REQUIRED)
 add_executable(bench_compare bench_compare.cpp)
 target_link_libraries(bench_compare PRIVATE kodama::kodama BT::behaviortree_cpp)
 target_compile_definitions(bench_compare PRIVATE NDEBUG)
+
+add_executable(bench_engines bench_engines.cpp)
+target_link_libraries(bench_engines PRIVATE kodama::kodama)
+target_compile_definitions(bench_engines PRIVATE NDEBUG)

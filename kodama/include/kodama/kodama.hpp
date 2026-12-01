@@ -283,6 +283,8 @@ struct Node {
   int32_t param2 = 0;
 };
 
+enum class Engine : uint8_t { Recursive, SuperNode, Strand };
+
 class Tracer {
  public:
   virtual ~Tracer() = default;
@@ -295,11 +297,18 @@ class Tree {
   Status tick() {
     drain_inbox();
     ctx_.new_tick();
-    Status s = exec(0);
+    Status s = engine_ == Engine::Recursive ? exec(0) : tick_engine();
     if (s != Status::Running) reset_completed();
     return s;
   }
-  void halt() { halt_node(0); }
+  void halt() {
+    if (engine_ == Engine::Recursive) halt_node(0);
+    else halt_engine();
+  }
+  // experiment: execution engine, choose before finalize()
+  static inline Engine default_engine = Engine::Recursive;
+  void set_engine(Engine e) { engine_ = e; }
+  Engine engine() const { return engine_; }
 
   // Sleep until timeout or wake(); returns true if woken.
   bool sleep(std::chrono::microseconds d) {
@@ -396,6 +405,7 @@ class Tree {
       }
       prefix_end_[i] = c;
     }
+    prepare_engines();
   }
   explicit Tree(std::shared_ptr<Blackboard> bb = std::make_shared<Blackboard>()) : bb_(std::move(bb)) {}
   ~Tree() { unregister(); }
@@ -656,6 +666,510 @@ class Tree {
         if (children < 1) throw Error(names_[i] + ": control node needs children");
     }
   }
+
+  // ======================================================================
+  // Experimental execution engines (selected by Tree::engine_)
+  //   Recursive : exec() walks from the root every tick (original)
+  //   SuperNode : stacks owned by "super nodes" (Reactive*, Timeout, Parallel);
+  //               recursion only between super nodes
+  //   Strand    : one flat stack per concurrent path (fork at Parallel);
+  //               Reactive/Timeout are inline "segment heads" checked in a loop
+  // Pass-through nodes (Sequence, Fallback, decorators, Repeat, Delay...) are
+  // shared by both stack engines through pt_enter / pt_resume / pt_child_done.
+  // ======================================================================
+  using Stk = std::vector<uint32_t>;
+  struct Act { uint8_t t; uint32_t c; Status s; };  // t: 0 push, 1 yield (Running), 2 done
+  static Act a_push(uint32_t c) { return { 0, c, Status::Idle }; }
+  static Act a_yield() { return { 1, 0, Status::Running }; }
+  static Act a_done(Status s) { return { 2, 0, s }; }
+  enum class R : uint8_t { Running, Done, Exec };
+  struct Res { R r; Status s; };
+
+  bool is_leaf(uint32_t i) const { return nodes_[i].kind == Kind::Leaf; }
+  bool is_reactive(uint32_t i) const {
+    return nodes_[i].kind == Kind::ReactiveSequence || nodes_[i].kind == Kind::ReactiveFallback;
+  }
+  bool is_pass(uint32_t i) const {
+    switch (nodes_[i].kind) {
+      case Kind::Sequence: case Kind::SequenceWithMemory: case Kind::Fallback: case Kind::Inverter:
+      case Kind::ForceSuccess: case Kind::ForceFailure: case Kind::Repeat: case Kind::Retry:
+      case Kind::KeepRunningUntilFailure: case Kind::Delay:
+        return true;
+      default: return false;
+    }
+  }
+  static Status cont_of(Kind k) {
+    return (k == Kind::Fallback || k == Kind::ReactiveFallback) ? Status::Failure : Status::Success;
+  }
+  static Status stop_of(Kind k) { return cont_of(k) == Status::Success ? Status::Failure : Status::Success; }
+
+  Act pt_enter(uint32_t i) {
+    const Node& n = nodes_[i];
+    switch (n.kind) {
+      case Kind::Sequence: case Kind::SequenceWithMemory: case Kind::Fallback: {
+        uint32_t c = cursor_[i] ? cursor_[i] : first_child(i);
+        cursor_[i] = c;
+        return a_push(c);
+      }
+      case Kind::Repeat: case Kind::Retry: loop_count_[i] = 0; return a_push(first_child(i));
+      case Kind::Delay:
+        deadline_[i] = ctx_.now() + std::chrono::milliseconds(n.param);
+        delay_done_[i] = 0;
+        return pt_resume(i);
+      default: return a_push(first_child(i));
+    }
+  }
+  Act pt_resume(uint32_t i) {  // pass-through node is top of stack after a yield
+    if (nodes_[i].kind == Kind::Delay) {
+      if (ctx_.now() < deadline_[i]) return a_yield();
+      delay_done_[i] = 1;
+    }
+    return a_push(first_child(i));
+  }
+  Act pt_child_done(uint32_t i, uint32_t c, Status s) {
+    const Node& n = nodes_[i];
+    switch (n.kind) {
+      case Kind::Sequence: case Kind::SequenceWithMemory: case Kind::Fallback: {
+        Status cont = cont_of(n.kind), stop = stop_of(n.kind);
+        if (s == stop) {
+          cursor_[i] = n.kind == Kind::SequenceWithMemory ? c : 0;
+          reset_subtree(i);
+          return a_done(stop);
+        }
+        uint32_t nx = next_sibling(c);
+        if (nx < n.end) { cursor_[i] = nx; return a_push(nx); }
+        cursor_[i] = 0;
+        reset_subtree(i);
+        return a_done(cont);
+      }
+      case Kind::Inverter: return a_done(s == Status::Success ? Status::Failure : Status::Success);
+      case Kind::ForceSuccess: return a_done(Status::Success);
+      case Kind::ForceFailure: return a_done(Status::Failure);
+      case Kind::KeepRunningUntilFailure: return s == Status::Success ? a_yield() : a_done(s);
+      case Kind::Repeat: case Kind::Retry: {
+        bool rep = n.kind == Kind::Repeat;
+        if (rep ? s == Status::Failure : s == Status::Success) return a_done(s);
+        ++loop_count_[i];
+        if (n.param >= 0 && loop_count_[i] >= n.param) return a_done(rep ? Status::Success : Status::Failure);
+        status_[c] = Status::Idle;
+        return a_push(c);
+      }
+      default: return a_done(s);  // Delay
+    }
+  }
+
+  // ---------------------------------------------------------------- SuperNode
+  bool is_super(uint32_t i) const {
+    Kind k = nodes_[i].kind;
+    return k == Kind::ReactiveSequence || k == Kind::ReactiveFallback || k == Kind::Timeout || k == Kind::Parallel;
+  }
+  Stk& stk(uint32_t i, uint32_t k) { return stks_[stk_off_[i] + k]; }
+  void spush(Stk& st, uint32_t c) {
+    st.push_back(c);
+    set(c, Status::Running);
+    fresh_[c] = 1;
+  }
+  uint32_t spop(Stk& st, Status s) {
+    uint32_t t = st.back();
+    st.pop_back();
+    set(t, s);
+    return t;
+  }
+  Res applyA(Stk& st, Act a) {
+    for (;;) {
+      if (a.t == 0) {
+        spush(st, a.c);
+        if (is_pass(a.c)) { a = pt_enter(a.c); continue; }
+        return { R::Exec, Status::Idle };
+      }
+      if (a.t == 1) return { R::Running, Status::Running };
+      uint32_t t = spop(st, a.s);
+      if (st.empty()) return { R::Done, a.s };
+      a = pt_child_done(st.back(), t, a.s);
+    }
+  }
+  Status driveA(Stk& st) {
+    for (;;) {
+      uint32_t t = st.back();
+      Res r;
+      if (is_pass(t)) {
+        r = applyA(st, pt_resume(t));
+      } else {
+        Status s = is_leaf(t) ? exec_leaf(nodes_[t].leaf) : super_tick(t);
+        if (s == Status::Running) return s;
+        r = applyA(st, a_done(s));
+      }
+      if (r.r == R::Running) return Status::Running;
+      if (r.r == R::Done) return r.s;
+    }
+  }
+  Status startA(Stk& st, uint32_t c) {
+    Res r = applyA(st, a_push(c));
+    if (r.r == R::Exec) return driveA(st);
+    return r.r == R::Running ? Status::Running : r.s;
+  }
+  void halt_stackA(Stk& st) {
+    while (!st.empty()) {
+      uint32_t t = st.back();
+      if (is_leaf(t)) leaves_[nodes_[t].leaf]->halt();
+      else if (is_super(t)) super_halt(t);
+      else cursor_[t] = 0;
+      st.pop_back();
+      set(t, Status::Idle);
+    }
+  }
+  Status super_tick(uint32_t i) {
+    const Node& n = nodes_[i];
+    bool fresh = fresh_[i];
+    fresh_[i] = 0;
+    switch (n.kind) {
+      case Kind::Timeout: {
+        Stk& st = stk(i, 0);
+        Status s;
+        if (fresh) {
+          deadline_[i] = ctx_.now() + std::chrono::milliseconds(n.param);
+          s = startA(st, first_child(i));
+        } else {
+          s = driveA(st);
+        }
+        if (s == Status::Running && ctx_.now() >= deadline_[i]) {
+          halt_stackA(st);
+          return Status::Failure;
+        }
+        return s;
+      }
+      case Kind::ReactiveSequence: case Kind::ReactiveFallback: {
+        Status cont = cont_of(n.kind), stop = stop_of(n.kind);
+        if (fresh) cursor_[i] = 0;
+        uint32_t c = first_child(i);
+        if (!dirty_[i] && cursor_[i] && cursor_[i] >= prefix_end_[i]) c = prefix_end_[i];
+        dirty_[i] = 0;
+        uint8_t& act = ract_[i];
+        for (; c < n.end; c = next_sibling(c)) {
+          Status s;
+          if (cursor_[i] == c) {
+            s = driveA(stk(i, act));
+            if (s == Status::Running) return s;
+            cursor_[i] = 0;
+          } else {
+            Stk& sc = stk(i, act ^ 1);
+            sc.clear();
+            if (is_leaf(c)) {
+              s = exec_leaf(nodes_[c].leaf);
+              set(c, s);
+              if (s == Status::Running) sc.push_back(c);
+            } else {
+              s = startA(sc, c);
+            }
+            if (s == Status::Running) {
+              if (cursor_[i]) halt_stackA(stk(i, act));
+              act ^= 1;
+              cursor_[i] = c;
+              return s;
+            }
+          }
+          if (s == stop) {
+            if (cursor_[i]) { halt_stackA(stk(i, act)); cursor_[i] = 0; }
+            return stop;
+          }
+        }
+        cursor_[i] = 0;
+        return cont;
+      }
+      case Kind::Parallel: {
+        int total = 0, succ = 0, fail = 0;
+        uint32_t k = 0;
+        for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c), k++) {
+          total++;
+          if (fresh) { status_[c] = Status::Idle; stk(i, k).clear(); }
+        }
+        int need_s = n.param > 0 ? n.param : (n.param < 0 ? total + n.param + 1 : total);
+        int need_f = n.param2 > 0 ? n.param2 : (n.param2 < 0 ? total + n.param2 + 1 : 1);
+        k = 0;
+        for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c), k++) {
+          Status s = status_[c];
+          if (s != Status::Success && s != Status::Failure) {
+            Stk& st = stk(i, k);
+            s = st.empty() ? startA(st, c) : driveA(st);
+          }
+          if (s == Status::Success) succ++;
+          else if (s == Status::Failure) fail++;
+        }
+        if (succ >= need_s || fail >= need_f) {
+          for (uint32_t j = 0; j < k; j++) halt_stackA(stk(i, j));
+          reset_subtree(i);
+          return succ >= need_s ? Status::Success : Status::Failure;
+        }
+        return Status::Running;
+      }
+      default: throw Error("not a super node");
+    }
+  }
+  void super_halt(uint32_t i) {
+    const Node& n = nodes_[i];
+    if (n.kind == Kind::Timeout) halt_stackA(stk(i, 0));
+    else if (is_reactive(i)) { halt_stackA(stk(i, ract_[i])); cursor_[i] = 0; }
+    else {
+      uint32_t k = 0;
+      for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c), k++) halt_stackA(stk(i, k));
+    }
+  }
+
+  // ---------------------------------------------------------------- Strand
+  struct Strand { Stk v; Stk seg; };
+  bool is_head(uint32_t i) const { return is_reactive(i) || nodes_[i].kind == Kind::Timeout; }
+  void bpush(Strand& S, uint32_t c) {
+    S.v.push_back(c);
+    set(c, Status::Running);
+    if (is_head(c)) S.seg.push_back((uint32_t)S.v.size() - 1);
+    fresh_[c] = 1;
+  }
+  uint32_t bpop(Strand& S, Status s) {
+    uint32_t t = S.v.back();
+    S.v.pop_back();
+    if (!S.seg.empty() && S.seg.back() == S.v.size()) S.seg.pop_back();
+    set(t, s);
+    return t;
+  }
+  Res applyB(Strand& S, Act a) {
+    for (;;) {
+      if (a.t == 0) {
+        uint32_t c = a.c;
+        bpush(S, c);
+        if (is_pass(c)) { a = pt_enter(c); continue; }
+        if (nodes_[c].kind == Kind::Timeout) {
+          deadline_[c] = ctx_.now() + std::chrono::milliseconds(nodes_[c].param);
+          a = a_push(first_child(c));
+          continue;
+        }
+        if (is_reactive(c)) {
+          cursor_[c] = 0;
+          dirty_[c] = 0;
+          Res r = reactive_scanB(c, S, first_child(c));
+          if (r.r == R::Running) return r;
+          a = a_done(r.s);
+          continue;
+        }
+        return { R::Exec, Status::Idle };
+      }
+      if (a.t == 1) return { R::Running, Status::Running };
+      uint32_t t = bpop(S, a.s);
+      if (S.v.empty()) return { R::Done, a.s };
+      uint32_t p = S.v.back();
+      if (is_pass(p)) {
+        a = pt_child_done(p, t, a.s);
+      } else if (nodes_[p].kind == Kind::Timeout) {
+        a = a_done(a.s);
+      } else {  // reactive head: its running child finished
+        cursor_[p] = 0;
+        if (a.s == stop_of(nodes_[p].kind)) { a = a_done(a.s); continue; }
+        Res r = reactive_scanB(p, S, next_sibling(t));
+        if (r.r == R::Running) return r;
+        a = a_done(r.s);
+      }
+    }
+  }
+  // evaluate child c of reactive head H from scratch; on Running its path is
+  // appended to S (whose top must be H)
+  Status fresh_evalB(uint32_t H, Strand& S, uint32_t c) {
+    if (is_leaf(c)) {
+      Status s = exec_leaf(nodes_[c].leaf);
+      set(c, s);
+      if (s == Status::Running) { S.v.push_back(c); cursor_[H] = c; }
+      return s;
+    }
+    Strand& X = strands_[rscr_[H]];
+    X.v.clear();
+    X.seg.clear();
+    Status s = startB(X, c);
+    if (s == Status::Running) {
+      uint32_t base = (uint32_t)S.v.size();
+      for (uint32_t v : X.v) S.v.push_back(v);
+      for (uint32_t g : X.seg) S.seg.push_back(g + base);
+      X.v.clear();
+      X.seg.clear();
+      cursor_[H] = c;
+    }
+    return s;
+  }
+  Res reactive_scanB(uint32_t H, Strand& S, uint32_t from) {
+    Status stop = stop_of(nodes_[H].kind);
+    for (uint32_t c = from; c < nodes_[H].end; c = next_sibling(c)) {
+      Status s = fresh_evalB(H, S, c);
+      if (s == Status::Running) return { R::Running, s };
+      if (s == stop) return { R::Done, stop };
+    }
+    return { R::Done, cont_of(nodes_[H].kind) };
+  }
+  Status exec_loopB(Strand& S) {
+    for (;;) {
+      uint32_t t = S.v.back();
+      Res r;
+      if (is_pass(t)) {
+        r = applyB(S, pt_resume(t));
+      } else {
+        Status s = is_leaf(t) ? exec_leaf(nodes_[t].leaf) : parallel_tickB(t);
+        if (s == Status::Running) return s;
+        r = applyB(S, a_done(s));
+      }
+      if (r.r == R::Running) return Status::Running;
+      if (r.r == R::Done) return r.s;
+    }
+  }
+  Status after_applyB(Strand& S, Res r) {
+    if (r.r == R::Running) return Status::Running;
+    if (r.r == R::Done) return r.s;
+    return exec_loopB(S);
+  }
+  Status startB(Strand& S, uint32_t c) { return after_applyB(S, applyB(S, a_push(c))); }
+  Status driveB(Strand& S) {
+    for (size_t k = 0; k < S.seg.size(); k++) {
+      uint32_t pos = S.seg[k];
+      uint32_t H = S.v[pos];
+      if (nodes_[H].kind == Kind::Timeout) {
+        if (ctx_.now() >= deadline_[H]) {
+          truncateB(S, pos + 1);
+          return after_applyB(S, applyB(S, a_done(Status::Failure)));
+        }
+        continue;
+      }
+      Status stop = stop_of(nodes_[H].kind);
+      uint32_t c = first_child(H);
+      if (!dirty_[H] && cursor_[H] >= prefix_end_[H]) c = prefix_end_[H];
+      dirty_[H] = 0;
+      for (; c < cursor_[H]; c = next_sibling(c)) {
+        if (is_leaf(c)) {
+          Status s = exec_leaf(nodes_[c].leaf);
+          set(c, s);
+          if (s == Status::Running) {
+            truncateB(S, pos + 1);
+            S.v.push_back(c);
+            cursor_[H] = c;
+            return s;
+          }
+          if (s == stop) {
+            truncateB(S, pos + 1);
+            cursor_[H] = 0;
+            return after_applyB(S, applyB(S, a_done(stop)));
+          }
+        } else {
+          Strand& X = strands_[rscr_[H]];
+          X.v.clear();
+          X.seg.clear();
+          Status s = startB(X, c);
+          if (s == Status::Running) {
+            truncateB(S, pos + 1);
+            uint32_t base = (uint32_t)S.v.size();
+            for (uint32_t v : X.v) S.v.push_back(v);
+            for (uint32_t g : X.seg) S.seg.push_back(g + base);
+            X.v.clear();
+            X.seg.clear();
+            cursor_[H] = c;
+            return s;
+          }
+          if (s == stop) {
+            truncateB(S, pos + 1);
+            cursor_[H] = 0;
+            return after_applyB(S, applyB(S, a_done(stop)));
+          }
+        }
+      }
+    }
+    return exec_loopB(S);
+  }
+  void truncateB(Strand& S, size_t p) {
+    while (S.v.size() > p) {
+      uint32_t t = S.v.back();
+      if (is_leaf(t)) leaves_[nodes_[t].leaf]->halt();
+      else if (nodes_[t].kind == Kind::Parallel) {
+        uint32_t k = 0;
+        for (uint32_t c = first_child(t); c < nodes_[t].end; c = next_sibling(c), k++)
+          truncateB(strands_[pstr_[t] + k], 0);
+      } else cursor_[t] = 0;
+      bpop(S, Status::Idle);
+    }
+  }
+  Status parallel_tickB(uint32_t i) {
+    const Node& n = nodes_[i];
+    bool fresh = fresh_[i];
+    fresh_[i] = 0;
+    int total = 0, succ = 0, fail = 0;
+    uint32_t k = 0;
+    for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c), k++) {
+      total++;
+      if (fresh) { status_[c] = Status::Idle; strands_[pstr_[i] + k].v.clear(); strands_[pstr_[i] + k].seg.clear(); }
+    }
+    int need_s = n.param > 0 ? n.param : (n.param < 0 ? total + n.param + 1 : total);
+    int need_f = n.param2 > 0 ? n.param2 : (n.param2 < 0 ? total + n.param2 + 1 : 1);
+    k = 0;
+    for (uint32_t c = first_child(i); c < n.end; c = next_sibling(c), k++) {
+      Status s = status_[c];
+      if (s != Status::Success && s != Status::Failure) {
+        Strand& S = strands_[pstr_[i] + k];
+        s = S.v.empty() ? startB(S, c) : driveB(S);
+      }
+      if (s == Status::Success) succ++;
+      else if (s == Status::Failure) fail++;
+    }
+    if (succ >= need_s || fail >= need_f) {
+      for (uint32_t j = 0; j < k; j++) truncateB(strands_[pstr_[i] + j], 0);
+      reset_subtree(i);
+      return succ >= need_s ? Status::Success : Status::Failure;
+    }
+    return Status::Running;
+  }
+
+  void prepare_engines() {
+    const size_t N = nodes_.size();
+    uint32_t maxd = 0;  // longest root-to-leaf chain (upper bound for any stack)
+    {
+      std::vector<uint32_t> depth(N, 1);
+      for (uint32_t i = 0; i < N; i++)
+        for (uint32_t c = first_child(i); c < nodes_[i].end; c = next_sibling(c)) depth[c] = depth[i] + 1;
+      for (auto d : depth) maxd = std::max(maxd, d);
+    }
+    fresh_.assign(N, 0);
+    ract_.assign(N, 0);
+    stk_off_.assign(N, 0);
+    rscr_.assign(N, 0);
+    pstr_.assign(N, 0);
+    size_t nst = 1, nstr = 1;  // [0] = root stack / root strand
+    for (uint32_t i = 0; i < N; i++) {
+      uint32_t kids = 0;
+      for (uint32_t c = first_child(i); c < nodes_[i].end; c = next_sibling(c)) kids++;
+      Kind k = nodes_[i].kind;
+      if (k == Kind::Timeout) { stk_off_[i] = (uint32_t)nst; nst += 1; }
+      else if (k == Kind::ReactiveSequence || k == Kind::ReactiveFallback) {
+        stk_off_[i] = (uint32_t)nst; nst += 2;
+        rscr_[i] = (uint32_t)nstr; nstr += 1;
+      } else if (k == Kind::Parallel) {
+        stk_off_[i] = (uint32_t)nst; nst += kids;
+        pstr_[i] = (uint32_t)nstr; nstr += kids;
+      }
+    }
+    stks_.assign(nst, {});
+    for (auto& s : stks_) s.reserve(maxd);
+    strands_.assign(nstr, {});
+    for (auto& s : strands_) { s.v.reserve(maxd); s.seg.reserve(maxd); }
+  }
+  Status tick_engine() {
+    if (engine_ == Engine::SuperNode) {
+      Stk& root = stks_[0];
+      return root.empty() ? startA(root, 0) : driveA(root);
+    }
+    Strand& root = strands_[0];
+    return root.v.empty() ? startB(root, 0) : driveB(root);
+  }
+  void halt_engine() {
+    if (engine_ == Engine::SuperNode) halt_stackA(stks_[0]);
+    else truncateB(strands_[0], 0);
+  }
+
+  Engine engine_ = default_engine;
+  std::vector<uint8_t> fresh_, ract_;
+  std::vector<uint32_t> stk_off_, rscr_, pstr_;
+  std::vector<Stk> stks_;
+  std::vector<Strand> strands_;
 
   std::shared_ptr<Blackboard> bb_;
   std::vector<Node> nodes_;

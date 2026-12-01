@@ -54,7 +54,7 @@ Registry reg() {
 }
 template <class T> T* leaf_at(Tree& t, std::vector<Leaf*>& v, size_t i) { (void)t; return static_cast<T*>(v[i]); }
 
-int main() {
+static void run_all() {
   auto R = reg();
   // capture leaves through a registry hook
   std::vector<Script*> S;
@@ -241,6 +241,112 @@ int main() {
     CHECK(t.tick() == Status::Running);
     CHECK(t.tick() == Status::Failure);
   }
+  // 14. Parallel with running branches under a reactive guard: guard flips -> all branches halted
+  {
+    S.clear(); C.clear(); Tree t;
+    t.blackboard().set("ok", 1);
+    t.begin(Kind::ReactiveSequence);
+      t.leaf(R, "IsPositive", { { "x", "{ok}" } });
+      t.begin(Kind::Parallel, -1, 1);
+        t.begin(Kind::Sequence); t.leaf(R, "S", {}); t.leaf(R, "S", {}); t.end();
+        t.begin(Kind::Timeout, 100000); t.leaf(R, "S", {}); t.end();
+      t.end();
+    t.end(); t.finalize();
+    int k = 0;
+    S[0]->f = [] { return Status::Success; };
+    S[1]->f = [&] { return ++k < 100 ? Status::Running : Status::Success; };
+    S[2]->f = [] { return Status::Running; };
+    for (int i = 0; i < 5; i++) CHECK(t.tick() == Status::Running);
+    CHECK(S[0]->ticks == 1); CHECK(S[1]->ticks == 5); CHECK(S[2]->ticks == 5);
+    t.blackboard().set("ok", -1);
+    CHECK(t.tick() == Status::Failure);
+    CHECK(S[1]->halts == 1); CHECK(S[2]->halts == 1);
+    t.blackboard().set("ok", 1);
+    CHECK(t.tick() == Status::Running);  // restarts from scratch
+    CHECK(S[0]->ticks == 2);
+  }
+  // 15. deep chain: running leaf at depth 50, then completes and the next sibling runs
+  {
+    S.clear(); Tree t;
+    for (int i = 0; i < 50; i++) t.begin(Kind::Sequence);
+    t.leaf(R, "S", {}); t.leaf(R, "S", {});
+    for (int i = 0; i < 50; i++) t.end();
+    t.finalize();
+    int k = 0;
+    S[0]->f = [&] { return ++k < 4 ? Status::Running : Status::Success; };
+    S[1]->f = [] { return Status::Running; };
+    for (int i = 0; i < 3; i++) CHECK(t.tick() == Status::Running);
+    CHECK(S[1]->ticks == 0);
+    CHECK(t.tick() == Status::Running);
+    CHECK(S[0]->ticks == 4); CHECK(S[1]->ticks == 1);
+    t.halt();
+    CHECK(S[1]->halts == 1);
+  }
+  // 16. nested reactive: inner guard change only restarts the inner branch
+  {
+    S.clear(); C.clear(); Tree t;
+    t.blackboard().set("a", 1); t.blackboard().set("b", 1);
+    t.begin(Kind::ReactiveSequence);
+      t.leaf(R, "IsPositive", { { "x", "{a}" } });
+      t.begin(Kind::Sequence);
+        t.leaf(R, "S", {});
+        t.begin(Kind::Fallback);
+          t.begin(Kind::ReactiveSequence); t.leaf(R, "IsPositive", { { "x", "{b}" } }); t.leaf(R, "S", {}); t.end();
+          t.leaf(R, "S", {});
+        t.end();
+      t.end();
+    t.end(); t.finalize();
+    S[0]->f = [] { return Status::Success; };
+    S[1]->f = [] { return Status::Running; };
+    S[2]->f = [] { return Status::Running; };
+    CHECK(t.tick() == Status::Running); CHECK(S[1]->ticks == 1);
+    CHECK(t.tick() == Status::Running); CHECK(S[1]->ticks == 2);
+    t.blackboard().set("b", -1);
+    CHECK(t.tick() == Status::Running);
+    CHECK(S[1]->halts == 1); CHECK(S[2]->ticks == 1);
+    CHECK(S[0]->ticks == 1);  // outer sequence was not restarted
+    t.blackboard().set("a", -1);
+    CHECK(t.tick() == Status::Failure);
+    CHECK(S[2]->halts == 1);
+  }
+  // 17. Delay inside Sequence, Repeat around a running child
+  {
+    S.clear(); Tree t;
+    t.begin(Kind::Repeat, 2);
+      t.begin(Kind::Sequence);
+        t.begin(Kind::Delay, 5); t.leaf(R, "S", {}); t.end();
+        t.leaf(R, "S", {});
+      t.end();
+    t.end(); t.finalize();
+    int k = 0;
+    S[0]->f = [] { return Status::Success; };
+    S[1]->f = [&] { return ++k % 2 ? Status::Running : Status::Success; };
+    CHECK(t.tick() == Status::Running);
+    std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    CHECK(t.tick() == Status::Running);  // delay done, S0 ok, S1 running
+    CHECK(t.tick() == Status::Running);  // S1 success -> 2nd cycle, delay again
+    std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    CHECK(t.tick() == Status::Running);
+    CHECK(t.tick() == Status::Success);
+    CHECK(S[0]->ticks == 2); CHECK(S[1]->ticks == 4);
+  }
+}
+
+int main() {
+  const char* names[] = { "Recursive", "SuperNode", "Strand" };
+  int total = 0;
+  for (int e = 0; e < 3; e++) {
+    Tree::default_engine = (Engine)e;
+    g_fail = 0;
+    run_all();
+    std::printf("%-10s %s\n", names[e], g_fail ? "FAILED" : "ok");
+    total += g_fail;
+  }
+  std::printf(total ? "%d FAILED\n" : "all tests passed\n", total);
+  return total != 0;
+}
+#if 0
   std::printf(g_fail ? "%d FAILED\n" : "all tests passed\n", g_fail);
   return g_fail != 0;
 }
+#endif
