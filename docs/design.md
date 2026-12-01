@@ -1,6 +1,6 @@
 # kodama 設計メモ
 
-2026-12-02 時点（`kodama/include/kodama/kodama.hpp` 約930行）の設計と実装のまとめ。
+2026-12-02 時点の設計と実装のまとめ。
 
 ## 目的と前提
 
@@ -46,6 +46,61 @@ flowchart LR
   dirty -- "印がなければ条件を飛ばす" --> exec
 ```
 
+## 構成と責務
+
+コアは静的ライブラリ（`libkodama`）。テンプレート（スロット・ポートなど）はヘッダに、それ以外は `src/` の `.cpp` に置く。依存は下から上への一方向で、下の層は上の層を知らない。
+
+```mermaid
+flowchart BT
+  core["core<br/>Status・Error・parse"]
+  bb["blackboard<br/>Slot・Blackboard・In / Out"]
+  node["node<br/>Leaf・Ctx・Binder・Registry"]
+  tree["tree<br/>Kind・TreeDef・TreeBuilder・analyze"]
+  rt["runtime<br/>Executor・Strand・NodeState・LeafMemo<br/>Invalidation・Inbox・Waker"]
+  tr["trace<br/>Tracer"]
+  facade["Tree<br/>（tree.hpp）"]
+  bb --> core
+  node --> bb
+  tree --> node
+  rt --> tree
+  rt --> tr
+  facade --> rt
+```
+
+| ファイル | 責務 |
+| --- | --- |
+| `core/status.hpp` | `Status`・`Clock`・`Error` |
+| `core/parse.hpp` | 文字列から値への変換（`parse_value`、独自型用の `Parse<T>`） |
+| `blackboard/slot.hpp` | 値1つぶんの箱（値・version・watchers） |
+| `blackboard/blackboard.hpp` | キー名 → スロットの表。名前で引くのは構築時だけ |
+| `blackboard/port.hpp` | `In<T>`・`Out<T>`（スロットへのポインタ） |
+| `node/context.hpp` | `Ctx`（tick 番号、遅延取得の時刻） |
+| `node/leaf.hpp` | ユーザーが継承する `Leaf` |
+| `node/binder.hpp` | 葉の生成時にポートを解決する `Binder`、属性の型 `Attrs` |
+| `node/registry.hpp` | 種別名 → 生成関数の `Registry` |
+| `tree/kind.hpp` | ノードの種類 `Kind` と、種類ごとの分類（デコレータ・チェックポイント・素通り） |
+| `tree/definition.hpp` | `TreeDef`：平らにしたツリーと、構築時の解析結果。作ったあとは変わらない |
+| `tree/builder.hpp` | `TreeBuilder`：`TreeDef` の組み立てと構造の検査 |
+| `tree/analysis.hpp` | 構築時の解析：最大の深さ、Parallel のしきい値、ストランドの割り当て |
+| `runtime/strand.hpp` | 実行中の経路 `Strand` |
+| `runtime/state.hpp` | ノードごとの実行状態 `NodeState` |
+| `runtime/memo.hpp` | 純粋な葉の結果のキャッシュ `LeafMemo` |
+| `runtime/invalidation.hpp` | Reactive のガードの印 `Invalidation`（watchers への登録と解除） |
+| `runtime/executor.hpp` | 実行の本体 `Executor`（初回の再帰、経路の記録、再開、halt） |
+| `runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
+| `runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
+| `trace/tracer.hpp` | 状態変化の通知先 `Tracer` |
+| `tree.hpp` | `Tree`：`TreeDef` から作る実行インスタンス。上の部品を束ねる窓口 |
+
+### 定義とインスタンス
+
+- **`TreeDef`**（定義）：構造と、構造だけで決まる解析結果。葉は「どの種別を、どの属性で作るか」（`LeafSpec`）だけを持つ。`std::shared_ptr<const TreeDef>` で共有する
+- **`Tree`**（インスタンス）：`TreeDef` から葉を生成し、Blackboard に対してポートを解決して、実行状態を持つ。1つの定義から、別々の Blackboard を持つインスタンスをいくつでも作れる
+
+葉の純粋さと読むスロットは、葉を生成するまで分からない。だから、それに依存する解析（ガード部分・キャッシュの配置・watchers への登録）は、`TreeDef` ではなく `Tree` の生成時に行う。
+
+開発ビルドのホットリロードは「定義ファイルから `TreeDef` を作り直して、`Tree` を作り直す」、本番ビルドは「定義ファイルから `TreeDef` を組み立てるコードを生成する」で済むように、この分け方にしている。
+
 ## データ構造
 
 ### ツリー
@@ -62,35 +117,50 @@ struct Node {
 };
 ```
 
-- ノード `i` の最初の子は `i + 1`、子 `c` の次の兄弟は `nodes_[c].end`。部分木の範囲が `[i, end)` で表せる
-- 実行時の状態は、ノードの種類と分けて別の配列に持つ（Struct of Arrays）
+- ノード `i` の最初の子は `i + 1`、子 `c` の次の兄弟は `nodes[c].end`。部分木の範囲が `[i, end)` で表せる
+- 構造（`TreeDef`）と実行状態（`NodeState` など）は別の配列に持つ（Struct of Arrays）。下の表は実行側
 
-| 配列 | 中身 |
+| 置き場所 | 中身 |
 | --- | --- |
-| `status_` | 各ノードの直近の結果。Tracer と参照用で、実行の判断には使わない |
-| `cursor_` | Sequence・Fallback が次に入る子、Reactive の実行中の子（0 = なし）。ルートは添字0なので、子の添字と衝突しない |
-| `loop_count_` | Repeat・Retry が完了させた回数 |
-| `delay_done_` | Delay の待ち時間が終わったか |
-| `deadline_` | Timeout・Delay の期限 |
-| `par_done_` | Parallel の子の完了状態（0: 実行中、1: 成功、2: 失敗） |
-| `par_need_s_` / `par_need_f_` | Parallel の成功・失敗しきい値（`finalize()` で計算） |
-| `dirty_` / `prefix_end_` | Reactive の差分評価用（後述） |
-| `memo_*` | 純粋な葉ノードのキャッシュ（後述） |
-| `strands_` / `rscr_` / `pstr_` | 実行中の経路（後述）。Reactive の作業用ストランド、Parallel の子のストランドの位置 |
+| `NodeState::status` | 各ノードの直近の結果。Tracer と参照用で、実行の判断には使わない |
+| `NodeState::cursor` | Sequence・Fallback が次に入る子、Reactive の実行中の子（0 = なし）。ルートは添字0なので、子の添字と衝突しない |
+| `NodeState::loop_count` | Repeat・Retry が完了させた回数 |
+| `NodeState::delay_done` | Delay の待ち時間が終わったか |
+| `NodeState::deadline` | Timeout・Delay の期限 |
+| `NodeState::par_done` | Parallel の子の完了状態（0: 実行中、1: 成功、2: 失敗） |
+| `Invalidation` | Reactive の差分評価用の印とガード部分の終わり（後述） |
+| `LeafMemo` | 純粋な葉ノードのキャッシュ（後述） |
+| `Executor::strands_` | 実行中の経路（後述） |
 
-- 葉ノード（ユーザー実装）だけは `std::unique_ptr<Leaf>` の配列で持ち、`tick()` は仮想関数で呼ぶ
-- ノード名（`names_`）はデバッグ・可視化用。実行時には使わない
+構造側（`TreeDef`）の解析結果：
+
+| フィールド | 中身 |
+| --- | --- |
+| `max_depth` | ルートから葉までの最長の段数。ストランドの容量に使う |
+| `par_need_s` / `par_need_f` | Parallel の成功・失敗しきい値 |
+| `reactive_scratch` / `parallel_strands` / `strand_count` | ストランドの割り当て（Reactive の作業用、Parallel の子ごと） |
+
+- 葉ノード（ユーザー実装）は `Tree` が `std::unique_ptr<Leaf>` の配列で持ち、`tick()` は仮想関数で呼ぶ
+- ノード名（`TreeDef::names`）はデバッグ・可視化用。実行時には使わない
 
 ### 構築 API
 
-`Tree::begin(kind, param, param2, name)` → 子を追加 → `Tree::end()`、葉は `Tree::leaf(registry, id, attrs)`、最後に `Tree::finalize()`。定義ファイルのローダーや、将来のコード生成もこの API の上に乗せる。
+```cpp
+TreeBuilder b;
+b.begin(Kind::Sequence);            // 制御ノード（param, param2, name は省略可）
+b.leaf("MoveTo", {{"goal", "{target}"}});
+b.end();
+auto def = b.build();               // 検査と解析。std::shared_ptr<const TreeDef>
+Tree tree(def, registry, blackboard);  // 葉の生成とポートの解決
+```
 
-構築時に検出するエラー（すべて `kodama::Error` を投げる）：
+定義ファイルのローダーや、将来のコード生成もこの API の上に乗せる。エラーはすべて `kodama::Error` で、tick 中には起きない。
 
-- 登録されていないノード種別
-- デコレータの子が1個でない、制御ノードに子がない
-- `begin` と `end` の対応が崩れている、ツリーが空
-- ポートの不足、Blackboard の型の不一致、リテラルの変換失敗（次節）
+| 検出するタイミング | エラー |
+| --- | --- |
+| `TreeBuilder::end()` | デコレータの子が1個でない、制御ノードに子がない、`begin` のない `end` |
+| `TreeBuilder::build()` | 閉じていない `begin`、ツリーが空、ルートが2つ以上 |
+| `Tree` の生成 | 登録されていないノード種別、ポートの不足、Blackboard の型の不一致、リテラルの変換失敗。メッセージにノード名が付く |
 
 ## Blackboard とポート
 
@@ -172,7 +242,7 @@ struct Strand {
 };
 ```
 
-- メインのストランド1本、Reactive ごとに作業用1本、Parallel の子ごとに1本を、`finalize()` で確保する
+- メインのストランド1本、Reactive ごとに作業用1本、Parallel の子ごとに1本。割り当ては `analyze()`、確保は `Executor` の生成時
 - 容量はツリーの最大の深さぶんを事前に確保するので、tick 中にヒープ確保は起きない
 - 経路上のノードは3種類
 
@@ -233,7 +303,7 @@ Running が続く間のコストは「チェックポイントの数 + top の�
 | `Timeout` | 入ったときに期限を決める。Running 中は、子を実行する前に期限を確認する。`msec <= 0` なら子を実行せずに Failure |
 | `Delay` | `param` ミリ秒のあいだ Running を返してから、子を実行する |
 
-`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。`finalize()` で計算しておく（`par_need_s_` / `par_need_f_`）。子の完了状態は `par_done_`（0: 実行中、1: 成功、2: 失敗）で持ち、入り直すときと halt のときにクリアする。
+`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。`analyze()` で計算しておく（`TreeDef::par_need_s` / `par_need_f`）。子の完了状態は `NodeState::par_done`（0: 実行中、1: 成功、2: 失敗）で持ち、入り直すときと halt のときにクリアする。
 
 ### Parallel
 
@@ -253,7 +323,7 @@ Running が続く間のコストは「チェックポイントの数 + top の�
 
 ### Reactive の差分評価
 
-1. `finalize()` のとき、各 Reactive ノードについて「先頭から連続する、純粋な葉ノードの子」（ガード部分）を求め、その終わりを `prefix_end_` に記録する
+1. `Tree` の生成時（`Invalidation::init`）に、各 Reactive ノードについて「先頭から連続する、純粋な葉ノードの子」（ガード部分）を求め、その終わりを `prefix_end_` に記録する
 2. ガード部分の葉が読むスロットすべての `watchers` に、その Reactive ノードの `dirty_` フラグを登録する
 3. スロットに書き込む（`bump()`）と、依存する Reactive ノードに印が付く
 4. `drive()` で Reactive を確認するとき、印がなければガード部分を飛ばして `prefix_end_` から評価する
@@ -338,4 +408,4 @@ while (rclcpp::ok()) {
 - 初めて入る部分の評価は再帰なので、ツリーの深さぶんコールスタックを使う。数百段なら問題ないが、深さの上限チェックはまだない
 - `post()` は `std::function` を使うので、送るたびにヒープ確保が起こりうる（tick スレッド側では起きない）
 - 1つの Blackboard を複数のツリーで共有できる。ツリーを破棄すると、登録した `watchers` は外れる
-- `Tree` はコピーもムーブもできない（mutex を持つため）
+- `Tree` はコピーもムーブもできない（部品同士が参照し合っているため）。持ち回したいときは `std::unique_ptr<Tree>` にする
