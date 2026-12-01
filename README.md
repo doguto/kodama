@@ -35,8 +35,7 @@ colcon build --packages-select kodama
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
 ./build-bench/bench_compare > bench/results/latest.csv
-python3 bench/plot.py bench/results/latest.csv bench/results/tick_latency.svg
-python3 bench/plot_all.py bench/results/latest.csv bench/results/charts
+python3 bench/plot.py bench/results/latest.csv bench/results
 ```
 
 ## 使い方

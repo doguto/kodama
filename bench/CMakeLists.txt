@@ -10,6 +10,17 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../kodama ${CMAKE_CURRENT_BINARY_DI
 
 find_package(behaviortree_cpp REQUIRED)
 
-add_executable(bench_compare bench_compare.cpp)
+add_executable(bench_compare
+  src/main.cpp
+  src/common/alloc_counter.cpp
+  src/common/report.cpp
+  src/engines/btcpp/nodes.cpp
+  src/engines/btcpp/tree.cpp
+  src/engines/kodama/nodes.cpp
+  src/engines/kodama/tree.cpp
+  src/scenarios/micro.cpp
+  src/scenarios/robot_tree.cpp
+)
+target_include_directories(bench_compare PRIVATE src)
 target_link_libraries(bench_compare PRIVATE kodama::kodama BT::behaviortree_cpp)
 target_compile_definitions(bench_compare PRIVATE NDEBUG)

@@ -1,5 +1,5 @@
-// Blackboard, slots and port resolution (all errors are raised when the Tree
-// is instantiated, never during a tick).
+// ブラックボード、スロット、ポート解決（エラーはすべて Tree のインスタンス化時に
+// 発生し、tick 中には発生しない）。
 #include "helpers.hpp"
 
 using namespace test;
@@ -53,7 +53,7 @@ int main() {
     CHECK_THROWS(parse_value<int>("4x"));
     CHECK_THROWS(parse_value<bool>("yes"));
   }
-  // slots: typed, versioned, same key -> same slot
+  // スロット: 型付き・バージョン付きで、同じキーなら同じスロット
   {
     Blackboard bb;
     bb.set("k", 1);
@@ -62,17 +62,17 @@ int main() {
     uint32_t v = s->version;
     bb.set("k", 2);
     CHECK(s->value == 2 && s->version == v + 1);
-    CHECK_THROWS(bb.slot<double>("k"));  // type mismatch
+    CHECK_THROWS(bb.slot<double>("k"));  // 型の不一致
     CHECK(bb.has("k") && !bb.has("nope"));
   }
-  // literal / {key} / default / output / custom type
+  // リテラル / {key} / デフォルト値 / 出力 / 独自型
   {
     auto bb = std::make_shared<Blackboard>();
     bb->set("a", 40);
     TreeBuilder b;
     b.begin(Kind::Sequence);
     b.leaf("Add", { { "a", "{a}" }, { "b", "2" }, { "out", "{r}" } });
-    b.leaf("Add", { { "a", "{r}" }, { "out", "{r2}" } });  // b defaults to 0
+    b.leaf("Add", { { "a", "{r}" }, { "out", "{r2}" } });  // b はデフォルトの 0
     b.leaf("ReadPos", { { "p", "1.5;-2" } });
     b.leaf("ReadStr", { { "s", "hello world" } });
     b.end();
@@ -81,15 +81,15 @@ int main() {
     CHECK(bb->get<int>("r") == 42);
     CHECK(bb->get<int>("r2") == 42);
   }
-  // errors at instantiation, with the node name in the message
+  // インスタンス化時のエラー。メッセージにノード名を含む
   {
     auto bb = std::make_shared<Blackboard>();
     bb->set("a", 1.0);
-    CHECK_THROWS(one_leaf(R, "Add", { { "a", "{a}" }, { "out", "{o}" } }, bb));  // double slot read as int
-    CHECK_THROWS(one_leaf(R, "Add", { { "a", "x1" }, { "out", "{o}" } }));        // bad literal
-    CHECK_THROWS(one_leaf(R, "Add", { { "out", "{o}" } }));                       // missing input, no default
-    CHECK_THROWS(one_leaf(R, "Add", { { "a", "1" }, { "out", "o" } }));           // output must be {key}
-    CHECK_THROWS(one_leaf(R, "Nope", {}));                                        // unknown type
+    CHECK_THROWS(one_leaf(R, "Add", { { "a", "{a}" }, { "out", "{o}" } }, bb));  // double のスロットを int として読む
+    CHECK_THROWS(one_leaf(R, "Add", { { "a", "x1" }, { "out", "{o}" } }));        // 不正なリテラル
+    CHECK_THROWS(one_leaf(R, "Add", { { "out", "{o}" } }));                       // 入力がなくデフォルトもない
+    CHECK_THROWS(one_leaf(R, "Add", { { "a", "1" }, { "out", "o" } }));           // 出力は {key} でなければならない
+    CHECK_THROWS(one_leaf(R, "Nope", {}));                                        // 未知の型
     try {
       TreeBuilder b;
       b.leaf("Add", { { "a", "x1" }, { "out", "{o}" } }, "my_add");
@@ -99,7 +99,7 @@ int main() {
       CHECK(std::string(e.what()).find("my_add") != std::string::npos);
     }
   }
-  // one definition, two instances on separate blackboards
+  // 1つの定義から、別々のブラックボード上に2つのインスタンスを作る
   {
     TreeBuilder b;
     b.leaf("Add", { { "a", "{a}" }, { "b", "1" }, { "out", "{r}" } });
@@ -112,7 +112,7 @@ int main() {
     t2.tick();
     CHECK(bb1->get<int>("r") == 11 && bb2->get<int>("r") == 21);
   }
-  // destroying a tree unregisters its watchers from a shared blackboard
+  // ツリーを破棄すると、共有ブラックボードから watcher の登録が解除される
   {
     auto bb = std::make_shared<Blackboard>();
     bb->set("x", 1);
@@ -126,7 +126,7 @@ int main() {
       CHECK(bb->slot<int>("x")->watchers.size() == 1);
     }
     CHECK(bb->slot<int>("x")->watchers.empty());
-    bb->set("x", 2);  // must not touch freed memory (ASan)
+    bb->set("x", 2);  // 解放済みメモリに触れてはならない (ASan)
   }
   return report();
 }

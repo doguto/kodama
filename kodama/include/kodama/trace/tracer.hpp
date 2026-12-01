@@ -6,7 +6,7 @@
 
 namespace kodama {
 
-// Notified when a node's status changes.
+// ノードのステータスが変化したときに通知される。
 class Tracer {
  public:
   virtual ~Tracer() = default;

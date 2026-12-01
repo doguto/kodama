@@ -6,3 +6,9 @@ compile_commands.json
 *.o
 *.a
 *.so
+
+# IDE・エディタ固有のファイル
+.vscode/
+.zed/
+.idea/
+__pycache__/

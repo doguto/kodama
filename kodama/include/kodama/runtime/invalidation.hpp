@@ -10,9 +10,9 @@
 
 namespace kodama {
 
-// Push-based invalidation of reactive guards. The leading run of pure leaf
-// children of a Reactive* node is its "guard prefix"; writing to any slot the
-// guards read marks the node dirty. A clean node skips its guards.
+// reactive ガードのプッシュ型無効化。Reactive* ノードの先頭から連続する pure な
+// リーフの子を「ガードプレフィックス」とし、ガードが読むスロットへの書き込みで
+// ノードを dirty にする。dirty でないノードはガードの評価を省く。
 class Invalidation {
  public:
   Invalidation() = default;
@@ -27,8 +27,8 @@ class Invalidation {
 
  private:
   void unregister();
-  std::vector<uint8_t> dirty_;          // per node; slots point at these
-  std::vector<uint32_t> prefix_end_;    // per node: one past the guard prefix
+  std::vector<uint8_t> dirty_;          // ノードごと。スロットはこれを指す
+  std::vector<uint32_t> prefix_end_;    // ノードごと: ガードプレフィックスの末尾の次
   std::vector<std::pair<SlotBase*, uint8_t*>> registered_;
 };
 

@@ -18,9 +18,9 @@
 
 namespace kodama {
 
-// One running instance of a TreeDef: instantiates the leaves (resolving their
-// ports against the blackboard) and ties the runtime parts together.
-// The tick thread calls tick(); other threads use post() / wake().
+// TreeDef の実行インスタンス。リーフを生成（ポートをブラックボードに対して解決）し、
+// ランタイムの各部品を結び付ける。tick() は tick スレッドから、post() / wake() は
+// 他スレッドから呼ぶ。
 class Tree {
  public:
   Tree(std::shared_ptr<const TreeDef> def, const Registry& registry,
@@ -28,20 +28,20 @@ class Tree {
   Tree(const Tree&) = delete;
   Tree& operator=(const Tree&) = delete;
 
-  // --- tick thread
+  // --- tick スレッド
   Status tick() {
     inbox_.drain(*bb_);
     ctx_.new_tick();
     return exec_->tick();
   }
   void halt() { exec_->halt(); }
-  bool sleep(std::chrono::microseconds d) { return waker_.sleep(d); }  // true if woken
+  bool sleep(std::chrono::microseconds d) { return waker_.sleep(d); }  // 起こされたら true
 
-  // --- any thread
+  // --- 任意のスレッド
   void wake() { waker_.wake(); }
-  void post(Inbox::Fn f) { inbox_.post(std::move(f)); }  // applied at the start of the next tick
+  void post(Inbox::Fn f) { inbox_.post(std::move(f)); }  // 次の tick の開始時に適用される
 
-  // --- inspection
+  // --- 状態確認
   Blackboard& blackboard() { return *bb_; }
   const TreeDef& definition() const { return *def_; }
   size_t size() const { return def_->size(); }
@@ -51,7 +51,7 @@ class Tree {
   void set_tracer(Tracer* t) { exec_->set_tracer(t); }
 
  private:
-  // declaration order = construction order
+  // 宣言順 = 構築順
   std::shared_ptr<const TreeDef> def_;
   std::shared_ptr<Blackboard> bb_;
   std::vector<std::unique_ptr<Leaf>> leaves_;

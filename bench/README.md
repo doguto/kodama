@@ -51,8 +51,7 @@ kodama は、入力が変わっていないガードを丸ごと飛ばす。
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
 ./build-bench/bench_compare > bench/results/latest.csv
-python3 bench/plot.py bench/results/latest.csv bench/results/tick_latency.svg   # トップの README 用
-python3 bench/plot_all.py bench/results/latest.csv bench/results/charts         # このページ用
+python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg（トップの README 用）と charts/（このページ用）
 ```
 
 `results/2026-12-02_engine_comparison.csv` は、kodama の実行方式を決めるときに4方式（再帰 / SuperNode / ストランド / 混合）を比べた記録。詳しくは [`docs/design.md`](../docs/design.md) の「実行方式の比較」を参照。

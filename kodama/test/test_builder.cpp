@@ -1,10 +1,10 @@
-// TreeBuilder: layout, validation and build-time analysis.
+// TreeBuilder: レイアウト、検証、ビルド時解析。
 #include "helpers.hpp"
 
 using namespace test;
 
 int main() {
-  // pre-order layout: first child = i + 1, next sibling = end
+  // 前順レイアウト: 最初の子 = i + 1, 次の兄弟 = end
   {
     TreeBuilder b;
     b.begin(Kind::ReactiveSequence, 0, 0, "root");  // 0
@@ -24,19 +24,19 @@ int main() {
     CHECK(def->names[0] == "root" && def->names[2] == "Sequence" && def->names[3] == "Approach");
     CHECK(def->leaves.size() == 3 && def->leaves[2].type == "Grasp");
     CHECK(def->nodes[4].param == 3000);
-    // analysis
+    // 解析
     CHECK(def->max_depth == 4);
-    CHECK(def->strand_count == 2);  // main + scratch of the reactive
+    CHECK(def->strand_count == 2);  // メイン + reactive の作業用
     CHECK(def->reactive_scratch[0] == 1);
   }
-  // Parallel thresholds and strand layout
+  // Parallel の閾値と strand の配置
   {
     TreeBuilder b;
     b.begin(Kind::Sequence);
-    b.begin(Kind::Parallel, -1, 0);  // all succeed / one fails
+    b.begin(Kind::Parallel, -1, 0);  // 全成功で成功 / 1つ失敗で失敗
     b.leaf("A"); b.leaf("B"); b.leaf("C");
     b.end();
-    b.begin(Kind::Parallel, 2, -1);  // two succeed / all fail
+    b.begin(Kind::Parallel, 2, -1);  // 2つ成功で成功 / 全失敗で失敗
     b.leaf("D"); b.leaf("E"); b.leaf("F");
     b.end();
     b.end();
@@ -46,18 +46,18 @@ int main() {
     CHECK(def->parallel_strands[1] == 1 && def->parallel_strands[5] == 4);
     CHECK(def->strand_count == 7);
   }
-  // validation
+  // 検証
   {
-    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Inverter); b.end(); });                           // decorator without child
-    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Inverter); b.leaf("A"); b.leaf("B"); b.end(); }); // two children
-    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Sequence); b.end(); });                           // control without child
-    CHECK_THROWS({ TreeBuilder b; b.end(); });                                                     // end without begin
-    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Sequence); b.leaf("A"); b.build(); });            // not closed
-    CHECK_THROWS({ TreeBuilder b; b.build(); });                                                   // empty
-    CHECK_THROWS({ TreeBuilder b; b.leaf("A"); b.leaf("B"); b.build(); });                        // two roots
-    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Leaf); });                                         // leaves use leaf()
+    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Inverter); b.end(); });                           // 子のないデコレータ
+    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Inverter); b.leaf("A"); b.leaf("B"); b.end(); }); // 子が2つ
+    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Sequence); b.end(); });                           // 子のない制御ノード
+    CHECK_THROWS({ TreeBuilder b; b.end(); });                                                     // begin のない end
+    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Sequence); b.leaf("A"); b.build(); });            // 閉じていない
+    CHECK_THROWS({ TreeBuilder b; b.build(); });                                                   // 空
+    CHECK_THROWS({ TreeBuilder b; b.leaf("A"); b.leaf("B"); b.build(); });                        // 根が2つ
+    CHECK_THROWS({ TreeBuilder b; b.begin(Kind::Leaf); });                                         // リーフは leaf() を使う
   }
-  // build() hands the definition over and resets the builder
+  // build() は定義を引き渡し、ビルダーをリセットする
   {
     TreeBuilder b;
     b.leaf("A");

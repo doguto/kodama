@@ -9,7 +9,7 @@
 
 namespace kodama {
 
-// Owns the slots. Lookup by name is meant for build time; ticks use pointers.
+// 名前での検索はビルド時専用。tick 中はポインタでアクセスする。
 class Blackboard {
  public:
   template <typename T>
@@ -50,7 +50,7 @@ class Blackboard {
 
  private:
   std::vector<std::unique_ptr<SlotBase>> slots_;
-  std::unordered_map<std::string, size_t> index_;  // build-time only
+  std::unordered_map<std::string, size_t> index_;
 };
 
 }  // namespace kodama

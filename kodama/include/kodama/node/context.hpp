@@ -5,9 +5,8 @@
 
 namespace kodama {
 
-// Per-tick context passed to Leaf::tick().
 struct Ctx {
-  // Clock is read lazily: at most once per tick, and only if someone asks.
+  // 時計は要求されたときだけ、tick ごとに最大1回読む。
   Clock::time_point now() {
     if (!has_now_) { now_ = Clock::now(); has_now_ = true; }
     return now_;

@@ -1,4 +1,4 @@
-// Shared test helpers: CHECK, test leaves, and TestTree (builder + instance).
+// テスト共通ヘルパ: CHECK、テスト用リーフ、TestTree（ビルダー + インスタンス）。
 #pragma once
 #include <kodama/kodama.hpp>
 
@@ -34,7 +34,7 @@ inline int report() {
   return g_fail != 0;
 }
 
-// programmable leaf: behaviour set per test through f / h
+// 振る舞いをテストごとに f / h で設定するリーフ
 struct Script : Leaf {
   std::function<Status()> f = [] { return Status::Success; };
   std::function<void()> h;
@@ -43,7 +43,7 @@ struct Script : Leaf {
   Status tick(Ctx&) override { ticks++; return f(); }
   void halt() override { halts++; if (h) h(); }
 };
-// pure condition: x > 0
+// pure な条件: x > 0
 struct IsPositive : Leaf {
   In<int> x;
   int evals = 0;
@@ -51,8 +51,8 @@ struct IsPositive : Leaf {
   Status tick(Ctx&) override { evals++; return *x > 0 ? Status::Success : Status::Failure; }
 };
 
-// Registry with Script ("S") and IsPositive whose instances are collected in
-// creation order (= pre-order of the tree).
+// Script ("S") と IsPositive を登録した Registry。インスタンスは生成順
+// （= ツリーの前順）に集める。
 struct Fixture {
   Registry R;
   std::vector<Script*> S;
@@ -63,7 +63,7 @@ struct Fixture {
   }
 };
 
-// Builder and instance in one object, so tests read top-down:
+// ビルダーとインスタンスをまとめ、テストを上から順に読めるようにする:
 //   TestTree t(f.R); t.begin(...); t.leaf("S"); t.end(); t.finalize(); t.tick();
 struct TestTree {
   explicit TestTree(const Registry& r, std::shared_ptr<Blackboard> bb = std::make_shared<Blackboard>())

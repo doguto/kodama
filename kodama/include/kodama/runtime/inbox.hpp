@@ -8,11 +8,11 @@
 
 namespace kodama {
 
-// Mutations posted from other threads, applied on the tick thread.
+// 他スレッドから post された変更を tick スレッドで適用する。
 class Inbox {
  public:
   using Fn = std::function<void(Blackboard&)>;
-  void post(Fn f);  // thread-safe
+  void post(Fn f);  // スレッドセーフ
   void drain(Blackboard& bb) {
     if (nonempty_.load(std::memory_order_acquire)) drain_slow(bb);
   }

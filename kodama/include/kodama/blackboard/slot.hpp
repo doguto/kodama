@@ -5,11 +5,11 @@
 
 namespace kodama {
 
-// One blackboard entry. Keyed and anonymous (literal) slots look the same.
+// キー付きスロットとリテラル用の無名スロットは同じ型で扱う。
 struct SlotBase {
   uint32_t version = 0;
   const std::type_info* type = nullptr;
-  std::vector<uint8_t*> watchers;  // dirty flags of reactive nodes depending on this slot
+  std::vector<uint8_t*> watchers;  // このスロットに依存する reactive ノードの dirty フラグ
   void bump() {
     ++version;
     for (auto* w : watchers) *w = 1;

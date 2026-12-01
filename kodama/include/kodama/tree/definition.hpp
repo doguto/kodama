@@ -10,32 +10,32 @@ namespace kodama {
 
 struct Node {
   Kind kind;
-  uint32_t end;   // one past the last node of this subtree (pre-order)
-  uint32_t leaf;  // index into TreeDef::leaves (Kind::Leaf)
+  uint32_t end;   // このサブツリーの最後のノードの次（前順）
+  uint32_t leaf;  // TreeDef::leaves のインデックス (Kind::Leaf)
   int32_t param = 0;
   int32_t param2 = 0;
 };
 
-// What to instantiate for a leaf: registered type name + port attributes.
+// リーフの生成情報: 登録済みの型名とポート属性。
 struct LeafSpec {
   std::string type;
   Attrs attrs;
 };
 
-// Immutable tree definition: the flattened tree plus build-time analysis.
-// One TreeDef can back any number of Tree instances.
+// 平坦化したツリーとビルド時の解析結果。不変なので、1つの TreeDef から
+// 任意個の Tree インスタンスを作れる。
 struct TreeDef {
-  std::vector<Node> nodes;          // pre-order
-  std::vector<std::string> names;   // per node, for debugging / tracing
+  std::vector<Node> nodes;          // 前順
+  std::vector<std::string> names;   // ノードごと。デバッグ・トレース用
   std::vector<LeafSpec> leaves;
 
-  // --- filled by analyze()
-  uint32_t max_depth = 0;                  // longest root-to-leaf chain (strand capacity)
-  std::vector<int32_t> par_need_s;         // per node: Parallel success threshold
-  std::vector<int32_t> par_need_f;         // per node: Parallel failure threshold
-  std::vector<uint32_t> reactive_scratch;  // per node: scratch strand of a Reactive*
-  std::vector<uint32_t> parallel_strands;  // per node: first child strand of a Parallel
-  uint32_t strand_count = 0;               // [0] is the main strand
+  // --- analyze() が設定する
+  uint32_t max_depth = 0;                  // 根からリーフまでの最長チェーン（strand の容量）
+  std::vector<int32_t> par_need_s;         // ノードごと: Parallel の成功閾値
+  std::vector<int32_t> par_need_f;         // ノードごと: Parallel の失敗閾値
+  std::vector<uint32_t> reactive_scratch;  // ノードごと: Reactive* の作業用 strand
+  std::vector<uint32_t> parallel_strands;  // ノードごと: Parallel の最初の子の strand
+  uint32_t strand_count = 0;               // [0] はメインの strand
 
   size_t size() const { return nodes.size(); }
   uint32_t first_child(uint32_t i) const { return i + 1; }

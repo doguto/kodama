@@ -5,8 +5,8 @@
 namespace kodama {
 
 namespace {
-// Leaf constructors receive a Binder that records input slots and purity here
-// before the real leaf object exists.
+// リーフのコンストラクタに渡す Binder は、リーフ本体が生成される前に
+// 入力スロットと pure かどうかをここへ記録する。
 struct Staging final : Leaf {
   Status tick(Ctx&) override { return Status::Failure; }
 };
