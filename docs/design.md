@@ -1,6 +1,6 @@
 # kodama 設計メモ
 
-2026-12-01 時点（`kodama/include/kodama/kodama.hpp` 約690行）の設計と実装のまとめ。
+2026-12-02 時点（`kodama/include/kodama/kodama.hpp` 約930行）の設計と実装のまとめ。
 
 ## 目的と前提
 
@@ -19,6 +19,7 @@ BT.CPP 4.11.1 を実測して分かったボトルネックと、それぞれの
 | Reactive 系が毎 tick 全部の条件を評価し直す | 条件256個で約200倍 | Blackboard の変更を起点に、変わったときだけ評価し直す |
 | `getInput` が毎回ポートを解決し、リテラルを毎 tick パースする | リテラル読みで毎回ヒープ確保 | ポートは生成時に解決し、リテラルは生成時に1回だけ変換する |
 | `Timeout`・`Delay`・`Sleep` がノード1個ごとにスレッドを持つ | `Timeout` 約7.6μs/tick | スレッドを使わず、時刻の比較だけで動かす |
+| 毎 tick ルートから実行中のノードまでたどる | 深さ200で約24μs/tick | 実行中の経路を記録し、次の tick はその先端から再開する |
 
 ## 全体像
 
@@ -30,7 +31,7 @@ flowchart LR
   subgraph tickthread["tick スレッド（1本）"]
     inbox[(inbox)]
     tick["Tree::tick()"]
-    exec["exec(0)<br/>switch で再帰実行"]
+    exec["enter / drive<br/>初回は再帰・以降は経路の先端から"]
     leaves["Leaf::tick()<br/>ユーザー実装"]
     bb[(Blackboard<br/>型付きスロット)]
     dirty[["dirty フラグ<br/>Reactive ノードごと"]]
@@ -66,13 +67,16 @@ struct Node {
 
 | 配列 | 中身 |
 | --- | --- |
-| `status_` | 各ノードの直近の状態。実質的に意味を持つのは Running かどうか |
-| `cursor_` | 制御ノードが再開する子の添字（0 = なし）。ルートは添字0なので、子の添字と衝突しない |
+| `status_` | 各ノードの直近の結果。Tracer と参照用で、実行の判断には使わない |
+| `cursor_` | Sequence・Fallback が次に入る子、Reactive の実行中の子（0 = なし）。ルートは添字0なので、子の添字と衝突しない |
 | `loop_count_` | Repeat・Retry が完了させた回数 |
 | `delay_done_` | Delay の待ち時間が終わったか |
 | `deadline_` | Timeout・Delay の期限 |
+| `par_done_` | Parallel の子の完了状態（0: 実行中、1: 成功、2: 失敗） |
+| `par_need_s_` / `par_need_f_` | Parallel の成功・失敗しきい値（`finalize()` で計算） |
 | `dirty_` / `prefix_end_` | Reactive の差分評価用（後述） |
 | `memo_*` | 純粋な葉ノードのキャッシュ（後述） |
+| `strands_` / `rscr_` / `pstr_` | 実行中の経路（後述）。Reactive の作業用ストランド、Parallel の子のストランドの位置 |
 
 - 葉ノード（ユーザー実装）だけは `std::unique_ptr<Leaf>` の配列で持ち、`tick()` は仮想関数で呼ぶ
 - ノード名（`names_`）はデバッグ・可視化用。実行時には使わない
@@ -135,53 +139,127 @@ struct Approach : Leaf {
 
 ## 実行モデル
 
+### 考え方
+
+tick のたびにルートからたどり直すと、深さに比例したコストがかかる。kodama は「実行中（Running）の経路」を覚えておいて、次の tick はその先端から再開する。
+
+- **初めて入る部分**は、素直な再帰（`enter()`）で評価する。一瞬で終わる部分は、これが一番速い
+- 再帰が **Running を返したときだけ**、戻る途中で経路を記録する。記録した経路が**ストランド**（ルート → 葉の順に並んだスタック）になる
+- **次の tick から**は、ストランドの先端（top）だけを実行する。途中のノードは通らない
+- 経路の途中で毎 tick 確認が必要なノード（Reactive 系・Timeout）は**チェックポイント**として、先端より先に確認する
+- 経路が枝分かれする **Parallel** は、子ごとに別のストランドを持つ
+
+```mermaid
+flowchart TD
+  tick["Tree::tick()"] --> empty{"メインのストランドは空？"}
+  empty -- "はい（初回・完了後）" --> enter["enter(0)<br/>再帰で評価し、Running なら経路を記録"]
+  empty -- "いいえ" --> check["チェックポイントを根元から確認<br/>Reactive のガード / Timeout の期限"]
+  check -- "崩れた" --> cut["その上を halt して捨て、<br/>チェックポイント自身を完了させる"]
+  check -- "問題なし" --> top["top を実行<br/>（葉 / Parallel / 待機中の Delay など）"]
+  top -- "Running" --> done(["この tick は終わり"])
+  top -- "完了" --> up["pop して、下のノードに結果を渡す<br/>（pt_child_done）"]
+  up -- "次の子へ" --> enter2["enter(次の子)<br/>経路を記録して上に積む"]
+  up -- "自分も完了" --> up
+  cut --> up
+```
+
+### ストランド
+
+```cpp
+struct Strand {
+  std::vector<uint32_t> v;    // 実行中の経路。ルート側が先頭
+  std::vector<uint32_t> seg;  // v の中のチェックポイントの位置
+};
+```
+
+- メインのストランド1本、Reactive ごとに作業用1本、Parallel の子ごとに1本を、`finalize()` で確保する
+- 容量はツリーの最大の深さぶんを事前に確保するので、tick 中にヒープ確保は起きない
+- 経路上のノードは3種類
+
+| 種類 | ノード | 経路上での役割 |
+| --- | --- | --- |
+| 素通り | `Sequence`・`SequenceWithMemory`・`Fallback`・`Inverter`・`ForceSuccess`・`ForceFailure`・`Repeat`・`Retry`・`KeepRunningUntilFailure`・`Delay` | 子が完了したときだけ結果を受け取る（`pt_child_done`）。`Delay` の待機中と `KeepRunningUntilFailure` は自分が top になり、再開時に `pt_resume` が呼ばれる |
+| チェックポイント | `ReactiveSequence`・`ReactiveFallback`・`Timeout` | 毎 tick、top より先に確認する |
+| Parallel | `Parallel` | 親のストランドでは top（葉と同じ扱い）。実行されると、子ごとのストランドを回す |
+
 ### tick の流れ
 
 1. `drain_inbox()`：他スレッドから `post()` された変更を適用する。空なら atomic を1回読むだけ
 2. `ctx_.new_tick()`：tick 番号を進め、時刻のキャッシュを無効にする
-3. `exec(0)`：ルートから switch で再帰的に実行する
-4. ルートが完了（Success / Failure）したら、ルートの状態を Idle に戻す
+3. メインのストランドが空なら `start(root)`（初めて入る）、そうでなければ `drive()`（再開）
 
-`tick()` は `finalize()` の後に呼ぶ必要がある（チェックはしていない）。
+### 初めて入る：`enter()` と経路の記録
 
-### 時刻
+`enter(i)` は普通の再帰で、ノードの種類ごとの動作（次節の表）をそのまま実行する。結果が Running なら、記録中のストランド（`rec_`）に自分を積む。Running 以外なら、自分の下で積まれたぶんを捨てる（例：子は Running だったが、Timeout が期限切れで Failure を返した場合）。
 
-`Ctx::now()` は、その tick で最初に呼ばれたときだけ `steady_clock::now()` を呼び、以降はキャッシュを返す。時刻を使うノードがなければ、時刻取得は0回。
+再帰が戻りきると、記録は「葉 → ルート」の順に並んでいるので、`seal()` で反転してチェックポイントの位置を `seg` に登録する。
+
+```
+enter(0) ReactiveSequence
+  enter(1) IsSafe   → Success          （積まない）
+  enter(2) Sequence
+    enter(3) Approach → Running        → [3]
+  ← Sequence Running                   → [3, 2]
+← Reactive Running                     → [3, 2, 0]
+seal: v = [0, 2, 3], seg = [0]
+```
+
+### 再開する：`drive()`
+
+1. **チェックポイントを根元から確認する**
+   - **Timeout**：期限を過ぎていたら、その上を halt して捨て、Timeout を Failure として完了させる。期限は子を実行する**前**に確認するので、期限切れの tick に子は実行されない
+   - **Reactive**：実行中の子より前の子を評価し直す。ガード部分（後述）に印がなければ、そこは飛ばす。前の子が Running になったら、今の経路を halt して、その子の経路に差し替える。前の子が止める結果（Sequence なら Failure）を返したら、経路を halt して Reactive 自身を完了させる
+2. **top を実行する**：葉なら `tick()`、Parallel なら子のストランドを回す、待機中の `Delay` や `KeepRunningUntilFailure` なら `pt_resume()`
+3. **完了したら下に伝える**：top を pop して、すぐ下のノードに結果を渡す
+   - 素通りノード：`pt_child_done()` が「次の子へ入る」か「自分も完了する」かを返す。次の子へ入るときは、その子を `enter()` で評価して、経路を上に積む
+   - Timeout：子の結果がそのまま自分の結果になる
+   - Reactive：止める結果なら完了。そうでなければ、残りの子を順に `enter()` する
+   - ストランドが空になったら、それがこのストランドの結果
+
+Running が続く間のコストは「チェックポイントの数 + top の実行」で、ツリーの深さには関係しない。
 
 ### 制御ノード
 
 | Kind | 動作 |
 | --- | --- |
-| `Sequence` | 子を順に実行。Running なら次の tick はその子から再開。Failure で終了し、次回は先頭から |
-| `SequenceWithMemory` | Sequence と同じ。ただし Failure の後も、失敗した子から再開する |
+| `Sequence` | 子を順に実行。Running ならそこで止まる。Failure で終了し、次回は先頭から |
+| `SequenceWithMemory` | Sequence と同じ。ただし Failure の後は、次に入ったとき失敗した子から再開する（halt されても、実行中でなければ記憶は残る） |
 | `Fallback` | Sequence の Success と Failure を入れ替えたもの |
-| `ReactiveSequence` / `ReactiveFallback` | 毎 tick 先頭から評価し直す。実行中の子が変わったら前の子を halt、途中で止まったら実行中の子を halt。差分評価あり（後述） |
-| `Parallel` | 全部の子を tick する。完了した子は次から tick しない。成功数が `param`、失敗数が `param2` に達したら残りを halt して終了 |
+| `ReactiveSequence` / `ReactiveFallback` | 実行中の子より前の子を毎 tick 評価し直す（差分評価あり） |
+| `Parallel` | 全部の子を tick する。完了した子は次から tick しない。成功数・失敗数がしきい値に達したら、残りを halt して終了 |
 | `Inverter` / `ForceSuccess` / `ForceFailure` | 結果を反転・固定する。Running はそのまま |
-| `KeepRunningUntilFailure` | 子が Success なら Running を返し続ける。Failure で終了 |
-| `Repeat` / `Retry` | 1回の tick の中で、子が Running を返すか規定回数に達するまでループする。`-1` で無限 |
-| `Timeout` | 入ったときに期限を決める。子が Running のまま期限を過ぎたら、子を halt して Failure |
+| `KeepRunningUntilFailure` | 子が Success なら Running を返し、次の tick に子へ入り直す。Failure で終了 |
+| `Repeat` / `Retry` | 子が Running を返すか規定回数に達するまで、1回の tick の中でループする。`-1` で無限 |
+| `Timeout` | 入ったときに期限を決める。Running 中は、子を実行する前に期限を確認する。`msec <= 0` なら子を実行せずに Failure |
 | `Delay` | `param` ミリ秒のあいだ Running を返してから、子を実行する |
 
-`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。
+`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。`finalize()` で計算しておく（`par_need_s_` / `par_need_f_`）。子の完了状態は `par_done_`（0: 実行中、1: 成功、2: 失敗）で持ち、入り直すときと halt のときにクリアする。
+
+### Parallel
+
+```
+親のストランド:  v = [0, 1]             ← Parallel(1) は親の経路の top
+子ストランド#0:  v = [2, 3]             ← 子 2 の経路
+子ストランド#1:  v = [5, 6], seg = [0]  ← 子 5 の経路（Timeout がチェックポイント）
+```
+
+- **初めて入るとき**：`enter()` が子ごとに記録先をその子のストランドに切り替えて再帰する。Parallel 自身は親のストランドに積まれる
+- **再開するとき**：完了した子は飛ばし、Running の子はそのストランドを `drive()` する（チェックポイントの確認も子ごとに行う）
+- **完了するとき**：Running の子のストランドを top から halt して空にし、結果を返す
 
 ### halt
 
-`halt_node(i)` は、状態が Running のノードだけをたどる。葉なら `Leaf::halt()` を呼び、制御ノードなら子を再帰的に halt して `cursor_` を戻す。Running でないノードは Idle にするだけ。
+`truncate(strand, p)` が、ストランドの位置 `p` より上を top から順に pop しながら止める。葉なら `Leaf::halt()`、Parallel なら子のストランドを全部 halt して `par_done_` をクリア、それ以外は `cursor_` を戻す。子 → 親の順に止まる。`Tree::halt()` はメインのストランドを全部 `truncate` する。
 
 ### Reactive の差分評価
-
-ここが BT.CPP との一番大きな違い。
 
 1. `finalize()` のとき、各 Reactive ノードについて「先頭から連続する、純粋な葉ノードの子」（ガード部分）を求め、その終わりを `prefix_end_` に記録する
 2. ガード部分の葉が読むスロットすべての `watchers` に、その Reactive ノードの `dirty_` フラグを登録する
 3. スロットに書き込む（`bump()`）と、依存する Reactive ノードに印が付く
-4. Reactive ノードは、**印がなく**、かつ**前回すでにガード部分を通過して実行中の子がある**とき、ガード部分を飛ばして `prefix_end_` から評価を始める
+4. `drive()` で Reactive を確認するとき、印がなければガード部分を飛ばして `prefix_end_` から評価する
 5. 評価を始める前に印を消す。tick の途中でアクションがガードの入力を書き換えても、次の tick には必ず評価し直される
 
-ガード部分は純粋（入力だけで結果が決まる）なので、入力が変わっていなければ前回と同じ結果、つまり全部「通過」になる。だから飛ばしても結果は変わらない。
-
-ガードより後ろにある純粋でない条件は、毎 tick 評価する。
+ガード部分は純粋（入力だけで結果が決まる）なので、入力が変わっていなければ前回と同じ結果、つまり全部「通過」になる。だから飛ばしても結果は変わらない。ガードより後ろ・実行中の子より前にある純粋でない子は、毎 tick 評価する。
 
 ### 純粋な葉ノードのキャッシュ
 
@@ -190,7 +268,23 @@ struct Approach : Leaf {
 - 純粋な葉は Running を返してはいけない（デバッグビルドの assert のみ）
 - 外部状態（ROS のトピックなど）を直接読む条件を純粋と宣言すると、古い結果を返し続ける。外部の値はいったん Blackboard に書いてから読む
 
+### 時刻
+
+`Ctx::now()` は、その tick で最初に呼ばれたときだけ `steady_clock::now()` を呼び、以降はキャッシュを返す。時刻を使うノードがなければ、時刻取得は0回。
+
+### 実行方式の比較（2026-12-02）
+
+この方式に決める前に、4つの実行方式を実装して比べた（`bench/results/2026-12-02_engine_comparison.csv`）。
+
+| 方式 | 中身 | 結果 |
+| --- | --- | --- |
+| 再帰 | 毎 tick ルートから再帰 | 一瞬で終わるツリーは最速。Running 中も深さに比例する（深さ200で約1.5μs） |
+| SuperNode | Reactive・Timeout・Parallel がそれぞれスタックを持ち、その間だけ再帰 | Parallel は最速。チェックポイントが多いと遅い（100個で約1.2μs）。一瞬で終わるツリーは再帰の約3倍遅い |
+| ストランド | 経路を1本のスタックで持ち、チェックポイントは目印にする。初めて入る部分もスタック操作 | Running 中はほぼ最速。一瞬で終わるツリーは再帰の約3倍遅い |
+| 混合（採用） | 初めて入る部分は再帰、Running なら経路を記録してストランドで再開 | 一瞬で終わるツリーは再帰並み（+5〜10%）、Running 中はストランド並み（深さ200で約7ns） |
+
 ## スレッドモデル
+
 
 - tick を回すのは1スレッドだけ。Blackboard もスロットも、tick スレッド以外から直接触ってはいけない
 - 他スレッドからは `Tree::post(f)` で「Blackboard への変更」を送る。次の tick の先頭で、tick スレッド上で実行される
@@ -212,19 +306,20 @@ while (rclcpp::ok()) {
 
 `Tree::set_tracer(Tracer*)` を設定すると、状態が変わったノードについてだけ `on_status(node, prev, now, ctx)` が呼ばれる。未設定ならポインタの null チェック1回だけ。`Tree::names()` と `Tree::status(i)` で、ノード名と現在の状態を引ける。
 
-## 性能（2026-12-01）
+## 性能（2026-12-02）
 
-クラウド VM（2 vCPU）で、BT.CPP 4.11.1 と同じバイナリ内で計測。全結果は `bench/results/latest.csv`（PR #1 で `bench/` に移動）。
+クラウド VM（2 vCPU）で、BT.CPP 4.11.1 と同じバイナリ内で計測。全結果は `bench/results/latest.csv`。
 
 | ケース | BT.CPP | kodama |
 | --- | --- | --- |
-| Noop 1個 | 176 ns | 5 ns |
-| Sequence + Noop×1024 | 172 μs | 5.6 μs |
-| ReactiveSequence 純粋な条件×256 | 65 μs | 10 ns |
-| ReactiveSequence 純粋でない条件×256 | 74 μs | 1.2 μs |
-| 典型的なロボットのツリー 67ノード p50 / p99 / p99.9 | 8.2 / 22.7 / 40.5 μs | 57 / 210 / 411 ns |
+| Noop 1個 | 178 ns | 8 ns |
+| Sequence + Noop×1024（毎 tick 全部完了） | 188 μs | 6.6 μs |
+| 葉が Running のまま、深さ200 | 23.6 μs | 5 ns |
+| ReactiveSequence 純粋な条件×256 | 67 μs | 8 ns |
+| ReactiveSequence 純粋でない条件×256 | 63 μs | 841 ns |
+| 典型的なロボットのツリー 67ノード p50 / p99 / p99.9 | 8.7 / 23.4 / 39.9 μs | 60 / 201 / 296 ns |
 
-ノード1個あたりは約5〜8ns。1 tick の最低コストは数 ns（時刻を使わない場合）。
+一瞬で終わる部分はノード1個あたり約6〜8ns。Running が続く間は、深さに関係なく数 ns。
 
 ## 既知の制約・未実装
 
@@ -239,8 +334,8 @@ while (rclcpp::ok()) {
 ### 実装上の制約
 
 - 葉ノードの `tick()` が例外を投げると、そのまま `Tree::tick()` の外へ伝わる。どのノードで起きたかの情報は付かず、状態の整合性も保証しない
-- 完了した制御ノードの子の `status_` は、次に入るまで前回の値のまま残る。意味を持つのは Running かどうかだけなので動作には影響しないが、Tracer で見ると古い値が見える
-- `Parallel` は毎 tick 子の数を数え直している
+- `status_` は経路上のノードについては正しいが、経路から外れたノードは最後の結果のまま残る。Tracer で見ると古い値が見える
+- 初めて入る部分の評価は再帰なので、ツリーの深さぶんコールスタックを使う。数百段なら問題ないが、深さの上限チェックはまだない
 - `post()` は `std::function` を使うので、送るたびにヒープ確保が起こりうる（tick スレッド側では起きない）
 - 1つの Blackboard を複数のツリーで共有できる。ツリーを破棄すると、登録した `watchers` は外れる
 - `Tree` はコピーもムーブもできない（mutex を持つため）

@@ -19,6 +19,9 @@ if(KODAMA_BUILD_TESTS)
   target_link_libraries(kodama_test_core PRIVATE kodama)
   target_compile_options(kodama_test_core PRIVATE -Wall -Wextra)
   add_test(NAME kodama_test_core COMMAND kodama_test_core)
+  add_executable(kodama_test_reference_fuzz test/test_reference_fuzz.cpp)
+  target_link_libraries(kodama_test_reference_fuzz PRIVATE kodama)
+  add_test(NAME kodama_test_reference_fuzz COMMAND kodama_test_reference_fuzz 2000)
 endif()
 
 

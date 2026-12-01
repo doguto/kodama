@@ -133,7 +133,7 @@ int main() {
         kodama::Tree b; b.blackboard().set("x", 1);
         b.begin(kind); for (int i = 0; i < n; i++) b.leaf(R, pure ? "IsPositive" : "IsPositiveImpure", { { "x", "{x}" } }); b.leaf(R, "Running", {}); b.end(); b.finalize();
         a.tickExactlyOnce(); b.tick();
-        row("running_conds", ctl + (ctl == "Sequence" ? "" : pure ? "(pure,memo)" : "(impure)"), n,
+        row("running_conds", ctl + (ctl == "Sequence" ? "" : pure ? "(pure_memo)" : "(impure)"), n,
             measure([&] { a.tickExactlyOnce(); }), measure([&] { b.tick(); }));
       }
     }
