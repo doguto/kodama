@@ -12,14 +12,14 @@
 
 namespace kodama {
 
-// Attribute list of a leaf in a tree definition: {port name, value}.
+// ツリー定義におけるリーフの属性リスト: {ポート名, 値}
 using Attrs = std::vector<std::pair<std::string, std::string>>;
 
 class Binder {
  public:
   Binder(Blackboard& bb, const Attrs& attrs, Leaf* leaf) : bb_(bb), attrs_(attrs), leaf_(leaf) {}
 
-  // value: "{key}" -> blackboard key, otherwise literal (converted now)
+  // "{key}" ならブラックボードのキー、それ以外はリテラルとしてこの場で変換する
   template <typename T>
   In<T> in(std::string_view name, std::optional<T> def = std::nullopt) {
     const std::string* raw = find(name);

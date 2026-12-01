@@ -8,9 +8,9 @@
 
 namespace kodama {
 
-// String -> value conversion for literal port values (done once, at build time).
+// リテラルのポート値の変換。ビルド時に一度だけ行う。
 template <typename T>
-struct Parse;  // user may specialize: static T from(std::string_view)
+struct Parse;  // 独自型は特殊化して static T from(std::string_view) を定義する
 
 template <typename T>
 T parse_value(std::string_view s) {

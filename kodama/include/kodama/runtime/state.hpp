@@ -6,14 +6,14 @@
 
 namespace kodama {
 
-// Per-node execution state of one Tree instance (indexed like TreeDef::nodes).
+// Tree インスタンスのノードごとの実行状態（インデックスは TreeDef::nodes と同じ）。
 struct NodeState {
-  std::vector<Status> status;                // last result (tracing / inspection only)
-  std::vector<uint32_t> cursor;              // Sequence/Fallback: child to enter; Reactive: running child; 0 = none
-  std::vector<int64_t> loop_count;           // Repeat / Retry: completed cycles
-  std::vector<uint8_t> delay_done;           // Delay: wait finished, child entered
+  std::vector<Status> status;                // 直近の結果（トレース・状態確認専用）
+  std::vector<uint32_t> cursor;              // Sequence/Fallback: 次に入る子, Reactive: 実行中の子, 0 = なし
+  std::vector<int64_t> loop_count;           // Repeat / Retry: 完了した回数
+  std::vector<uint8_t> delay_done;           // Delay: 待機を終えて子に入った
   std::vector<Clock::time_point> deadline;   // Timeout / Delay
-  std::vector<uint8_t> par_done;             // child of a Parallel: 0 running, 1 success, 2 failure
+  std::vector<uint8_t> par_done;             // Parallel の子: 0 実行中, 1 成功, 2 失敗
 
   void reset(size_t n) {
     status.assign(n, Status::Idle);

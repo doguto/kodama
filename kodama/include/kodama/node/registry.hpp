@@ -9,11 +9,10 @@
 
 namespace kodama {
 
-// Node type name -> factory.
 class Registry {
  public:
   using Make = std::function<std::unique_ptr<Leaf>(Binder&)>;
-  // T must be constructible as T(Binder&)
+  // T は T(Binder&) で構築できること
   template <typename T>
   void add(const std::string& id) {
     makers_[id] = [](Binder& b) -> std::unique_ptr<Leaf> { return std::make_unique<T>(b); };

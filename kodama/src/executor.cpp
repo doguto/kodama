@@ -9,7 +9,7 @@ Executor::Executor(const TreeDef& def, std::vector<std::unique_ptr<Leaf>>& leave
     : def_(def), leaves_(leaves), inv_(inv), ctx_(ctx) {
   st_.reset(def.size());
   memo_.init(leaves);
-  // capacity = longest root-to-leaf chain, so ticks never allocate
+  // 容量を根からリーフまでの最長チェーンにしておき、tick 中の確保をなくす
   strands_.assign(def.strand_count, {});
   for (auto& s : strands_) {
     s.v.reserve(def.max_depth);
@@ -24,9 +24,9 @@ Status Executor::tick() {
 
 void Executor::halt() { truncate(strands_[0], 0); }
 
-// ---------------------------------------------------------------- fresh entry
-// Evaluate node i from scratch (recursively). If it ends Running, i is
-// appended to the strand being recorded (rec_) -- leaf first.
+// ---------------------------------------------------------------- 新規評価
+// ノード i を最初から再帰的に評価する。Running で終わった場合は、記録中の
+// strand (rec_) に i を追加する（リーフが先に入る）。
 Status Executor::enter(uint32_t i) {
   const size_t mark = rec_->v.size();
   Status s = enter_body(i);
@@ -41,7 +41,7 @@ Status Executor::enter_body(uint32_t i) {
     case Kind::Leaf: return exec_leaf(n.leaf);
     case Kind::Sequence: case Kind::SequenceWithMemory: case Kind::Fallback: {
       const Status cont = cont_of(n.kind), stop = stop_of(n.kind);
-      uint32_t c = st_.cursor[i] ? st_.cursor[i] : first_child(i);  // SequenceWithMemory resumes at the failed child
+      uint32_t c = st_.cursor[i] ? st_.cursor[i] : first_child(i);  // SequenceWithMemory は失敗した子から再開する
       for (; c < n.end; c = next_sibling(c)) {
         Status s = enter(c);
         if (s == Status::Running) { st_.cursor[i] = c; return s; }
@@ -66,7 +66,7 @@ Status Executor::enter_body(uint32_t i) {
     case Kind::ForceFailure: { Status s = enter(first_child(i)); return s == Status::Running ? s : Status::Failure; }
     case Kind::KeepRunningUntilFailure: {
       Status s = enter(first_child(i));
-      return s == Status::Success ? Status::Running : s;  // stays at the top; re-enters the child next tick
+      return s == Status::Success ? Status::Running : s;  // 先端に留まり、次の tick で子に入り直す
     }
     case Kind::Repeat: case Kind::Retry: {
       const bool rep = n.kind == Kind::Repeat;
@@ -81,20 +81,20 @@ Status Executor::enter_body(uint32_t i) {
     }
     case Kind::Timeout: {
       st_.deadline[i] = ctx_.now() + std::chrono::milliseconds(n.param);
-      if (ctx_.now() >= st_.deadline[i]) return Status::Failure;  // msec <= 0
+      if (ctx_.now() >= st_.deadline[i]) return Status::Failure;  // msec <= 0 のとき
       return enter(first_child(i));
     }
     case Kind::Delay: {
       st_.deadline[i] = ctx_.now() + std::chrono::milliseconds(n.param);
       st_.delay_done[i] = 0;
-      if (ctx_.now() < st_.deadline[i]) return Status::Running;  // waits at the top of the strand
+      if (ctx_.now() < st_.deadline[i]) return Status::Running;  // strand の先端で待機する
       st_.delay_done[i] = 1;
       return enter(first_child(i));
     }
   }
   throw Error("bad node kind");
 }
-// children of reactive i from c onwards, each entered fresh
+// reactive i の c 以降の子をそれぞれ新規に評価する
 Status Executor::scan_reactive(uint32_t i, uint32_t c) {
   const Status stop = stop_of(def_.nodes[i].kind);
   for (; c < def_.nodes[i].end; c = next_sibling(c)) {
@@ -134,13 +134,13 @@ Status Executor::parallel_result(uint32_t i, int succ, int fail) {
   return Status::Running;
 }
 
-// recorded path is leaf-first: flip it and register checkpoints
+// 記録したパスはリーフが先頭なので反転し、チェックポイントを登録する
 void Executor::seal(Strand& S, size_t base) {
   std::reverse(S.v.begin() + (long)base, S.v.end());
   for (size_t p = base; p < S.v.size(); p++)
     if (is_checkpoint(kind(S.v[p]))) S.seg.push_back((uint32_t)p);
 }
-// enter c fresh and record its running path on top of S
+// c を新規に評価し、その実行中パスを S の上に積む
 Status Executor::start(Strand& S, uint32_t c) {
   const size_t base = S.v.size();
   Strand* save = rec_;
@@ -151,30 +151,30 @@ Status Executor::start(Strand& S, uint32_t c) {
   return s;
 }
 
-// ---------------------------------------------------------------- resume
+// ---------------------------------------------------------------- 再開
 Status Executor::drive(Strand& S) {
-  // 1. checkpoints, root side first
+  // 1. チェックポイントを根側から検査する
   for (size_t k = 0; k < S.seg.size(); k++) {
     const uint32_t pos = S.seg[k];
     const uint32_t H = S.v[pos];
     if (def_.nodes[H].kind == Kind::Timeout) {
-      if (ctx_.now() >= st_.deadline[H]) {  // expired: the child is not ticked again
+      if (ctx_.now() >= st_.deadline[H]) {  // 期限切れ: 子は再 tick しない
         truncate(S, pos + 1);
         return finish(apply(S, a_done(Status::Failure)));
       }
       continue;
     }
-    // reactive: re-check the children before the running one
+    // reactive: 実行中の子より前の子を再検査する
     const Status stop = stop_of(def_.nodes[H].kind);
     uint32_t c = first_child(H);
-    if (!inv_.dirty(H) && st_.cursor[H] >= inv_.prefix_end(H)) c = inv_.prefix_end(H);  // guards unchanged
+    if (!inv_.dirty(H) && st_.cursor[H] >= inv_.prefix_end(H)) c = inv_.prefix_end(H);  // ガードに変化なし
     inv_.dirty(H) = 0;
     for (; c < st_.cursor[H]; c = next_sibling(c)) {
       Status s;
-      if (is_leaf(c)) {  // common case (guards): no recording needed
+      if (is_leaf(c)) {  // ガードの場合が大半で、記録は不要
         s = exec_leaf(def_.nodes[c].leaf);
         set(c, s);
-        if (s == Status::Running) {  // an earlier child took over: drop the old path
+        if (s == Status::Running) {  // 前の子が実行権を奪ったので古いパスを捨てる
           truncate(S, pos + 1);
           S.v.push_back(c);
           st_.cursor[H] = c;
@@ -184,7 +184,7 @@ Status Executor::drive(Strand& S) {
         Strand& X = strands_[def_.reactive_scratch[H]];
         X.clear();
         s = start(X, c);
-        if (s == Status::Running) {  // an earlier child took over: drop the old path
+        if (s == Status::Running) {  // 前の子が実行権を奪ったので古いパスを捨てる
           truncate(S, pos + 1);
           const uint32_t base = (uint32_t)S.v.size();
           S.v.insert(S.v.end(), X.v.begin(), X.v.end());
@@ -201,7 +201,7 @@ Status Executor::drive(Strand& S) {
       }
     }
   }
-  // 2. tick the top, then propagate results downwards
+  // 2. 先端を tick し、結果を根側へ伝播する
   for (;;) {
     const uint32_t t = S.v.back();
     Res r;
@@ -217,8 +217,8 @@ Status Executor::drive(Strand& S) {
 }
 
 
-// Apply an action to the top of S. a_done pops the top and hands the result
-// to the node below it, repeatedly, until something keeps running.
+// S の先端にアクションを適用する。a_done は先端を pop して結果を下のノードへ渡し、
+// 実行中のノードが現れるまで繰り返す。
 Executor::Res Executor::apply(Strand& S, Act a) {
   for (;;) {
     uint32_t t;
@@ -240,7 +240,7 @@ Executor::Res Executor::apply(Strand& S, Act a) {
       a = pt_child_done(p, t, s);
     } else if (def_.nodes[p].kind == Kind::Timeout) {
       a = a_done(s);
-    } else {  // reactive: its running child finished, continue with the next ones
+    } else {  // reactive: 実行中の子が終了したので、続く子を評価する
       st_.cursor[p] = 0;
       if (s == stop_of(def_.nodes[p].kind)) { a = a_done(s); continue; }
       Status r = scan_after(S, p, next_sibling(t));
@@ -259,7 +259,7 @@ Status Executor::scan_after(Strand& S, uint32_t H, uint32_t c) {
   return cont_of(def_.nodes[H].kind);
 }
 
-// pass-through node t is the top of the strand (Delay waiting / KeepRunning)
+// pass-through ノード t が strand の先端にある（Delay の待機中 / KeepRunning）
 Executor::Act Executor::pt_resume(uint32_t i) {
   if (def_.nodes[i].kind == Kind::Delay) {
     if (ctx_.now() < st_.deadline[i]) return a_yield();
@@ -267,7 +267,7 @@ Executor::Act Executor::pt_resume(uint32_t i) {
   }
   return a_push(first_child(i));
 }
-// child c of pass-through node i finished with s
+// pass-through ノード i の子 c が s で終了した
 Executor::Act Executor::pt_child_done(uint32_t i, uint32_t c, Status s) {
   const Node& n = def_.nodes[i];
   switch (n.kind) {
@@ -321,7 +321,7 @@ uint32_t Executor::pop(Strand& S, Status s) {
   set(t, s);
   return t;
 }
-// halt everything above position p (top first)
+// 位置 p より上をすべて先端から halt する
 void Executor::truncate(Strand& S, size_t p) {
   while (S.v.size() > p) {
     const uint32_t t = S.v.back();

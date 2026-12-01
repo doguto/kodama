@@ -7,7 +7,7 @@ namespace kodama {
 void analyze(TreeDef& def) {
   const uint32_t N = (uint32_t)def.size();
 
-  // longest root-to-leaf chain: upper bound of any strand
+  // 根からリーフまでの最長チェーンが、どの strand の長さの上限にもなる
   std::vector<uint32_t> depth(N, 1);
   def.max_depth = 0;
   for (uint32_t i = 0; i < N; i++) {
@@ -15,8 +15,8 @@ void analyze(TreeDef& def) {
     def.max_depth = std::max(def.max_depth, depth[i]);
   }
 
-  // Parallel thresholds and strand layout: [0] main, one scratch per Reactive*,
-  // one per Parallel child
+  // Parallel の閾値と strand の配置: [0] メイン, Reactive* ごとに作業用1本,
+  // Parallel の子ごとに1本
   def.par_need_s.assign(N, 0);
   def.par_need_f.assign(N, 0);
   def.reactive_scratch.assign(N, 0);
@@ -27,7 +27,7 @@ void analyze(TreeDef& def) {
     if (is_reactive(n.kind)) def.reactive_scratch[i] = strands++;
     if (n.kind == Kind::Parallel) {
       const int total = (int)def.child_count(i);
-      // >0: absolute, <0: total + p + 1 (-1 == all), 0: all (success) / 1 (failure)
+      // >0: 絶対値, <0: total + p + 1 (-1 == 全部), 0: 全部 (成功) / 1 (失敗)
       def.par_need_s[i] = n.param > 0 ? n.param : (n.param < 0 ? total + n.param + 1 : total);
       def.par_need_f[i] = n.param2 > 0 ? n.param2 : (n.param2 < 0 ? total + n.param2 + 1 : 1);
       def.parallel_strands[i] = strands;

@@ -5,11 +5,11 @@
 
 namespace kodama {
 
-// Lets the tick loop sleep and other threads wake it up early.
+// tick ループのスリープを他スレッドから早めに起こせるようにする。
 class Waker {
  public:
-  bool sleep(std::chrono::microseconds d);  // true if woken
-  void wake();                              // thread-safe
+  bool sleep(std::chrono::microseconds d);  // 起こされたら true
+  void wake();                              // スレッドセーフ
 
  private:
   std::mutex mu_;

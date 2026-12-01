@@ -3,8 +3,8 @@
 
 namespace kodama {
 
-// Build-time analysis of the structure: fills the analysis fields of TreeDef
-// (depth, Parallel thresholds, strand layout). Called by TreeBuilder::build().
+// TreeDef の解析用フィールド（深さ、Parallel の閾値、strand の配置）を埋める。
+// TreeBuilder::build() から呼ばれる。
 void analyze(TreeDef& def);
 
 }  // namespace kodama

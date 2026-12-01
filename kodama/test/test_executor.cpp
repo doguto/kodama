@@ -1,4 +1,4 @@
-// Behaviour of the built-in nodes and of the running-path execution.
+// 組み込みノードと実行中パスによる実行の振る舞い。
 #include <chrono>
 #include <thread>
 
@@ -7,7 +7,7 @@
 using namespace test;
 
 int main() {
-  // 1. Sequence resumes from running child, does not re-tick earlier children
+  // 1. Sequence は実行中の子から再開し、前の子を再 tick しない
   {
     Fixture f; TestTree t(f.R);
     t.begin(Kind::Sequence); t.leaf("S", {}); t.leaf("S", {}); t.leaf("S", {}); t.end(); t.finalize();
@@ -19,17 +19,17 @@ int main() {
     CHECK(t.tick() == Status::Running);
     CHECK(t.tick() == Status::Success);
     CHECK(f.S[0]->ticks == 1); CHECK(f.S[1]->ticks == 3); CHECK(f.S[2]->ticks == 1);
-    CHECK(t.tick() == Status::Success);  // restarts
+    CHECK(t.tick() == Status::Success);  // 最初からやり直す
     CHECK(f.S[0]->ticks == 2);
   }
-  // 2. ReactiveSequence: condition flips -> running action halted
+  // 2. ReactiveSequence: 条件が反転 -> 実行中のアクションを halt
   {
     Fixture f; TestTree t(f.R);
     t.blackboard().set("x", 1);
     t.begin(Kind::ReactiveSequence); t.leaf("IsPositive", { { "x", "{x}" } }); t.leaf("S", {}); t.end(); t.finalize();
     f.S[0]->f = [] { return Status::Running; };
     for (int i = 0; i < 100; i++) CHECK(t.tick() == Status::Running);
-    CHECK(f.C[0]->evals == 1);  // memoized: x never changed
+    CHECK(f.C[0]->evals == 1);  // メモ化: x は変化していない
     t.blackboard().set("x", -1);
     CHECK(t.tick() == Status::Failure);
     CHECK(f.C[0]->evals == 2);
@@ -38,7 +38,7 @@ int main() {
     CHECK(t.tick() == Status::Running);
     CHECK(f.C[0]->evals == 3);
   }
-  // 3. ReactiveFallback: higher-priority branch preempts running lower one
+  // 3. ReactiveFallback: 優先度の高い分岐が、実行中の低い分岐を横取りする
   {
     Fixture f; TestTree t(f.R);
     t.blackboard().set("danger", 0);
@@ -46,14 +46,14 @@ int main() {
       t.begin(Kind::Sequence); t.leaf("IsPositive", { { "x", "{danger}" } }); t.leaf("S", {}); t.end();
       t.leaf("S", {});
     t.end(); t.finalize();
-    f.S[0]->f = [] { return Status::Running; };  // escape
-    f.S[1]->f = [] { return Status::Running; };  // patrol
+    f.S[0]->f = [] { return Status::Running; };  // 退避
+    f.S[1]->f = [] { return Status::Running; };  // 巡回
     CHECK(t.tick() == Status::Running); CHECK(f.S[1]->ticks == 1);
     t.blackboard().set("danger", 1);
     CHECK(t.tick() == Status::Running);
     CHECK(f.S[0]->ticks == 1); CHECK(f.S[1]->halts == 1);
   }
-  // 4. Timeout without threads
+  // 4. スレッドを使わない Timeout
   {
     Fixture f; TestTree t(f.R);
     t.begin(Kind::Timeout, 20); t.leaf("S", {}); t.end(); t.finalize();
@@ -62,9 +62,9 @@ int main() {
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     CHECK(t.tick() == Status::Failure);
     CHECK(f.S[0]->halts == 1);
-    CHECK(f.S[0]->ticks == 1);  // expired: checked before the child, which is not ticked again
+    CHECK(f.S[0]->ticks == 1);  // 期限切れ: 子より先に検査され、子は再 tick されない
   }
-  // 4b. Timeout with msec <= 0 fails without ticking the child
+  // 4b. msec <= 0 の Timeout は子を tick せずに失敗する
   {
     Fixture f; TestTree t(f.R);
     t.begin(Kind::Timeout, 0); t.leaf("S", {}); t.end(); t.finalize();
@@ -72,7 +72,7 @@ int main() {
     CHECK(t.tick() == Status::Failure);
     CHECK(f.S[0]->ticks == 0);
   }
-  // 4c. the running path skips the nodes in between
+  // 4c. 実行中パスは途中のノードを飛ばす
   {
     Fixture f; TestTree t(f.R);
     t.begin(Kind::Sequence); t.begin(Kind::Inverter); t.begin(Kind::Sequence);
@@ -96,7 +96,7 @@ int main() {
     g.S[0]->f = [] { return Status::Failure; };
     CHECK(u.tick() == Status::Failure); CHECK(g.S[0]->ticks == 3);
   }
-  // 8. SequenceWithMemory resumes at failed child
+  // 8. SequenceWithMemory は失敗した子から再開する
   {
     Fixture f; TestTree t(f.R);
     t.begin(Kind::SequenceWithMemory); t.leaf("S", {}); t.leaf("S", {}); t.end(); t.finalize();
@@ -118,7 +118,7 @@ int main() {
     CHECK(t.tick() == Status::Success);
     CHECK(f.S[0]->ticks == 1);
   }
-  // 10. fast path: action writes the guard's input -> next tick must re-evaluate
+  // 10. 高速パス: アクションがガードの入力に書き込む -> 次の tick で再評価が必要
   {
     Fixture f; TestTree t(f.R);
     t.blackboard().set("x", 1);
@@ -128,12 +128,12 @@ int main() {
     f.S[0]->f = [&] { if (++k == 3) { slot->value = -1; slot->bump(); } return Status::Running; };
     CHECK(t.tick() == Status::Running);
     CHECK(t.tick() == Status::Running);
-    CHECK(f.C[0]->evals == 1);          // skipped on tick 2
-    CHECK(t.tick() == Status::Running);  // action flips guard during tick 3
-    CHECK(t.tick() == Status::Failure);  // tick 4 sees it
+    CHECK(f.C[0]->evals == 1);          // tick 2 ではスキップ
+    CHECK(t.tick() == Status::Running);  // tick 3 中にアクションがガードを反転させる
+    CHECK(t.tick() == Status::Failure);  // tick 4 でそれを検出する
     CHECK(f.S[0]->halts == 1);
   }
-  // 12. Delay: Running until the wait is over, then runs the child once
+  // 12. Delay: 待機が終わるまで Running、その後子を1回実行する
   {
     Fixture f; TestTree t(f.R);
     t.begin(Kind::Delay, 20); t.leaf("S", {}); t.end(); t.finalize();
@@ -143,7 +143,7 @@ int main() {
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     CHECK(t.tick() == Status::Success);
     CHECK(f.S[0]->ticks == 1);
-    CHECK(t.tick() == Status::Running);  // re-entry starts a new wait
+    CHECK(t.tick() == Status::Running);  // 再突入で新たな待機が始まる
     CHECK(f.S[0]->ticks == 1);
   }
   // 13. KeepRunningUntilFailure
@@ -156,7 +156,7 @@ int main() {
     CHECK(t.tick() == Status::Running);
     CHECK(t.tick() == Status::Failure);
   }
-  // 14. Parallel with running branches under a reactive guard: guard flips -> all branches halted
+  // 14. reactive ガード下で分岐が実行中の Parallel: ガードが反転 -> 全分岐を halt
   {
     Fixture f; TestTree t(f.R);
     t.blackboard().set("ok", 1);
@@ -177,10 +177,10 @@ int main() {
     CHECK(t.tick() == Status::Failure);
     CHECK(f.S[1]->halts == 1); CHECK(f.S[2]->halts == 1);
     t.blackboard().set("ok", 1);
-    CHECK(t.tick() == Status::Running);  // restarts from scratch
+    CHECK(t.tick() == Status::Running);  // 最初からやり直す
     CHECK(f.S[0]->ticks == 2);
   }
-  // 15. deep chain: running leaf at depth 50, then completes and the next sibling runs
+  // 15. 深いチェーン: 深さ 50 のリーフが実行中、完了後に次の兄弟が実行される
   {
     Fixture f; TestTree t(f.R);
     for (int i = 0; i < 50; i++) t.begin(Kind::Sequence);
@@ -197,7 +197,7 @@ int main() {
     t.halt();
     CHECK(f.S[1]->halts == 1);
   }
-  // 16. nested reactive: inner guard change only restarts the inner branch
+  // 16. ネストした reactive: 内側のガードの変化は内側の分岐だけをやり直す
   {
     Fixture f; TestTree t(f.R);
     t.blackboard().set("a", 1); t.blackboard().set("b", 1);
@@ -219,12 +219,12 @@ int main() {
     t.blackboard().set("b", -1);
     CHECK(t.tick() == Status::Running);
     CHECK(f.S[1]->halts == 1); CHECK(f.S[2]->ticks == 1);
-    CHECK(f.S[0]->ticks == 1);  // outer sequence was not restarted
+    CHECK(f.S[0]->ticks == 1);  // 外側の Sequence はやり直されていない
     t.blackboard().set("a", -1);
     CHECK(t.tick() == Status::Failure);
     CHECK(f.S[2]->halts == 1);
   }
-  // 17. Delay inside Sequence, Repeat around a running child
+  // 17. Sequence 内の Delay と、実行中の子を囲む Repeat
   {
     Fixture f; TestTree t(f.R);
     t.begin(Kind::Repeat, 2);
@@ -238,8 +238,8 @@ int main() {
     f.S[1]->f = [&] { return ++k % 2 ? Status::Running : Status::Success; };
     CHECK(t.tick() == Status::Running);
     std::this_thread::sleep_for(std::chrono::milliseconds(8));
-    CHECK(t.tick() == Status::Running);  // delay done, S0 ok, S1 running
-    CHECK(t.tick() == Status::Running);  // S1 success -> 2nd cycle, delay again
+    CHECK(t.tick() == Status::Running);  // delay 完了、S0 成功、S1 実行中
+    CHECK(t.tick() == Status::Running);  // S1 成功 -> 2周目で再び delay
     std::this_thread::sleep_for(std::chrono::milliseconds(8));
     CHECK(t.tick() == Status::Running);
     CHECK(t.tick() == Status::Success);

@@ -38,13 +38,13 @@ def main(src: str, dst: str) -> None:
     fig.patch.set_facecolor("#ffffff")
 
     w = 0.36
-    gap = 0.02  # surface gap between the two bars of a group
+    gap = 0.02  # グループ内の2本の棒の間隔
     xs = range(len(order))
     for x, label in zip(xs, order):
         a = float(data[label]["btcpp_ns"]) / 1000
         b = float(data[label]["kodama_ns"]) / 1000
-        xa = x + w / 2 + gap / 2  # BT.CPP on the right
-        xb = x - w / 2 - gap / 2  # kodama on the left
+        xa = x + w / 2 + gap / 2  # BT.CPP は右
+        xb = x - w / 2 - gap / 2  # kodama は左
         ax.bar(xb, b, w, color=KODAMA, zorder=2)
         ax.bar(xa, a, w, color=BTCPP, zorder=2)
         ax.annotate(fmt(a * 1000), (xa, a), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom", color=INK, fontsize=10)

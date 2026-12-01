@@ -14,12 +14,11 @@
 
 namespace kodama {
 
-// Runs one tree instance.
-//  * Fresh subtrees are evaluated by plain recursion (enter). When it returns
-//    Running, the running path is recorded while the recursion unwinds.
-//  * The recorded path lives in a Strand; later ticks resume at its top.
-//  * Reactive* / Timeout on the path are checkpoints, checked before the top.
-//  * Parallel owns one strand per child and drives them.
+//  * 新規のサブツリーは単純な再帰 (enter) で評価する。Running で戻った場合は
+//    再帰を巻き戻しながら実行中パスを記録する。
+//  * 記録したパスは Strand に保持し、次の tick はその先端から再開する。
+//  * パス上の Reactive* / Timeout はチェックポイントとして、先端より先に検査する。
+//  * Parallel は子ごとに strand を持ち、それらを駆動する。
 class Executor {
  public:
   Executor(const TreeDef& def, std::vector<std::unique_ptr<Leaf>>& leaves, Invalidation& inv, Ctx& ctx);
@@ -33,7 +32,7 @@ class Executor {
   const std::vector<uint32_t>& running_path() const { return strands_[0].v; }
 
  private:
-  // what a pass-through node asks for: 0 enter child c, 1 stay (Running), 2 finished with s
+  // pass-through ノードの要求: 0 子 c に入る, 1 留まる (Running), 2 s で終了
   struct Act { uint8_t t; uint32_t c; Status s; };
   static Act a_push(uint32_t c) { return { 0, c, Status::Idle }; }
   static Act a_yield() { return { 1, 0, Status::Running }; }
@@ -52,7 +51,7 @@ class Executor {
   }
   Status exec_leaf(uint32_t l) { return memo_.eval(l, *leaves_[l], ctx_); }
 
-  // fresh entry (recursive, records the running path into rec_)
+  // 新規評価（再帰。実行中パスを rec_ に記録する）
   Status enter(uint32_t i);
   Status enter_body(uint32_t i);
   Status scan_reactive(uint32_t i, uint32_t c);
@@ -60,7 +59,7 @@ class Executor {
   Status parallel_result(uint32_t i, int succ, int fail);
   void seal(Strand& S, size_t base);
   Status start(Strand& S, uint32_t c);
-  // resume
+  // 再開
   Status drive(Strand& S);
   Res apply(Strand& S, Act a);
   Status scan_after(Strand& S, uint32_t H, uint32_t c);
@@ -77,7 +76,7 @@ class Executor {
   NodeState st_;
   LeafMemo memo_;
   std::vector<Strand> strands_;
-  Strand* rec_ = nullptr;  // strand being recorded by enter()
+  Strand* rec_ = nullptr;  // enter() が記録中の strand
   Tracer* tracer_ = nullptr;
 };
 

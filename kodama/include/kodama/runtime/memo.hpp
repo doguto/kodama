@@ -9,8 +9,7 @@
 
 namespace kodama {
 
-// Result cache of pure leaves: a pure leaf is ticked again only when the
-// version of one of its input slots changed.
+// pure なリーフの結果キャッシュ。入力スロットのバージョンが変わったときだけ再 tick する。
 class LeafMemo {
  public:
   void init(const std::vector<std::unique_ptr<Leaf>>& leaves);
@@ -33,7 +32,7 @@ class LeafMemo {
  private:
   std::vector<uint8_t> valid_;
   std::vector<Status> status_;
-  std::vector<uint32_t> off_;   // leaf l's versions are seen_[off_[l] .. off_[l+1])
+  std::vector<uint32_t> off_;   // リーフ l のバージョンは seen_[off_[l] .. off_[l+1])
   std::vector<uint32_t> seen_;
 };
 

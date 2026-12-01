@@ -1,7 +1,6 @@
-// Differential test against an independent, naive reference implementation.
-// Random trees, random leaf behaviour and random blackboard changes; kodama
-// must produce exactly the same event log (leaf ticks / halts and the root
-// status of every tick) as the reference.
+// 独立した素朴な参照実装との差分テスト。ランダムなツリー・リーフの振る舞い・
+// ブラックボードの変更に対し、kodama が参照実装とまったく同じイベントログ
+// （リーフの tick / halt と各 tick の根のステータス）を出すことを確認する。
 #include <kodama/kodama.hpp>
 #include <cstdio>
 #include <memory>
@@ -11,14 +10,14 @@
 
 using namespace kodama;
 
-// ---------------------------------------------------------------- tree description
+// ---------------------------------------------------------------- ツリー記述
 struct Desc {
   Kind kind;
   int p1 = 0, p2 = 0;
-  int leaf = 0;          // 0 scripted, 1 guard, 2 writer
-  int id = 0;            // scripted id
-  std::string pattern;   // scripted
-  int key = 0;           // guard / writer blackboard key
+  int leaf = 0;          // 0 スクリプト, 1 ガード, 2 書き込み
+  int id = 0;            // スクリプトの id
+  std::string pattern;   // スクリプト用
+  int key = 0;           // ガード / 書き込みのブラックボードキー
   std::vector<Desc> kids;
 };
 
@@ -51,7 +50,7 @@ struct Gen {
     } else {
       d.kind = dec[r(7)];
       if (d.kind == Kind::Repeat || d.kind == Kind::Retry) d.p1 = 1 + r(3);
-      if (d.kind == Kind::Timeout) d.p1 = 1000000;  // never fires: keeps runs deterministic
+      if (d.kind == Kind::Timeout) d.p1 = 1000000;  // 発火させず、実行を決定的に保つ
       d.kids.push_back(build(depth - 1));
     }
     return d;
@@ -59,7 +58,7 @@ struct Gen {
 };
 
 static std::string* g_log = nullptr;
-static int g_bb[4];  // reference blackboard
+static int g_bb[4];  // 参照実装のブラックボード
 static int g_writer_v = 0;
 
 static Status scripted(const std::string& pat, int id, int& k) {
@@ -68,7 +67,7 @@ static Status scripted(const std::string& pat, int id, int& k) {
   return ch == 'S' ? Status::Success : ch == 'F' ? Status::Failure : Status::Running;
 }
 
-// ---------------------------------------------------------------- kodama side
+// ---------------------------------------------------------------- kodama 側
 struct KScripted : Leaf {
   int id; std::string pattern; int k = 0;
   KScripted(Binder&, int id_, std::string p) : id(id_), pattern(std::move(p)) {}
@@ -105,23 +104,23 @@ static void kbuild(TreeBuilder& t, Registry& reg, const Desc& d) {
   t.end();
 }
 
-// ---------------------------------------------------------------- reference (naive recursive BT)
-// A textbook implementation: pointer-linked nodes, every tick walks from the root.
+// ---------------------------------------------------------------- 参照実装（素朴な再帰 BT）
+// 教科書的な実装: ノードをポインタでつなぎ、毎 tick 根から辿る。
 struct RNode {
   Kind kind;
   int p1 = 0, p2 = 0, leaf = 0, id = 0, key = 0;
   std::string pattern;
   std::vector<std::unique_ptr<RNode>> kids;
   Status status = Status::Idle;
-  size_t idx = 0;          // Sequence/Fallback: child to resume; Reactive: running child + 1 (0 = none)
-  int count = 0, k = 0;    // Repeat/Retry count; scripted pattern position
-  std::vector<int> done;   // Parallel: 0 running / not started, 1 success, 2 failure
+  size_t idx = 0;          // Sequence/Fallback: 再開する子, Reactive: 実行中の子 + 1 (0 = なし)
+  int count = 0, k = 0;    // Repeat/Retry の回数, スクリプトのパターン位置
+  std::vector<int> done;   // Parallel: 0 実行中 / 未開始, 1 成功, 2 失敗
 
   static Status cont_of(Kind k) { return (k == Kind::Fallback || k == Kind::ReactiveFallback) ? Status::Failure : Status::Success; }
   static Status stop_of(Kind k) { return cont_of(k) == Status::Success ? Status::Failure : Status::Success; }
 
-  // Only a running node is really halted. A finished SequenceWithMemory keeps
-  // the index of its failed child (it resumes there next time).
+  // 実際に halt するのは実行中のノードだけ。終了した SequenceWithMemory は、次回そこから
+  // 再開するため失敗した子のインデックスを保持する。
   void halt() {
     if (status == Status::Running) {
       if (kind == Kind::Leaf) {
@@ -166,7 +165,7 @@ struct RNode {
             idx = c + 1;
             return s;
           }
-          if (idx == c + 1) idx = 0;  // the running child finished
+          if (idx == c + 1) idx = 0;  // 実行中の子が終了した
           if (s == stop) {
             if (idx) { kids[idx - 1]->halt(); idx = 0; }
             return s;
@@ -210,7 +209,7 @@ struct RNode {
           if (p1 >= 0 && ++count >= p1) return rep ? Status::Success : Status::Failure;
         }
       }
-      case Kind::Timeout: return kids[0]->tick();  // never fires in this test
+      case Kind::Timeout: return kids[0]->tick();  // このテストでは発火しない
       default: return Status::Failure;
     }
   }
@@ -222,8 +221,8 @@ static std::unique_ptr<RNode> rbuild(const Desc& d) {
   return n;
 }
 
-// ---------------------------------------------------------------- driver
-struct Script { int ticks; std::vector<std::pair<int, int>> writes; int halt_at; };  // per tick: (key, val) or (-1, 0)
+// ---------------------------------------------------------------- ドライバ
+struct Script { int ticks; std::vector<std::pair<int, int>> writes; int halt_at; };  // tick ごとに (key, val) または (-1, 0)
 
 static Script make_script(uint32_t seed, int ticks) {
   std::mt19937 r(seed * 7 + 1);

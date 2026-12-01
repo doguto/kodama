@@ -5,28 +5,28 @@
 
 namespace kodama {
 
-// Built-in node kinds. Everything but Leaf is executed by the runtime itself.
+// Leaf 以外はランタイム自身が実行する。
 enum class Kind : uint8_t {
   Sequence,
   SequenceWithMemory,
   ReactiveSequence,
   Fallback,
   ReactiveFallback,
-  Parallel,  // param = success threshold, param2 = failure threshold
+  Parallel,  // param = 成功閾値, param2 = 失敗閾値
   Inverter,
   ForceSuccess,
   ForceFailure,
-  Repeat,  // param = cycles (-1 inf)
-  Retry,   // param = attempts (-1 inf)
-  Timeout, // param = msec
-  Delay,   // param = msec
+  Repeat,  // param = 回数 (-1 で無限)
+  Retry,   // param = 試行回数 (-1 で無限)
+  Timeout, // param = ミリ秒
+  Delay,   // param = ミリ秒
   KeepRunningUntilFailure,
   Leaf,
 };
 
 const char* kind_name(Kind k);
 
-// exactly one child
+// 子はちょうど1つ
 constexpr bool is_decorator(Kind k) {
   switch (k) {
     case Kind::Inverter: case Kind::ForceSuccess: case Kind::ForceFailure: case Kind::Repeat:
@@ -36,9 +36,9 @@ constexpr bool is_decorator(Kind k) {
   }
 }
 constexpr bool is_reactive(Kind k) { return k == Kind::ReactiveSequence || k == Kind::ReactiveFallback; }
-// re-checked every tick while a descendant is running
+// 子孫が実行中の間、毎 tick 再検査する
 constexpr bool is_checkpoint(Kind k) { return is_reactive(k) || k == Kind::Timeout; }
-// only acts when a child finishes (Delay / KeepRunningUntilFailure may also wait at the top)
+// 子が終了したときだけ動作する（Delay / KeepRunningUntilFailure は先端で待機することもある）
 constexpr bool is_pass_through(Kind k) {
   switch (k) {
     case Kind::Sequence: case Kind::SequenceWithMemory: case Kind::Fallback: case Kind::Inverter:
@@ -48,7 +48,7 @@ constexpr bool is_pass_through(Kind k) {
     default: return false;
   }
 }
-// Sequence-like nodes go on while children return `cont` and stop at `stop`
+// Sequence 系ノードは子が `cont` を返す間は続行し、`stop` で停止する
 constexpr Status cont_of(Kind k) {
   return (k == Kind::Fallback || k == Kind::ReactiveFallback) ? Status::Failure : Status::Success;
 }

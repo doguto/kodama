@@ -1,4 +1,4 @@
-// kodama vs BehaviorTree.CPP — same scenarios, same machine, same binary
+// kodama vs BehaviorTree.CPP — 同じシナリオ・同じマシン・同じバイナリで比較する
 #include <behaviortree_cpp/bt_factory.h>
 #include <kodama/kodama.hpp>
 #include <algorithm>
@@ -20,7 +20,7 @@ void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
 
 volatile long long g_sink = 0;
 
-// ---------------- BT.CPP nodes
+// ---------------- BT.CPP のノード
 namespace bt {
 using namespace BT;
 struct Noop : SyncActionNode { using SyncActionNode::SyncActionNode; static PortsList providedPorts() { return {}; } NodeStatus tick() override { g_sink = g_sink + 1; return NodeStatus::SUCCESS; } };
@@ -37,7 +37,7 @@ BehaviorTreeFactory& F() {
 }
 }  // namespace bt
 
-// ---------------- kodama nodes
+// ---------------- kodama のノード
 namespace kd {
 using namespace kodama;
 struct Noop : Leaf { Noop(Binder&) {} Status tick(Ctx&) override { g_sink = g_sink + 1; return Status::Success; } };
@@ -59,7 +59,7 @@ Registry& R() {
 }  // namespace rb
 
 
-// builder + instance in one object, to keep the scenarios below short
+// ビルダーとインスタンスをまとめ、以下のシナリオを短く書けるようにする
 struct KTree {
   explicit KTree(const kodama::Registry& r) : reg(r) {}
   void begin(kodama::Kind k, int32_t p = 0, int32_t p2 = 0) { b.begin(k, p, p2); }
@@ -75,7 +75,7 @@ struct KTree {
   std::unique_ptr<kodama::Tree> t;
 };
 
-// ---------------- measurement
+// ---------------- 計測
 struct M { double ns, allocs; };
 template <class F> M measure(F&& f) {
   for (int i = 0; i < 100; i++) f();
@@ -96,12 +96,12 @@ static void row(const char* g, const std::string& l, int n, M a, M b) {
   std::fflush(stdout);
 }
 
-// ---------------- "typical robot" tree, built identically in both
+// ---------------- 両方で同一に構築する「典型的なロボット」ツリー
 // ReactiveFallback
-//   ReactiveSequence: [IsPositive{e0}..{e9}] -> Running        (emergency branch; e* all <=0 -> fails at first)
-//   ReactiveSequence: [IsPositive{c0}..{c19}] -> Sequence(Noop x30, Running)   (main task, conditions all true)
-//   Running                                                     (idle)
-// + a 'sensor' that changes one condition input every k ticks
+//   ReactiveSequence: [IsPositive{e0}..{e9}] -> Running        (緊急分岐。e* はすべて <=0 なので先頭で失敗)
+//   ReactiveSequence: [IsPositive{c0}..{c19}] -> Sequence(Noop x30, Running)   (メインタスク。条件はすべて true)
+//   Running                                                     (待機)
+// + k tick ごとに条件の入力を1つ変える「センサ」
 template <class Begin, class End, class Leaf>
 void build_sample_tree(Begin begin, End end, Leaf leaf) {
   begin("ReactiveFallback");
@@ -173,7 +173,7 @@ int main() {
     row("leaf", "Timeout(Noop)", 1, measure([&] { a.tickExactlyOnce(); }), measure([&] { b.tick(); }));
   }
 
-  // ---------------- typical robot tree: per-tick latency distribution
+  // ---------------- 典型的なロボットツリー: tick ごとのレイテンシ分布
   {
     // BT.CPP
     std::string xml;
@@ -181,9 +181,9 @@ int main() {
     for (int i = 0; i < 10; i++) bbA->set("e" + std::to_string(i), 0);
     for (int i = 0; i < 20; i++) bbA->set("c" + std::to_string(i), 1);
     build_sample_tree([&](const char* k) { xml += std::string("<") + k + ">"; },
-                  [&] {},  // closed below via stack
+                  [&] {},  // 閉じタグは下でスタックを使って出力する
                   [&](const char*, const std::string&, const std::string&) {});
-    // build XML with explicit stack
+    // 明示的なスタックで XML を組み立てる
     xml.clear();
     std::vector<std::string> st;
     build_sample_tree([&](const char* k) { xml += std::string("<") + k + ">"; st.push_back(k); },
@@ -210,7 +210,7 @@ int main() {
       long long a0 = g_allocs;
       for (int i = 0; i < 2000; i++) { tickf(); }
       for (int i = 0; i < N; i++) {
-        if (i % 10 == 0) sensorf(i);  // a sensor value changes every 10 ticks
+        if (i % 10 == 0) sensorf(i);  // 10 tick ごとにセンサ値が変わる
         auto t0 = std::chrono::steady_clock::now();
         tickf();
         v.push_back(std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count());

@@ -6,7 +6,7 @@
 
 namespace kodama {
 
-// Ports hold a pointer to a slot resolved at build time.
+// スロットはビルド時に解決し、ポインタで保持する。
 template <typename T>
 class In {
  public:
@@ -34,7 +34,7 @@ class Out {
     s_->value = std::move(v);
     s_->bump();
   }
-  T& ref() { return s_->value; }  // in-place edit; call touch() afterwards
+  T& ref() { return s_->value; }  // 直接編集した後は touch() を呼ぶこと
   void touch() { s_->bump(); }
 
  private:

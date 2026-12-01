@@ -5,7 +5,6 @@
 
 namespace kodama {
 
-// Result of a tick.
 enum class Status : uint8_t { Idle, Running, Success, Failure };
 using Clock = std::chrono::steady_clock;
 
