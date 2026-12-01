@@ -43,11 +43,13 @@ def main(src: str, dst: str) -> None:
     for x, label in zip(xs, order):
         a = float(data[label]["btcpp_ns"]) / 1000
         b = float(data[label]["kodama_ns"]) / 1000
-        ax.bar(x - w / 2 - gap / 2, a, w, color=BTCPP, zorder=2)
-        ax.bar(x + w / 2 + gap / 2, b, w, color=KODAMA, zorder=2)
-        ax.annotate(fmt(a * 1000), (x - w / 2 - gap / 2, a), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom", color=INK, fontsize=10)
-        ax.annotate(fmt(b * 1000), (x + w / 2 + gap / 2, b), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom", color=INK, fontsize=10)
-        ax.annotate(f"{a / b:.0f}× faster", (x + w / 2 + gap / 2, b), xytext=(0, 20), textcoords="offset points", ha="center", va="bottom", color=INK2, fontsize=9)
+        xa = x + w / 2 + gap / 2  # BT.CPP on the right
+        xb = x - w / 2 - gap / 2  # kodama on the left
+        ax.bar(xb, b, w, color=KODAMA, zorder=2)
+        ax.bar(xa, a, w, color=BTCPP, zorder=2)
+        ax.annotate(fmt(a * 1000), (xa, a), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom", color=INK, fontsize=10)
+        ax.annotate(fmt(b * 1000), (xb, b), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom", color=INK, fontsize=10)
+        ax.annotate(f"{a / b:.0f}× faster", (xb, b), xytext=(0, 20), textcoords="offset points", ha="center", va="bottom", color=INK2, fontsize=9)
 
     top = max(float(data[l]["btcpp_ns"]) for l in order) / 1000
     ax.set_ylim(0, top * 1.18)
@@ -65,8 +67,8 @@ def main(src: str, dst: str) -> None:
 
     fig.suptitle(f"Tick latency on a robocon-like tree ({nodes} nodes, 200k ticks)", x=0.02, ha="left", color=INK, fontsize=12, y=0.98)
     handles = [
-        matplotlib.patches.Patch(color=BTCPP, label="BehaviorTree.CPP 4.11.1"),
         matplotlib.patches.Patch(color=KODAMA, label="kodama"),
+        matplotlib.patches.Patch(color=BTCPP, label="BehaviorTree.CPP 4.11.1"),
     ]
     fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.02, 0.9), ncol=2, frameon=False, labelcolor=INK2, fontsize=10, handletextpad=0.3, columnspacing=1.5)
     fig.subplots_adjust(left=0.11, right=0.98, top=0.76, bottom=0.09)
