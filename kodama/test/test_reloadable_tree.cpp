@@ -20,7 +20,7 @@ int main() {
   Fixture fx;
   add_copy(fx.R);
   auto bb = std::make_shared<Blackboard>();
-  HotTree h([&] { return TreeFile::load(p.string()).main(); }, p.string(), fx.R, bb);
+  ReloadableTree h(p.string(), fx.R, {.id = "", .watch = true}, bb);
   int reloaded = 0;
   h.set_on_reload([&](Tree&) { reloaded++; });
 
@@ -63,7 +63,7 @@ int main() {
     fs::path q = fs::temp_directory_path() / "kodama_hot_tree_test2.xml";
     write(q, "<kodama><Tree id='A'><S/></Tree></kodama>", 0);
     Fixture g;
-    HotTree h2([&] { return TreeFile::load(q.string()).main(); }, q.string(), g.R);
+    ReloadableTree h2(q.string(), g.R);
     int halts = 0;
     g.S[0]->f = [] { return Status::Running; };
     g.S[0]->h = [&] { halts++; };  // 差し替え後は古い葉が破棄されるので、外で数える
@@ -74,13 +74,14 @@ int main() {
     fs::remove(q);
   }
 
-  // watch が空なら作り直さない
+  // watch = false なら自動では作り直さないが、reload() はできる。id で main 以外も選べる
   {
-    HotTree h3([&] { return TreeFile::load(p.string()).main(); }, "", fx.R);
+    ReloadableTree h3(p.string(), fx.R, {.id = "A"});
     write(p, "<kodama><Tree id='A'><Copy in='four' out='{o}'/></Tree></kodama>", 50);
     std::this_thread::sleep_for(std::chrono::milliseconds(250));
     h3.tick();
     CHECK(h3.generation() == 0);
+    CHECK(h3.reload() && h3.generation() == 1);
   }
   fs::remove(p);
   return report();

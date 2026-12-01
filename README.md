@@ -114,29 +114,17 @@ int main() {
 - `SubTree` は構築時に展開するので、実行時のコストはない。属性は引数で、`{key}` は呼び出し側のキーにつなぎ、それ以外はリテラルとして渡す。引数にないキーは呼び出しごとの非公開キー（`Approach#1/key`）になる。`_autoremap="true"` で呼び出し側と共有、`{@key}` で根のキーを直接指す
 - エラーは `trees.xml:12:7: <Timeout> requires 'msec'` のように位置付き
 
-CMake では1行で組み込む。
-
-```cmake
-find_package(kodama REQUIRED)
-add_executable(robot main.cpp)
-kodama_add_trees(robot FILE trees.xml)   # kodama_trees.hpp を生成
-```
+C++ からは実行時に読む。起動時の読み込みと解析は十数 µs で、tick の速さは `TreeBuilder` で組んだ場合と変わらない。
 
 ```cpp
-#include <kodama_trees.hpp>
-
-auto tree = kodama_trees::make(kodama_trees::main_id(), reg, bb);  // kodama::HotTree
+// watch = true でホットリロード（更新を検知し、実行中のノードを halt して作り直す。Blackboard は引き継ぐ）
+ReloadableTree tree("trees.xml", reg, {.id = "Main", .watch = dev_mode}, bb);
 while (true) { tree.tick(); tree.tree().sleep(10ms); }
 ```
 
-| | 本番ビルド（既定） | 開発ビルド（`-DKODAMA_DEV_BUILD=ON`） |
-| --- | --- | --- |
-| XML | ビルド時に読み、`TreeDef`（解析結果まで）を C++ として埋め込む | 実行時に読む |
-| 実行時の読み込み・解析 | なし | 起動時と更新時 |
-| ホットリロード | なし | ファイルの更新を検知し、実行中のノードを halt して作り直す。Blackboard は引き継ぐ。読み込みに失敗したら古いツリーで動き続け、`last_error()` に残す |
-| 定義の誤り | ビルドで失敗 | ビルドで失敗（構文と構造の検査はどちらでも行う） |
-
-ロボット側のコードはどちらでも同じ。C++ から直接読むなら `TreeFile::load("trees.xml").get("Main")`。
+- 作り直しに失敗したら古いツリーで動き続け、`last_error()` に残す。`reload()` で手動でも作り直せる
+- `TreeFile::load("trees.xml").get("Main")` で `TreeDef` だけ取ることもできる
+- CMake で `kodama_check_trees(robot FILES trees.xml)` と書くと、ビルド時に定義ファイルを検査し、誤りがあればビルドが失敗する
 
 ## ディレクトリ構成
 
@@ -146,16 +134,16 @@ kodama/                 コア（ROS 非依存）
     core/               Status・Error、文字列から値への変換
     blackboard/         スロット、Blackboard、ポート（In / Out）
     node/               葉ノードの API（Leaf・Ctx・Binder・Registry）
-    tree/               ツリーの定義（TreeDef）、TreeBuilder、構築時の解析、定義ファイル（TreeFile）、コード生成
+    tree/               ツリーの定義（TreeDef）、TreeBuilder、構築時の解析、定義ファイル（TreeFile）
     xml/                定義ファイル用の小さな XML パーサ
     runtime/            実行（Executor・Strand）、キャッシュ、Reactive の印、post / wake
     trace/              Tracer
     tree.hpp            Tree（定義から作る実行インスタンス）
-    hot_tree.hpp        HotTree（定義ファイルの更新で Tree を作り直す）
+    reloadable_tree.hpp ReloadableTree（定義ファイルから作り、作り直せる Tree）
     kodama.hpp          全部まとめて読むためのヘッダ
   src/                  上の実装
-  tools/                kodama_codegen（定義ファイル → C++）
-  cmake/                kodama_add_trees()
+  tools/                kodama_check（定義ファイルの検査）
+  cmake/                kodama_check_trees()
   test/                 モジュールごとのテストと、参照実装との差分テスト
 bench/                  BehaviorTree.CPP との比較ベンチ
 docs/                   設計メモ
@@ -163,8 +151,7 @@ docs/                   設計メモ
 
 ## ロードマップ
 
-- [x] ツリー定義ファイル（開発ビルド：実行時に読み込み・ホットリロード）
-- [x] 定義ファイルから C++ を生成（本番ビルド）
+- [x] ツリー定義ファイル（実行時に読み込み、ホットリロードは任意）
 - [x] SubTree
 - [ ] `Switch`・`IfThenElse`・`WhileDoElse`
 - [ ] ROS 2 連携パッケージ（`kodama_ros`：アクション・サービス・トピック用ノード）

@@ -26,4 +26,4 @@
 #include "kodama/tree/kind.hpp"
 #include "kodama/tree/tree_file.hpp"
 #include "kodama/tree.hpp"
-#include "kodama/hot_tree.hpp"
+#include "kodama/reloadable_tree.hpp"

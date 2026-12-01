@@ -60,8 +60,8 @@ flowchart BT
   tr["trace<br/>Tracer"]
   facade["Tree<br/>（tree.hpp）"]
   xml["xml<br/>XML パーサ"]
-  file["TreeFile・codegen<br/>（定義ファイル）"]
-  hot["HotTree"]
+  file["TreeFile<br/>（定義ファイル）"]
+  hot["ReloadableTree"]
   bb --> core
   node --> bb
   tree --> node
@@ -90,7 +90,6 @@ flowchart BT
 | `tree/analysis.hpp` | 構築時の解析：最大の深さ、Parallel のしきい値、ストランドの割り当て |
 | `xml/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
 | `tree/tree_file.hpp` | `TreeFile`：XML → `TreeBuilder` の呼び出し。SubTree の展開とキーの付け替え |
-| `tree/codegen.hpp` | `TreeFile` から、`TreeDef` を組み立てる C++ を生成（`tools/kodama_codegen` が使う） |
 | `runtime/strand.hpp` | 実行中の経路 `Strand` |
 | `runtime/state.hpp` | ノードごとの実行状態 `NodeState` |
 | `runtime/memo.hpp` | 純粋な葉の結果のキャッシュ `LeafMemo` |
@@ -100,7 +99,7 @@ flowchart BT
 | `runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
 | `trace/tracer.hpp` | 状態変化の通知先 `Tracer` |
 | `tree.hpp` | `Tree`：`TreeDef` から作る実行インスタンス。上の部品を束ねる窓口 |
-| `hot_tree.hpp` | `HotTree`：定義ファイルの更新を検知して `Tree` を作り直す |
+| `reloadable_tree.hpp` | `ReloadableTree`：定義ファイルから `Tree` を作り、作り直せる（ホットリロードは任意） |
 
 ### 定義とインスタンス
 
@@ -109,21 +108,19 @@ flowchart BT
 
 葉の純粋さと読むスロットは、葉を生成するまで分からない。だから、それに依存する解析（ガード部分・キャッシュの配置・watchers への登録）は、`TreeDef` ではなく `Tree` の生成時に行う。
 
-開発ビルドのホットリロードは「定義ファイルから `TreeDef` を作り直して、`Tree` を作り直す」、本番ビルドは「定義ファイルから `TreeDef` を組み立てるコードを生成する」で済むように、この分け方にしている。
+ホットリロードは「定義ファイルから `TreeDef` を作り直して、`Tree` を作り直す」で済むように、この分け方にしている。
 
-### 定義ファイルとビルドモード
+### 定義ファイル
 
 ```mermaid
 flowchart LR
-  x["trees.xml"] --> p["xml::parse"] --> l["TreeFile<br/>SubTree 展開・キーの付け替え"] --> b["TreeBuilder → analyze"] --> d["TreeDef"]
-  d -- 本番ビルド --> g["kodama_codegen<br/>TreeDef を組み立てる C++"]
-  d -- 開発ビルド --> h["HotTree<br/>更新検知で作り直す"]
+  x["trees.xml"] --> p["xml::parse"] --> l["TreeFile<br/>SubTree 展開・キーの付け替え"] --> b["TreeBuilder → analyze"] --> d["TreeDef"] --> t["ReloadableTree / Tree"]
 ```
 
 - **SubTree の展開**：呼び出しごとに `Scope`（引数の表・`_autoremap`・非公開キーの接頭辞）を作り、葉の属性の `{key}` をここで書き換える。`{@key}` は根、引数にあれば呼び出し側で解決済みの値、`_autoremap` なら呼び出し側に委ね、どれでもなければ `呼び出し名#n/key`。展開後は普通のツリーなので、実行系は SubTree を知らない。ノード名は `Approach/Copy` のように呼び出しの経路を付ける
-- **本番ビルド**：生成コードは `Node`・`LeafSpec`・解析結果を初期化子として持ち、`get()` の初回に `TreeDef` を作るだけ。XML の読み込みも `analyze()` も走らない
-- **開発ビルド**：生成コードの `get()` が毎回 XML を読む。`HotTree` は tick の頭で（200ms 間引きで）更新時刻を見て、変わっていれば新しい `Tree` を作り、成功したら古い方を halt して差し替える。実行中のノードの状態は引き継がない
-- 生成ツールは、内容が変わらなければファイルを書き換えないので、開発ビルドで XML を直しても再コンパイルは起きない
+- **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick は同じ `TreeDef` を動かすので速さは変わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
+- **ホットリロード（`watch`）**：tick の頭で 200ms 間引きで更新時刻を見て、変わっていれば新しい `Tree` を作り、成功したら古い方を halt して差し替える。実行中のノードの状態は引き継がない。間引きのための時刻読みで tick が数十 ns 増えるので、既定では無効
+- **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文と構造を検査する。葉の種別が登録済みかどうかは `Registry` が実行時にしか分からないので、`Tree` の生成時に検査する
 
 ## データ構造
 
