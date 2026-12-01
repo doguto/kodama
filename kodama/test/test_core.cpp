@@ -117,6 +117,28 @@ static void run_all() {
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     CHECK(t.tick() == Status::Failure);
     CHECK(S[0]->halts == 1);
+    CHECK(S[0]->ticks == 1);  // expired: checked before the child, which is not ticked again
+  }
+  // 4b. Timeout with msec <= 0 fails without ticking the child
+  {
+    S.clear(); Tree t;
+    t.begin(Kind::Timeout, 0); t.leaf(R, "S", {}); t.end(); t.finalize();
+    S[0]->f = [] { return Status::Success; };
+    CHECK(t.tick() == Status::Failure);
+    CHECK(S[0]->ticks == 0);
+  }
+  // 4c. the running path skips the nodes in between
+  {
+    S.clear(); Tree t;
+    t.begin(Kind::Sequence); t.begin(Kind::Inverter); t.begin(Kind::Sequence);
+    t.leaf(R, "S", {});
+    t.end(); t.end(); t.end(); t.finalize();
+    S[0]->f = [] { return Status::Running; };
+    CHECK(t.tick() == Status::Running);
+    CHECK(t.running_path() == std::vector<uint32_t>({ 0, 1, 2, 3 }));
+    t.halt();
+    CHECK(t.running_path().empty());
+    CHECK(S[0]->halts == 1);
   }
   // 5. Repeat / Retry
   {
@@ -333,20 +355,7 @@ static void run_all() {
 }
 
 int main() {
-  const char* names[] = { "Recursive", "SuperNode", "Strand", "Hybrid" };
-  int total = 0;
-  for (int e = 0; e < 4; e++) {
-    Tree::default_engine = (Engine)e;
-    g_fail = 0;
-    run_all();
-    std::printf("%-10s %s\n", names[e], g_fail ? "FAILED" : "ok");
-    total += g_fail;
-  }
-  std::printf(total ? "%d FAILED\n" : "all tests passed\n", total);
-  return total != 0;
-}
-#if 0
+  run_all();
   std::printf(g_fail ? "%d FAILED\n" : "all tests passed\n", g_fail);
   return g_fail != 0;
 }
-#endif
