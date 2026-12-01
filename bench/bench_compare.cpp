@@ -79,14 +79,14 @@ static void row(const char* g, const std::string& l, int n, M a, M b) {
   std::fflush(stdout);
 }
 
-// ---------------- "robocon-like" tree, built identically in both
+// ---------------- "typical robot" tree, built identically in both
 // ReactiveFallback
 //   ReactiveSequence: [IsPositive{e0}..{e9}] -> Running        (emergency branch; e* all <=0 -> fails at first)
 //   ReactiveSequence: [IsPositive{c0}..{c19}] -> Sequence(Noop x30, Running)   (main task, conditions all true)
 //   Running                                                     (idle)
 // + a 'sensor' that changes one condition input every k ticks
 template <class Begin, class End, class Leaf>
-void build_robocon(Begin begin, End end, Leaf leaf) {
+void build_sample_tree(Begin begin, End end, Leaf leaf) {
   begin("ReactiveFallback");
     begin("ReactiveSequence");
       for (int i = 0; i < 10; i++) leaf("IsPositive", "x", "{e" + std::to_string(i) + "}");
@@ -156,20 +156,20 @@ int main() {
     row("leaf", "Timeout(Noop)", 1, measure([&] { a.tickExactlyOnce(); }), measure([&] { b.tick(); }));
   }
 
-  // ---------------- robocon-like tree: per-tick latency distribution
+  // ---------------- typical robot tree: per-tick latency distribution
   {
     // BT.CPP
     std::string xml;
     auto bbA = BT::Blackboard::create();
     for (int i = 0; i < 10; i++) bbA->set("e" + std::to_string(i), 0);
     for (int i = 0; i < 20; i++) bbA->set("c" + std::to_string(i), 1);
-    build_robocon([&](const char* k) { xml += std::string("<") + k + ">"; },
+    build_sample_tree([&](const char* k) { xml += std::string("<") + k + ">"; },
                   [&] {},  // closed below via stack
                   [&](const char*, const std::string&, const std::string&) {});
     // build XML with explicit stack
     xml.clear();
     std::vector<std::string> st;
-    build_robocon([&](const char* k) { xml += std::string("<") + k + ">"; st.push_back(k); },
+    build_sample_tree([&](const char* k) { xml += std::string("<") + k + ">"; st.push_back(k); },
                   [&] { xml += "</" + st.back() + ">"; st.pop_back(); },
                   [&](const char* id, const std::string& port, const std::string& val) {
                     xml += std::string("<") + id + (port.empty() ? "" : " " + port + "=\"" + val + "\"") + "/>"; });
@@ -177,7 +177,7 @@ int main() {
     kodama::Tree b;
     for (int i = 0; i < 10; i++) b.blackboard().set("e" + std::to_string(i), 0);
     for (int i = 0; i < 20; i++) b.blackboard().set("c" + std::to_string(i), 1);
-    build_robocon([&](const char* k) {
+    build_sample_tree([&](const char* k) {
                     std::string s = k;
                     b.begin(s == "ReactiveFallback" ? kodama::Kind::ReactiveFallback : s == "ReactiveSequence" ? kodama::Kind::ReactiveSequence : kodama::Kind::Sequence); },
                   [&] { b.end(); },
@@ -209,11 +209,11 @@ int main() {
     Dist da = dist([&] { a.tickExactlyOnce(); }, [&](int i) { bbA->set(keys[i / 10 % 20], 1 + (i / 10) % 2); });
     Dist db = dist([&] { b.tick(); }, [&](int i) { auto* sl = slots[i / 10 % 20]; sl->value = 1 + (i / 10) % 2; sl->bump(); });
     const int nn = (int)b.size();
-    row("robocon_latency", "mean", nn, M{ da.mean, da.allocs }, M{ db.mean, db.allocs });
-    row("robocon_latency", "p50", nn, M{ da.p50, da.allocs }, M{ db.p50, db.allocs });
-    row("robocon_latency", "p99", nn, M{ da.p99, da.allocs }, M{ db.p99, db.allocs });
-    row("robocon_latency", "p99.9", nn, M{ da.p999, da.allocs }, M{ db.p999, db.allocs });
-    row("robocon_latency", "max", nn, M{ da.max, da.allocs }, M{ db.max, db.allocs });
+    row("tree_latency", "mean", nn, M{ da.mean, da.allocs }, M{ db.mean, db.allocs });
+    row("tree_latency", "p50", nn, M{ da.p50, da.allocs }, M{ db.p50, db.allocs });
+    row("tree_latency", "p99", nn, M{ da.p99, da.allocs }, M{ db.p99, db.allocs });
+    row("tree_latency", "p99.9", nn, M{ da.p999, da.allocs }, M{ db.p999, db.allocs });
+    row("tree_latency", "max", nn, M{ da.max, da.allocs }, M{ db.max, db.allocs });
   }
   return 0;
 }

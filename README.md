@@ -1,6 +1,6 @@
 # kodama
 
-ROBOSTEP 向けの高速な Behavior Tree ライブラリ。BehaviorTree.CPP の設計を見直し、1tick あたりのコストを数十分の一にすることを目指す。
+ロボット向けの高速な Behavior Tree ライブラリ。BehaviorTree.CPP の設計を見直し、1tick あたりのコストを数十分の一にすることを目指す。
 
 ## 特徴
 
@@ -13,9 +13,9 @@ ROBOSTEP 向けの高速な Behavior Tree ライブラリ。BehaviorTree.CPP の
 
 ## BehaviorTree.CPP との比較
 
-![Tick latency on a robocon-like tree](bench/results/robocon_latency.svg)
+![Tick latency on a typical robot tree](bench/results/tick_latency.svg)
 
-ロボコン想定のツリー（67ノード、Reactive 条件30個、センサ値が10 tick に1回変わる）を20万 tick 回したときの1 tick あたりの時間。クラウド VM（2 vCPU）で、同じバイナリ内で両方を計測した。ほかのケースを含む全結果は [`bench/results/latest.csv`](bench/results/latest.csv)。
+典型的なロボットのツリー（67ノード、Reactive 条件30個、センサ値が10 tick に1回変わる）を20万 tick 回したときの1 tick あたりの時間。クラウド VM（2 vCPU）で、同じバイナリ内で両方を計測した。ほかのケースを含む全結果は [`bench/results/latest.csv`](bench/results/latest.csv)。
 
 ## ビルド
 
@@ -34,7 +34,7 @@ colcon build --packages-select kodama
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
 ./build-bench/bench_compare > bench/results/latest.csv
-python3 bench/plot.py bench/results/latest.csv bench/results/robocon_latency.svg
+python3 bench/plot.py bench/results/latest.csv bench/results/tick_latency.svg
 ```
 
 ## 使い方

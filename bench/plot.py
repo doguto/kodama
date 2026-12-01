@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the README chart from bench_compare output.
 
-usage: python3 bench/plot.py bench/results/latest.csv bench/results/robocon_latency.svg
+usage: python3 bench/plot.py bench/results/latest.csv bench/results/tick_latency.svg
 """
 import csv
 import sys
@@ -28,7 +28,7 @@ def fmt(ns: float) -> str:
 
 
 def main(src: str, dst: str) -> None:
-    rows = [r for r in csv.DictReader(open(src)) if r["group"] == "robocon_latency"]
+    rows = [r for r in csv.DictReader(open(src)) if r["group"] == "tree_latency"]
     order = ["p50", "p99", "p99.9"]
     data = {r["label"]: r for r in rows}
     nodes = rows[0]["n"]
@@ -65,7 +65,7 @@ def main(src: str, dst: str) -> None:
     ax.spines["bottom"].set_color(AXIS)
     ax.set_ylabel("tick latency (lower is better)", color=INK2, fontsize=10)
 
-    fig.suptitle(f"Tick latency on a robocon-like tree ({nodes} nodes, 200k ticks)", x=0.02, ha="left", color=INK, fontsize=12, y=0.98)
+    fig.suptitle(f"Tick latency on a typical robot tree ({nodes} nodes, 200k ticks)", x=0.02, ha="left", color=INK, fontsize=12, y=0.98)
     handles = [
         matplotlib.patches.Patch(color=KODAMA, label="kodama"),
         matplotlib.patches.Patch(color=BTCPP, label="BehaviorTree.CPP 4.11.1"),
