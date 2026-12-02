@@ -100,6 +100,12 @@ find_btcpp() {
   done
 }
 BT="$(find_btcpp || true)"
+# .deps に入れたものが別のタグなら入れ直す
+if [ "$BT" = "$WORK/btcpp" ] && [ "$(cat "$WORK/btcpp/.tag" 2>/dev/null)" != "$BTCPP_TAG" ]; then
+  echo "benchmarker/.deps の BT.CPP が $BTCPP_TAG ではないので入れ直す"
+  rm -rf "$WORK/btcpp" "$WORK/src/BehaviorTree.CPP" "$BUILD"
+  BT=""
+fi
 if [ -z "$BT" ]; then
   say "BT.CPP $BTCPP_TAG をソースからビルド（benchmarker/.deps/btcpp）"
   src="$WORK/src/BehaviorTree.CPP"
@@ -107,9 +113,11 @@ if [ -z "$BT" ]; then
   # 同梱の lexy にあるタイポが GCC 14 以降でエラーになる（-Wtemplate-body）。古い GCC は未知の -Wno-* を無視する
   cmake -S "$src" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$WORK/btcpp" \
     -DCMAKE_CXX_FLAGS="-Wno-template-body" \
-    -DBTCPP_UNIT_TESTS=OFF -DBTCPP_EXAMPLES=OFF -DBTCPP_GROOT_INTERFACE=OFF -DBTCPP_SQLITE_LOGGING=OFF >/dev/null
+    -DBUILD_TESTING=OFF -DBTCPP_UNIT_TESTS=OFF -DBTCPP_EXAMPLES=OFF -DBTCPP_BUILD_TOOLS=OFF \
+    -DBTCPP_GROOT_INTERFACE=OFF -DBTCPP_SQLITE_LOGGING=OFF >/dev/null
   cmake --build "$src/build"
   cmake --install "$src/build" >/dev/null
+  echo "$BTCPP_TAG" > "$WORK/btcpp/.tag"
   BT="$WORK/btcpp"
 fi
 echo "BT.CPP: $BT"
