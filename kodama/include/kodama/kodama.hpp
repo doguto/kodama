@@ -24,4 +24,5 @@
 #include "kodama/tree/builder.hpp"
 #include "kodama/tree/definition.hpp"
 #include "kodama/tree/kind.hpp"
+#include "kodama/tree/tree_file.hpp"
 #include "kodama/tree.hpp"

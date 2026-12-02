@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- テスト用: SubTree・キーの付け替え・パラメータ付き制御ノード -->
+<kodama main="Main">
+  <Tree id="Main">
+    <ReactiveSequence name="root">
+      <IsPositive x="{battery}"/>
+      <Parallel success_count="-1" failure_count="1">
+        <SubTree id="Approach" goal="{target}" gain="3"/>
+        <Retry num_attempts="2">
+          <S name="sense"/>
+        </Retry>
+      </Parallel>
+      <SubTree id="Approach" goal="{home}" _autoremap="true"/>
+    </ReactiveSequence>
+  </Tree>
+  <Tree id="Approach">
+    <Timeout msec="1000">
+      <Sequence>
+        <Copy in="{goal}" out="{tmp}"/>
+        <Copy in="{gain}" out="{@last_gain}"/>
+        <S/>
+      </Sequence>
+    </Timeout>
+  </Tree>
+</kodama>
