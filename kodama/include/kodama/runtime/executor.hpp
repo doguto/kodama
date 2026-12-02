@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "kodama/node/context.hpp"
+#include "kodama/node/decorator.hpp"
 #include "kodama/node/leaf.hpp"
 #include "kodama/runtime/invalidation.hpp"
 #include "kodama/runtime/memo.hpp"
@@ -19,7 +20,7 @@ namespace kodama {
 //  * 記録したパスは Strand に保持し、次の tick はその先端から再開する。
 //  * パス上の Reactive* / Timeout はチェックポイントとして、先端より先に検査する。
 //  * Parallel は子ごとに strand を持ち、それらを駆動する。
-class Executor {
+class Executor : private Child::Ops {
  public:
   Executor(const TreeDef& def, std::vector<std::unique_ptr<Leaf>>& leaves, Invalidation& inv, Ctx& ctx);
   Executor(const Executor&) = delete;
@@ -57,6 +58,10 @@ class Executor {
   Status scan_reactive(uint32_t i, uint32_t c);
   Status enter_parallel(uint32_t i);
   Status parallel_result(uint32_t i, int succ, int fail);
+  // Parallel はしきい値に達したらその場で決まる（ParallelAll は全部終わるまで決まらない）
+  bool parallel_decided(uint32_t i, int succ, int fail) const {
+    return kind(i) == Kind::Parallel && (succ >= def_.par_need_s[i] || fail >= def_.par_need_f[i]);
+  }
   void seal(Strand& S, size_t base);
   Status start(Strand& S, uint32_t c);
   // 再開
@@ -66,6 +71,12 @@ class Executor {
   Act pt_resume(uint32_t i);
   Act pt_child_done(uint32_t i, uint32_t c, Status s);
   Status tick_parallel(uint32_t i);
+  uint32_t switch_pick(uint32_t i);
+  Status tick_decorator(uint32_t i);
+  Strand& child_strand(uint32_t i) { return strands_[def_.parallel_strands[i]]; }
+  Status child_tick(uint32_t i) override;
+  void child_halt(uint32_t i) override;
+  bool child_running(uint32_t i) const override { return !strands_[def_.parallel_strands[i]].v.empty(); }
   uint32_t pop(Strand& S, Status s);
   void truncate(Strand& S, size_t p);
 

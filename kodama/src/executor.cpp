@@ -55,7 +55,13 @@ Status Executor::enter_body(uint32_t i) {
       inv_.dirty(i) = 0;
       return scan_reactive(i, first_child(i));
     }
-    case Kind::Parallel: return enter_parallel(i);
+    case Kind::Parallel: case Kind::ParallelAll: return enter_parallel(i);
+    case Kind::Switch: {
+      const uint32_t c = switch_pick(i);
+      st_.cursor[i] = c;
+      return enter(c);
+    }
+    case Kind::Decorator: child_strand(i).clear(); return tick_decorator(i);
     case Kind::Inverter: {
       Status s = enter(first_child(i));
       if (s == Status::Success) return Status::Failure;
@@ -124,11 +130,16 @@ Status Executor::enter_parallel(uint32_t i) {
     } else {
       st_.par_done[c] = s == Status::Success ? 1 : 2;
       (s == Status::Success ? succ : fail)++;
+      if (parallel_decided(i, succ, fail)) break;  // 残りの子は tick しない
     }
   }
   return parallel_result(i, succ, fail);
 }
 Status Executor::parallel_result(uint32_t i, int succ, int fail) {
+  if (kind(i) == Kind::ParallelAll) {
+    if (succ + fail < def_.par_need_s[i]) return Status::Running;
+    return fail >= def_.par_need_f[i] ? Status::Failure : Status::Success;
+  }
   if (succ >= def_.par_need_s[i] || fail >= def_.par_need_f[i]) {
     uint32_t k = 0;
     for (uint32_t c = first_child(i); c < def_.nodes[i].end; c = next_sibling(c), k++) truncate(strands_[def_.parallel_strands[i] + k], 0);
@@ -160,6 +171,15 @@ Status Executor::drive(Strand& S) {
   for (size_t k = 0; k < S.seg.size(); k++) {
     const uint32_t pos = S.seg[k];
     const uint32_t H = S.v[pos];
+    if (def_.nodes[H].kind == Kind::Switch) {  // 選ぶ子が変わったら、実行中の子を止めて切り替える
+      const uint32_t c = switch_pick(H);
+      if (c == st_.cursor[H]) continue;
+      truncate(S, pos + 1);
+      st_.cursor[H] = c;
+      Status s = start(S, c);
+      if (s == Status::Running) return s;
+      return finish(apply(S, a_done(s)));
+    }
     if (def_.nodes[H].kind == Kind::Timeout) {
       if (ctx_.now() >= st_.deadline[H]) {  // 期限切れ: 子は再 tick しない
         truncate(S, pos + 1);
@@ -211,7 +231,7 @@ Status Executor::drive(Strand& S) {
     if (is_pass_through(kind(t))) {
       r = apply(S, pt_resume(t));
     } else {
-      Status s = is_leaf(t) ? exec_leaf(def_.nodes[t].leaf) : tick_parallel(t);
+      Status s = is_leaf(t) ? exec_leaf(def_.nodes[t].leaf) : kind(t) == Kind::Decorator ? tick_decorator(t) : tick_parallel(t);
       if (s == Status::Running) return s;
       r = apply(S, a_done(s));
     }
@@ -313,9 +333,31 @@ Status Executor::tick_parallel(uint32_t i) {
     }
     if (d == 1) succ++;
     else if (d == 2) fail++;
+    if (parallel_decided(i, succ, fail)) break;
   }
   return parallel_result(i, succ, fail);
 }
+
+// case の条件を順に評価し、最初に成り立った子（なければ最後の default）を返す
+uint32_t Executor::switch_pick(uint32_t i) {
+  const Node& n = def_.nodes[i];
+  uint32_t c = first_child(i);
+  for (int32_t k = 0; k < n.param; k++, c = next_sibling(c))
+    if (exec_leaf(n.leaf + (uint32_t)k) == Status::Success) return c;
+  return c;
+}
+
+Status Executor::tick_decorator(uint32_t i) {
+  Child child(this, i);
+  Status s = static_cast<Decorator&>(*leaves_[def_.nodes[i].leaf]).tick(ctx_, child);
+  if (s != Status::Running && !child_strand(i).v.empty()) truncate(child_strand(i), 0);
+  return s;
+}
+Status Executor::child_tick(uint32_t i) {
+  Strand& cs = child_strand(i);
+  return cs.v.empty() ? start(cs, first_child(i)) : drive(cs);
+}
+void Executor::child_halt(uint32_t i) { truncate(child_strand(i), 0); }
 
 uint32_t Executor::pop(Strand& S, Status s) {
   const uint32_t t = S.v.back();
@@ -330,7 +372,10 @@ void Executor::truncate(Strand& S, size_t p) {
     const uint32_t t = S.v.back();
     if (is_leaf(t)) {
       leaves_[def_.nodes[t].leaf]->halt();
-    } else if (def_.nodes[t].kind == Kind::Parallel) {
+    } else if (def_.nodes[t].kind == Kind::Decorator) {
+      truncate(child_strand(t), 0);
+      leaves_[def_.nodes[t].leaf]->halt();
+    } else if (is_parallel(def_.nodes[t].kind)) {
       uint32_t k = 0;
       for (uint32_t c = first_child(t); c < def_.nodes[t].end; c = next_sibling(c), k++) {
         truncate(strands_[def_.parallel_strands[t] + k], 0);

@@ -23,6 +23,7 @@ struct ControlSpec {
   const char* p2;
   bool p1_required;
   int32_t p1_default, p2_default;
+  const char* p1_alt = nullptr;  // BT.CPP での属性名
 };
 
 const ControlSpec* control(std::string_view tag) {
@@ -33,13 +34,15 @@ const ControlSpec* control(std::string_view tag) {
       {"Fallback", {Kind::Fallback, nullptr, nullptr, false, 0, 0}},
       {"ReactiveFallback", {Kind::ReactiveFallback, nullptr, nullptr, false, 0, 0}},
       {"Parallel", {Kind::Parallel, "success_count", "failure_count", false, 0, 0}},
+      {"ParallelAll", {Kind::ParallelAll, "max_failures", nullptr, false, 1, 0}},
       {"Inverter", {Kind::Inverter, nullptr, nullptr, false, 0, 0}},
       {"ForceSuccess", {Kind::ForceSuccess, nullptr, nullptr, false, 0, 0}},
       {"ForceFailure", {Kind::ForceFailure, nullptr, nullptr, false, 0, 0}},
       {"Repeat", {Kind::Repeat, "num_cycles", nullptr, true, 0, 0}},
       {"Retry", {Kind::Retry, "num_attempts", nullptr, true, 0, 0}},
+      {"RetryUntilSuccessful", {Kind::Retry, "num_attempts", nullptr, true, 0, 0}},
       {"Timeout", {Kind::Timeout, "msec", nullptr, true, 0, 0}},
-      {"Delay", {Kind::Delay, "msec", nullptr, true, 0, 0}},
+      {"Delay", {Kind::Delay, "msec", nullptr, true, 0, 0, "delay_msec"}},
       {"KeepRunningUntilFailure", {Kind::KeepRunningUntilFailure, nullptr, nullptr, false, 0, 0}},
   };
   for (auto& [n, s] : table)
@@ -199,6 +202,76 @@ class Loader {
     return c;
   }
 
+  // "{key}" なら変数、それ以外はリテラルの式（SubTree の付け替え込み）
+  script::Expr operand(const std::string& raw, const Scope& scope, script::Loc loc) const {
+    script::Expr x;
+    x.loc = loc;
+    if (raw.size() >= 2 && raw.front() == '{' && raw.back() == '}') {
+      x.op = script::Op::Var;
+      x.s = raw.substr(1, raw.size() - 2);
+    } else {
+      x.op = script::Op::Var;
+      x.s = "\x01";  // remap でリテラルにする
+    }
+    Scope lit;
+    if (x.s == "\x01") {
+      lit.args.emplace_back(x.s, raw);
+      remap(x, lit);
+    } else {
+      remap(x, scope);
+    }
+    return x;
+  }
+
+  // <Switch variable="{x}" case_1="a" case_2="b"> 子は case の数 + default。SwitchN も受け付ける
+  void switch_node(TreeBuilder& b, const Element& e, const Scope& scope, const std::string& path, const std::string& name) {
+    int expect = -1;
+    if (e.name != "Switch") {
+      std::string n = e.name.substr(6);
+      auto [q, ec] = std::from_chars(n.data(), n.data() + n.size(), expect);
+      if (ec != std::errc() || q != n.data() + n.size() || expect < 1) fail(e, "unknown element <" + e.name + ">");
+    }
+    const std::string* var = e.attr("variable");
+    if (!var) fail(e, "<" + e.name + "> requires 'variable'");
+    std::vector<const std::string*> cases;
+    for (int k = 1;; k++) {
+      const std::string* c = e.attr("case_" + std::to_string(k));
+      if (!c) break;
+      cases.push_back(c);
+    }
+    for (auto& [k, v] : e.attrs) {
+      bool ok = k == "name" || k == "variable";
+      for (size_t j = 0; j < cases.size(); j++) ok |= k == "case_" + std::to_string(j + 1);
+      if (!ok) fail(e, "<" + e.name + "> has no attribute '" + k + "'");
+    }
+    if (cases.empty()) fail(e, "<" + e.name + "> requires case_1");
+    if (expect > 0 && (int)cases.size() != expect)
+      fail(e, "<" + e.name + "> requires case_1 .. case_" + std::to_string(expect));
+    if (e.children.size() != cases.size() + 1)
+      fail(e, "<" + e.name + "> needs " + std::to_string(cases.size() + 1) + " children (one per case and a default)");
+    std::vector<LeafSpec> conds;
+    script::Loc loc{e.line, e.col};
+    for (auto* c : cases) {
+      auto code = std::make_shared<script::Code>();
+      code->file = file_;
+      code->condition = true;
+      code->cond.op = script::Op::Eq;
+      code->cond.loc = loc;
+      code->cond.kids.push_back(operand(*var, scope, loc));
+      script::Expr cv = operand(*c, scope, loc);
+      if (cv.op == script::Op::Lit) {  // 変数の型に合わせて読む（BT.CPP と同じく "1" は string とも int とも比べられる）
+        cv.flex = true;
+        cv.lit = script::Type::String;
+        cv.s = *c;
+      }
+      code->cond.kids.push_back(std::move(cv));
+      conds.push_back(LeafSpec{"Condition", {}, std::move(code)});
+    }
+    b.begin_with_leaves(Kind::Switch, std::move(conds), (int32_t)cases.size(), 0, name);
+    for (auto& ch : e.children) node(b, ch, scope, path);
+    b.end();
+  }
+
   void only(const Element& e, std::initializer_list<std::string_view> keys) const {
     for (auto& [k, v] : e.attrs) {
       bool ok = k == "name";
@@ -255,7 +328,7 @@ class Loader {
       bool has_p1 = false;
       for (auto& [k, v] : e.attrs) {
         if (k == "name") continue;
-        if (c->p1 && k == c->p1) {
+        if (c->p1 && (k == c->p1 || (c->p1_alt && k == c->p1_alt))) {
           p1 = integer(e, k, v);
           has_p1 = true;
         } else if (c->p2 && k == c->p2) {
@@ -271,6 +344,11 @@ class Loader {
       b.begin(c->kind, p1, p2, name);
       for (auto& ch : e.children) node(b, ch, scope, path);
       b.end();
+      return;
+    }
+
+    if (e.name.rfind("Switch", 0) == 0) {
+      switch_node(b, e, scope, path, name);
       return;
     }
 
@@ -297,10 +375,16 @@ class Loader {
     }
 
     if (e.name == "Tree" || e.name == "kodama" || e.name == "Var") fail(e, "<" + e.name + "> is not allowed here");
-    if (!e.children.empty()) fail(e, "leaf <" + e.name + "> must not have children");
     Attrs attrs;
     for (auto& [k, v] : e.attrs)
       if (k != "name") attrs.emplace_back(k, scope.value(v));
+    if (!e.children.empty()) {  // 子を持つ未知の要素は、登録された独自デコレータ
+      if (e.children.size() != 1) fail(e, "<" + e.name + "> (a custom decorator) must have exactly one child");
+      b.begin_with_leaves(Kind::Decorator, {LeafSpec{e.name, std::move(attrs), nullptr}}, 0, 0, name);
+      node(b, e.children[0], scope, path);
+      b.end();
+      return;
+    }
     b.leaf(e.name, std::move(attrs), name);
   }
 

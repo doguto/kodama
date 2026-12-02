@@ -48,6 +48,7 @@ class Binder {
     return Out<T>(bb_.slot<T>(*key));
   }
   void set_pure(bool p = true) { leaf_->pure = p; }
+  bool has(std::string_view name) const { return find(name) != nullptr; }  // 省略できるポート用
 
  private:
   const std::string* find(std::string_view name) const {

@@ -130,6 +130,31 @@ tree = std::move(next);  // Blackboard は同じものを渡したので引き�
 
 - CMake で `kodama_check_trees(robot FILES trees.xml)` と書くと、ビルド時に定義ファイルを検査し、誤りがあればビルドが失敗する
 
+## 独自デコレータと組み込みノード
+
+子を1つ持つ独自ノードは `Decorator` を継承して作り、葉と同じく `Registry` に登録する。XML では子を1つ書く。
+
+```cpp
+struct Cooldown : Decorator {
+  In<int> msec;
+  Clock::time_point next{};
+  Cooldown(Binder& b) : msec(b.in<int>("msec")) {}
+  Status tick(Ctx& ctx, Child& child) override {
+    if (!child.running() && ctx.now() < next) return Status::Failure;
+    Status s = child.tick();               // Running 中なら続きから（深い子でも安い）
+    if (s != Status::Running) next = ctx.now() + std::chrono::milliseconds(*msec);
+    return s;
+  }
+};
+reg.add<Cooldown>("Cooldown");
+```
+
+- `tick` は子が Running の間も毎 tick 呼ばれる。`child.halt()` で止め、次の `child.tick()` は最初からになる
+- Running 以外を返したときに子が実行中なら、自動で止める
+- 省略できるポートは `if (b.has("name")) ...` で確かめてから取る
+
+BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部の子の終了を待つ）、`RetryUntilSuccessful`、`Delay delay_msec`、`Switch2`〜（`Switch variable case_1 ...`、値が変わると実行中の子を止めて切り替える）、`AlwaysSuccess`・`AlwaysFailure`・`Sleep msec`（登録不要の葉）。
+
 ## スクリプト
 
 条件と代入を小さな式言語で書ける。
@@ -195,8 +220,8 @@ docs/                   設計メモ
 - [x] ツリー定義ファイル
 - [x] SubTree
 - [x] 式言語（`Script`・`Condition`・`Precondition`）
-- [ ] 独自デコレータの登録
-- [ ] `Switch`・`IfThenElse`・`WhileDoElse`
+- [x] 独自デコレータの登録、`ParallelAll`・`Switch` など
+- [ ] `IfThenElse`・`WhileDoElse`、独自の制御ノード（子が複数）
 - [ ] ROS 2 連携パッケージ（`kodama_ros`：アクション・サービス・トピック用ノード）
 - [ ] 可視化（`Tracer` → Web UI）
 - [ ] 1kHz ループでのジッタ計測

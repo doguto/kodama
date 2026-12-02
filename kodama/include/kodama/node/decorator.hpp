@@ -1,0 +1,38 @@
+#pragma once
+#include <cstdint>
+
+#include "kodama/node/leaf.hpp"
+
+namespace kodama {
+
+// 独自デコレータに渡す子の操作。子の tick は実行中パスの記録・再開に乗るので、深い子でも安い。
+class Child {
+ public:
+  struct Ops {
+    virtual Status child_tick(uint32_t node) = 0;
+    virtual void child_halt(uint32_t node) = 0;
+    virtual bool child_running(uint32_t node) const = 0;
+
+   protected:
+    ~Ops() = default;
+  };
+  Child(Ops* ops, uint32_t node) : ops_(ops), node_(node) {}
+
+  Status tick() { return ops_->child_tick(node_); }  // Running 中なら続きから、そうでなければ最初から
+  void halt() { ops_->child_halt(node_); }           // 実行中なら止める。次の tick() は最初から
+  bool running() const { return ops_->child_running(node_); }
+
+ private:
+  Ops* ops_;
+  uint32_t node_;
+};
+
+// 子を1つ持つ独自ノード。Registry に葉と同じく add<T>("Name") で登録し、XML では子を1つ書く。
+// tick は毎 tick 呼ばれる（子が Running の間も）。Running 以外を返したときに子が実行中なら、自動で halt される。
+class Decorator : public Leaf {
+ public:
+  virtual Status tick(Ctx& ctx, Child& child) = 0;
+  Status tick(Ctx&) final { return Status::Failure; }  // 使わない
+};
+
+}  // namespace kodama

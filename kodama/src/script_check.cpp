@@ -1,10 +1,29 @@
 #include "kodama/script/check.hpp"
 
+#include <charconv>
+#include <cstdlib>
+
 #include "kodama/core/status.hpp"
 
 namespace kodama::script {
 
 namespace {
+
+bool parses_as(const std::string& s, Type t) {
+  if (t == Type::String) return true;
+  if (t == Type::Bool) return s == "true" || s == "false";
+  if (t == Type::Int) {
+    int64_t v;
+    auto [p, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
+    return ec == std::errc() && p == s.data() + s.size();
+  }
+  if (t == Type::Double) {
+    char* end = nullptr;
+    std::strtod(s.c_str(), &end);
+    return !s.empty() && end == s.c_str() + s.size();
+  }
+  return false;
+}
 
 struct Checker {
   const Env& env;
@@ -56,6 +75,12 @@ struct Checker {
         return Type::Bool;
       }
       case Op::Eq: case Op::Ne: {
+        if (e.kids[1].flex) {
+          Type a = of(e.kids[0]);
+          if (a != Type::Unknown && !parses_as(e.kids[1].s, a))
+            bad(e.kids[1].loc, "case '" + e.kids[1].s + "' is not a " + type_name(a));
+          return Type::Bool;
+        }
         Type a = of(e.kids[0]), b = of(e.kids[1]);
         if (a != Type::Unknown && b != Type::Unknown && a != b && !(is_numeric(a) && is_numeric(b)))
           bad(e.loc, std::string("cannot compare ") + type_name(a) + " with " + type_name(b));

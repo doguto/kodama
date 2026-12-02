@@ -19,6 +19,9 @@ const char* kind_name(Kind k) {
     case Kind::Delay: return "Delay";
     case Kind::KeepRunningUntilFailure: return "KeepRunningUntilFailure";
     case Kind::Precondition: return "Precondition";
+    case Kind::ParallelAll: return "ParallelAll";
+    case Kind::Switch: return "Switch";
+    case Kind::Decorator: return "Decorator";
     case Kind::Leaf: return "Leaf";
   }
   return "?";

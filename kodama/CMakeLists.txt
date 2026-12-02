@@ -12,6 +12,7 @@ find_package(Threads REQUIRED)
 add_library(kodama
   src/analysis.cpp
   src/builder.cpp
+  src/builtin.cpp
   src/executor.cpp
   src/inbox.cpp
   src/invalidation.cpp
@@ -41,7 +42,7 @@ include(cmake/kodamaTrees.cmake)
 
 if(KODAMA_BUILD_TESTS)
   enable_testing()
-  foreach(t builder ports executor threading tree_file script)
+  foreach(t builder ports executor threading tree_file script nodes)
     add_executable(kodama_test_${t} test/test_${t}.cpp)
     target_link_libraries(kodama_test_${t} PRIVATE kodama)
     target_compile_options(kodama_test_${t} PRIVATE -Wall -Wextra)

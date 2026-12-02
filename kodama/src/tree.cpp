@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include "kodama/node/builtin.hpp"
+#include "kodama/node/decorator.hpp"
 #include "kodama/script/program.hpp"
 
 namespace kodama {
@@ -112,13 +114,22 @@ Tree::Tree(std::shared_ptr<const TreeDef> def, const Registry& registry, std::sh
     : def_(std::move(def)), bb_(std::move(bb)) {
   if (!def_) throw Error("null tree definition");
   leaves_.resize(def_->leaves.size());
-  // 1. 登録された葉（ポートのスロットが作られる）
+  // 葉を持つノード（Leaf・Precondition・Switch・Decorator）
+  std::vector<uint32_t> owner(def_->leaves.size(), 0);
   for (uint32_t i = 0; i < def_->size(); i++) {
     const Node& n = def_->nodes[i];
-    if (n.kind != Kind::Leaf && n.kind != Kind::Precondition) continue;
-    const LeafSpec& spec = def_->leaves[n.leaf];
+    const uint32_t count = n.kind == Kind::Switch ? (uint32_t)n.param
+                           : (n.kind == Kind::Leaf || n.kind == Kind::Precondition || n.kind == Kind::Decorator) ? 1 : 0;
+    for (uint32_t k = 0; k < count; k++) owner[n.leaf + k] = i;
+  }
+  // 1. 登録された葉（ポートのスロットが作られる）
+  for (uint32_t l = 0; l < def_->leaves.size(); l++) {
+    const uint32_t i = owner[l];
+    const Node& n = def_->nodes[i];
+    const LeafSpec& spec = def_->leaves[l];
     if (spec.code) continue;
     const auto* make = registry.find(spec.type);
+    if (!make) make = builtin_registry().find(spec.type);
     if (!make) throw Error(def_->names[i] + ": unknown node type '" + spec.type + "'");
     Staging staging;
     Binder b(*bb_, spec.attrs, &staging);
@@ -128,9 +139,14 @@ Tree::Tree(std::shared_ptr<const TreeDef> def, const Registry& registry, std::sh
     } catch (const Error& e) {
       throw Error(def_->names[i] + ": " + e.what());
     }
+    const bool deco = dynamic_cast<Decorator*>(leaf.get()) != nullptr;
+    if (n.kind == Kind::Decorator && !deco)
+      throw Error(def_->names[i] + ": '" + spec.type + "' is a leaf and cannot have a child");
+    if (n.kind != Kind::Decorator && deco)
+      throw Error(def_->names[i] + ": '" + spec.type + "' is a decorator and needs exactly one child");
     leaf->deps = std::move(staging.deps);
-    leaf->pure = leaf->pure || staging.pure;
-    leaves_[n.leaf] = std::move(leaf);
+    leaf->pure = !deco && (leaf->pure || staging.pure);
+    leaves_[l] = std::move(leaf);
   }
   // 2. スクリプト（ポートの型も含めて型検査してからコンパイル）
   bind_scripts(*def_, *bb_, leaves_);

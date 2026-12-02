@@ -1,5 +1,6 @@
 #include "kodama/script/program.hpp"
 
+#include <cstdlib>
 #include <string>
 #include <typeinfo>
 
@@ -101,6 +102,17 @@ struct Compiler {
       }
       case Op::Lt: case Op::Le: case Op::Gt: case Op::Ge: case Op::Eq: case Op::Ne: {
         Type a = type_of(e.kids[0], env), b = type_of(e.kids[1], env);
+        if (e.kids[1].flex) {  // case の値を変数の型の定数にする（検査済み）
+          Expr lit = e.kids[1];
+          lit.flex = false;
+          lit.lit = b = a;
+          if (a == Type::Int) lit.i = std::strtoll(lit.s.c_str(), nullptr, 10);
+          else if (a == Type::Double) lit.d = std::strtod(lit.s.c_str(), nullptr);
+          else if (a == Type::Bool) lit.b = lit.s == "true";
+          Expr cmp = e;
+          cmp.kids[1] = std::move(lit);
+          return expr(cmp);
+        }
         Type c = (is_numeric(a) && is_numeric(b)) ? ((a == Type::Double || b == Type::Double) ? Type::Double : Type::Int) : a;
         conv(expr(e.kids[0]), c);
         conv(expr(e.kids[1]), c);
