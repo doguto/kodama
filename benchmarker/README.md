@@ -13,8 +13,10 @@ cd benchmarker/examples && ../build/kodama-bench pick_and_place.yaml --timeline
 まとめて用意して動かすなら（Ubuntu / WSL2）:
 
 ```bash
-./benchmarker/scripts/run.sh                      # 例のシナリオ
-./benchmarker/scripts/run.sh path/to/scenario.yaml
+./benchmarker/scripts/run.sh                          # 例のシナリオ（examples/pick_and_place）
+./benchmarker/scripts/run.sh r2/arena --timeline      # scenarios/ の下の名前。後ろのオプションは kodama-bench へ
+./benchmarker/scripts/run.sh path/to/scenario.yaml    # ファイルのパスでも
+./benchmarker/scripts/run.sh --list                   # 一覧
 ```
 
 依存を apt で入れ、BT.CPP は ROS 2 のものを使う（無ければ `benchmarker/.deps/` にソースからビルドする。ホームディレクトリには何も置かない）。あわせて、BT.CPP の `tickOnce()` が毎 tick 呼ぶ条件変数の 0ms 待ちのコストをその環境で測って表示する。

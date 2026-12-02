@@ -6,7 +6,7 @@ R2 のツリー（別リポジトリ）を kodama-bench で動かすためのシ
 export R2_ROOT=~/path/to/r2
 cd benchmarker/scenarios/r2
 ../../build/kodama-bench arena.yaml --timeline
-# まとめて用意から: ./benchmarker/scripts/run.sh benchmarker/scenarios/r2/arena.yaml
+# まとめて用意から（リポジトリの根で）: R2_ROOT=~/path/to/r2 ./benchmarker/scripts/run.sh r2/arena --timeline
 ```
 
 | ファイル | 内容 |

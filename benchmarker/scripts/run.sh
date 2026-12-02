@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # kodama-bench を用意して動かす。
-#   ./benchmarker/scripts/run.sh [scenario.yaml]
+#   ./benchmarker/scripts/run.sh [シナリオ] [kodama-bench のオプション...]
+#   ./benchmarker/scripts/run.sh r2/arena --timeline   # benchmarker/scenarios/r2/arena.yaml
+#   ./benchmarker/scripts/run.sh --list                # シナリオの一覧
+# シナリオはファイルのパスか、scenarios/ と examples/ の下の名前（.yaml は省略可）
 # 環境変数:
 #   BTCPP_PREFIX  BT.CPP のインストール先（未指定なら ROS 2 → benchmarker/.deps/btcpp の順に探し、無ければソースからビルド）
 #   BTCPP_TAG     ソースからビルドするときのタグ（既定 4.6.2）
@@ -10,7 +13,29 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BENCH="$ROOT/benchmarker"
 BUILD="$BENCH/build"
-SCENARIO="${1:-$BENCH/examples/pick_and_place.yaml}"
+list_scenarios() {
+  (cd "$BENCH" && find scenarios examples -name '*.yaml' 2>/dev/null | sort | sed -E 's#^(scenarios|examples)/##; s#\.yaml$##; s#^#  #')
+}
+if [ "${1:-}" = "--list" ]; then
+  echo "scenarios:"
+  list_scenarios
+  exit 0
+fi
+ARG="${1:-pick_and_place}"
+[ $# -gt 0 ] && shift
+SCENARIO=""
+for c in "$ARG" "$BENCH/scenarios/$ARG" "$BENCH/scenarios/$ARG.yaml" "$BENCH/examples/$ARG" "$BENCH/examples/$ARG.yaml"; do
+  if [ -f "$c" ]; then SCENARIO="$(cd "$(dirname "$c")" && pwd)/$(basename "$c")"; break; fi
+done
+if [ -z "$SCENARIO" ]; then
+  echo "シナリオ '$ARG' が見つからない。一覧:" >&2
+  list_scenarios >&2
+  exit 2
+fi
+if grep -q '\${R2_ROOT}' "$SCENARIO" && [ -z "${R2_ROOT:-}" ]; then
+  echo "このシナリオは R2_ROOT（R2 のリポジトリの場所）が必要: R2_ROOT=~/path/to/r2 $0 $ARG" >&2
+  exit 2
+fi
 BTCPP_TAG="${BTCPP_TAG:-4.6.2}"
 WORK="$BENCH/.deps"  # ビルドに使うものは全部ここ（.gitignore 済み）
 mkdir -p "$WORK"
@@ -98,4 +123,8 @@ export LD_LIBRARY_PATH="$BT/lib:${LD_LIBRARY_PATH:-}"
 # ---- 実行
 say "run $(basename "$SCENARIO")"
 cd "$(dirname "$SCENARIO")"
-"$BUILD/kodama-bench" "$(basename "$SCENARIO")" || echo "（しきい値を満たさない項目あり: 終了コード $?）"
+set +e
+"$BUILD/kodama-bench" "$(basename "$SCENARIO")" "$@"
+code=$?
+[ $code -eq 1 ] && echo "（しきい値を満たさない項目あり）"
+exit $code
