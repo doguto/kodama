@@ -1,0 +1,20 @@
+// BT.CPP v4 のツリーファイル -> kodama の定義ファイル
+#pragma once
+#include <string>
+#include <vector>
+
+#include "model.hpp"
+#include "scenario.hpp"
+
+namespace kb {
+
+struct Converted {
+  std::string kodama_xml;  // 全ツリーを1ファイルに
+  std::string btcpp_xml;   // BT.CPP 用にも同じツリー集合を1ファイルに（<include> を展開）
+  std::vector<std::string> notes;  // 変換で吸収した差（表示用）
+};
+
+// files を登録順に読み（<include> も辿る）、1つの kodama 定義にまとめる
+Converted convert(const Scenario& sc, const Model& model);
+
+}  // namespace kb

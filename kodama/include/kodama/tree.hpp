@@ -49,6 +49,8 @@ class Tree {
   Status status(uint32_t i) const { return exec_->state().status[i]; }
   const std::vector<uint32_t>& running_path() const { return exec_->running_path(); }
   void set_tracer(Tracer* t) { exec_->set_tracer(t); }
+  // 時刻の取得を差し替える。Delay・Timeout・葉の ctx.now() がこれを使う
+  void set_clock(Ctx::ClockFn f, void* arg) { ctx_.set_clock(f, arg); }
 
  private:
   // 宣言順 = 構築順

@@ -245,5 +245,27 @@ int main() {
     CHECK(t.tick() == Status::Success);
     CHECK(f.S[0]->ticks == 2); CHECK(f.S[1]->ticks == 4);
   }
+  // 仮想時計: Delay と Timeout は差し替えた時計で進む
+  {
+    Fixture f;
+    TestTree t(f.R);
+    t.begin(Kind::Sequence);
+    t.begin(Kind::Delay, 100); t.leaf("S"); t.end();
+    t.begin(Kind::Timeout, 50); t.leaf("S"); t.end();
+    t.end();
+    t.finalize();
+    static Clock::time_point vt{};
+    t->set_clock([](void*) { return vt; }, nullptr);
+    f.S[1]->f = [] { return Status::Running; };
+    CHECK(t.tick() == Status::Running);
+    vt += std::chrono::milliseconds(99);
+    CHECK(t.tick() == Status::Running && f.S[0]->ticks == 0);
+    vt += std::chrono::milliseconds(1);
+    CHECK(t.tick() == Status::Running && f.S[0]->ticks == 1 && f.S[1]->ticks == 1);
+    vt += std::chrono::milliseconds(49);
+    CHECK(t.tick() == Status::Running);
+    vt += std::chrono::milliseconds(1);
+    CHECK(t.tick() == Status::Failure && f.S[1]->halts == 1);
+  }
   return report();
 }

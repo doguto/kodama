@@ -1,0 +1,40 @@
+<root BTCPP_format="4" main_tree_to_execute="Main">
+  <BehaviorTree ID="Main">
+    <Sequence>
+      <Script code="picked := 0"/>
+      <Repeat num_cycles="3">
+        <Sequence>
+          <SubTree ID="Approach" goal="{shelf_pose}"/>
+          <Fallback>
+            <Precondition if="!emergency" else="FAILURE">
+              <SubTree ID="Pick"/>
+            </Precondition>
+            <ForceFailure><StopMotors/></ForceFailure>
+          </Fallback>
+          <Script code="picked += 1"/>
+          <SubTree ID="Approach" goal="{drop_pose}"/>
+          <ReleaseGripper/>
+        </Sequence>
+      </Repeat>
+    </Sequence>
+  </BehaviorTree>
+  <BehaviorTree ID="Approach">
+    <Timeout msec="8000">
+      <Sequence>
+        <StartNavigation goal="{goal}" nav_id="{nav_id}"/>
+        <WaitForNavigation nav_id="{nav_id}"/>
+      </Sequence>
+    </Timeout>
+  </BehaviorTree>
+  <BehaviorTree ID="Pick">
+    <Sequence>
+      <ParallelAll max_failures="1">
+        <MoveArm height="0.4" duration="1.2"/>
+        <OpenGripper/>
+      </ParallelAll>
+      <WaitForArm target="0.4" tolerance="0.01"/>
+      <Delay delay_msec="200"><CloseGripper/></Delay>
+      <WaitForGrip/>
+    </Sequence>
+  </BehaviorTree>
+</root>
