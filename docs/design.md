@@ -86,6 +86,8 @@ flowchart BT
 | `node/context.hpp` | `Ctx`（tick 番号、遅延取得の時刻） |
 | `node/leaf.hpp` | ユーザーが継承する `Leaf` |
 | `node/binder.hpp` | 葉の生成時にポートを解決する `Binder`、属性の型 `Attrs` |
+| `node/decorator.hpp` | 独自デコレータの基底 `Decorator` と、子の操作 `Child` |
+| `node/builtin.hpp` | 登録不要の葉（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`） |
 | `node/registry.hpp` | 種別名 → 生成関数の `Registry` |
 | `tree/kind.hpp` | ノードの種類 `Kind` と、種類ごとの分類（デコレータ・チェックポイント・素通り） |
 | `tree/definition.hpp` | `TreeDef`：平らにしたツリーと、構築時の解析結果。作ったあとは変わらない |
@@ -127,6 +129,12 @@ flowchart LR
 - **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick は同じ `TreeDef` を動かすので速さは変わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
 - **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
 - **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文と構造を検査する。葉の種別が登録済みかどうかは `Registry` が実行時にしか分からないので、`Tree` の生成時に検査する
+
+### 独自デコレータ・ParallelAll・Switch
+
+- **独自デコレータ**（`Kind::Decorator`）：`Node.leaf` が `Decorator` のインスタンスを指す。子は Parallel と同じく専用の strand で動かし、デコレータ自身は親の strand の先端に留まる。そのため、子が Running の間もデコレータの `tick` が毎回呼ばれ、`Child::tick()` は子の strand を `start` / `drive` する（子の深さに依存しない）。halt では子の strand を止めてから `Decorator::halt()` を呼ぶ。XML では「登録された種別名で、子を1つ持つ要素」がデコレータになり、葉かデコレータかは `Tree` 生成時に `dynamic_cast` で確かめる
+- **ParallelAll**：Parallel と同じ strand の持ち方で、結果だけを「全部の子が終わってから、失敗数 ≥ `max_failures` なら Failure」にする
+- **Switch**：各 case の条件（`variable == case_k`）を `Condition` の葉として組み立て、連続した葉として持つ。条件は純粋な葉なのでメモ化が効く。Switch はチェックポイントで、毎 tick 選ぶ子を確かめ、変わっていれば実行中の子を止めて新しい子を始める
 
 ### スクリプト
 
@@ -439,8 +447,8 @@ while (rclcpp::ok()) {
 
 ### 未実装
 
-- `Switch`・`IfThenElse`・`WhileDoElse`
-- 独自デコレータ・独自の制御ノードの登録
+- `IfThenElse`・`WhileDoElse`
+- 独自の制御ノード（子が複数）の登録
 - Pre/Post 条件の属性（`_skipIf` など）。`Precondition` ノードで代用する
 - 制御ノードのパラメータ（`msec` など）は整数リテラルのみ。Blackboard や SubTree の引数からは渡せない
 - ROS 2 連携（`kodama_ros`）

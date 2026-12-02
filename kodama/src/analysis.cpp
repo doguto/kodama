@@ -25,6 +25,14 @@ void analyze(TreeDef& def) {
   for (uint32_t i = 0; i < N; i++) {
     const Node& n = def.nodes[i];
     if (is_reactive(n.kind)) def.reactive_scratch[i] = strands++;
+    if (n.kind == Kind::Decorator) def.parallel_strands[i] = strands++;
+    if (n.kind == Kind::ParallelAll) {
+      const int total = (int)def.child_count(i);
+      def.par_need_s[i] = total;  // 全部終わるまで待つ
+      def.par_need_f[i] = n.param > 0 ? n.param : (n.param < 0 ? total + n.param + 1 : 1);
+      def.parallel_strands[i] = strands;
+      strands += (uint32_t)total;
+    }
     if (n.kind == Kind::Parallel) {
       const int total = (int)def.child_count(i);
       // >0: 絶対値, <0: total + p + 1 (-1 == 全部), 0: 全部 (成功) / 1 (失敗)
