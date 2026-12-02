@@ -277,7 +277,7 @@ class BtEngine final : public Engine {
   void finish(RunResult& r) override {
     std::set<std::string> names, unreached;
     size_t n = 0;
-    tree_.applyVisitor([&](const BT::TreeNode* node) {
+    tree_.applyVisitor(std::function<void(const BT::TreeNode*)>([&](const BT::TreeNode* node) {
       n++;
       if (cover_->hit.count(node)) {
         names.insert(node->registrationName());
@@ -286,7 +286,7 @@ class BtEngine final : public Engine {
       } else if (node->type() == BT::NodeType::ACTION || node->type() == BT::NodeType::CONDITION) {
         unreached.insert(node->fullPath());
       }
-    });
+    }));
     r.nodes = n;
     r.reached_nodes = cover_->hit.size();
     r.reached_names.assign(names.begin(), names.end());

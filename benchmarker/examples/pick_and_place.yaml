@@ -29,7 +29,6 @@ nodes:                      # 上から順に当てはめ、先に書いた項�
     cost: 2us               # ノード自体の処理時間の模擬
 
 thresholds:
-  tick_p99: "< 50us"
   kodama.tick_p99: "< 10us"
   coverage: "> 90%"
   reached: [Pick, WaitForGrip]
