@@ -61,6 +61,7 @@ flowchart BT
   facade["Tree<br/>（tree.hpp）"]
   xml["xml<br/>XML パーサ"]
   file["TreeFile<br/>（定義ファイル）"]
+  sc["script<br/>パーサ・意味解析・Program"]
   bb --> core
   node --> bb
   tree --> node
@@ -69,6 +70,10 @@ flowchart BT
   facade --> rt
   file --> tree
   file --> xml
+  file --> sc
+  sc --> bb
+  tree --> sc
+  facade --> sc
 ```
 
 | ファイル | 責務 |
@@ -87,6 +92,10 @@ flowchart BT
 | `tree/builder.hpp` | `TreeBuilder`：`TreeDef` の組み立てと構造の検査 |
 | `tree/analysis.hpp` | 構築時の解析：最大の深さ、Parallel のしきい値、ストランドの割り当て |
 | `xml/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
+| `script/ast.hpp` | 式言語の AST（位置付き）と型 |
+| `script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
+| `script/check.hpp` | 意味解析：代入からの型推論と型検査 |
+| `script/program.hpp` | 型付きの命令列へのコンパイルと評価 |
 | `tree/tree_file.hpp` | `TreeFile`：XML → `TreeBuilder` の呼び出し。SubTree の展開とキーの付け替え |
 | `runtime/strand.hpp` | 実行中の経路 `Strand` |
 | `runtime/state.hpp` | ノードごとの実行状態 `NodeState` |
@@ -118,6 +127,23 @@ flowchart LR
 - **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick は同じ `TreeDef` を動かすので速さは変わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
 - **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
 - **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文と構造を検査する。葉の種別が登録済みかどうかは `Registry` が実行時にしか分からないので、`Tree` の生成時に検査する
+
+### スクリプト
+
+```mermaid
+flowchart LR
+  s["code / if 属性"] --> p["parse<br/>位置付き AST"] --> r["SubTree の付け替え<br/>変数名 / リテラル"] --> c1["infer(final=false)<br/>読み込み時"]
+  c1 --> d["TreeDef<br/>LeafSpec.code"] --> c2["infer(final=true)<br/>Tree 生成時"] --> g["Program::compile<br/>スロットに解決"]
+```
+
+- **ノード**：`Script` と `Condition` は組み込みの葉（`LeafSpec.code` を持つ）。`Precondition` は `Kind::Precondition` のデコレータで、条件は `Node.leaf` が指す `Condition` の葉。子を始めるときだけ評価し、その後は素通り（pass-through）ノードとして振る舞う
+- **意味解析は2回**：
+  - 読み込み時：`<Var>` の型を種に、代入の右辺から左辺の型を不動点まで推論し（int ← double は double に広げる）、全部の式を型検査する。型の決まらない変数は葉のポート由来かもしれないので保留
+  - `Tree` 生成時：登録された葉を先に作ってポートのスロットを用意し、既存スロットの型と `<Var>` を固定の種にして推論し直す。ここで決まらない変数は「何も定義していない」エラー。ポートの型と食い違う代入もここで見つかる
+- **SubTree**：変数名はポートと同じ規則で付け替える。リテラルが渡された変数は定数になり、そこへの代入はエラー
+- **評価**：スタック型の命令列。命令は型ごとに分かれていて（`CmpI`・`CmpD`・`AddI` …）、評価中に型で分岐しない。スタックの最大の深さはコンパイル時に決まり、評価中は確保しない。`&&`・`||` は短絡評価
+- **既存の仕組みとの連携**：`Condition` は読むスロットを `deps` に持つ純粋な葉なので、`LeafMemo` と Reactive のガードの飛ばしがそのまま効く。`Script` は値が変わったときだけスロットを `bump()` するので、見ている Reactive ノードに印が付く
+- **数値**：スロットの `int32_t`・`int64_t`・`uint32_t` は int、`float`・`double` は double として読み書きする。int の 0 除算・剰余は 0
 
 ## データ構造
 
@@ -414,7 +440,8 @@ while (rclcpp::ok()) {
 ### 未実装
 
 - `Switch`・`IfThenElse`・`WhileDoElse`
-- スクリプト言語、Pre/Post 条件（`_skipIf` など）
+- 独自デコレータ・独自の制御ノードの登録
+- Pre/Post 条件の属性（`_skipIf` など）。`Precondition` ノードで代用する
 - 制御ノードのパラメータ（`msec` など）は整数リテラルのみ。Blackboard や SubTree の引数からは渡せない
 - ROS 2 連携（`kodama_ros`）
 - `Tracer` の実装と可視化 UI

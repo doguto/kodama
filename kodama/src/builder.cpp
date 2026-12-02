@@ -27,7 +27,24 @@ uint32_t TreeBuilder::leaf(std::string type, Attrs attrs, std::string name) {
   const uint32_t i = (uint32_t)def_.nodes.size();
   def_.nodes.push_back(Node{ Kind::Leaf, i + 1, (uint32_t)def_.leaves.size(), 0, 0 });
   def_.names.push_back(name.empty() ? type : std::move(name));
-  def_.leaves.push_back(LeafSpec{ std::move(type), std::move(attrs) });
+  def_.leaves.push_back(LeafSpec{ std::move(type), std::move(attrs), nullptr });
+  return i;
+}
+
+uint32_t TreeBuilder::leaf(LeafSpec spec, std::string name) {
+  const uint32_t i = (uint32_t)def_.nodes.size();
+  def_.nodes.push_back(Node{ Kind::Leaf, i + 1, (uint32_t)def_.leaves.size(), 0, 0 });
+  def_.names.push_back(name.empty() ? spec.type : std::move(name));
+  def_.leaves.push_back(std::move(spec));
+  return i;
+}
+
+uint32_t TreeBuilder::begin_precondition(LeafSpec cond, Status otherwise, std::string name) {
+  if (otherwise != Status::Success && otherwise != Status::Failure)
+    throw Error("Precondition: otherwise must be Success or Failure");
+  const uint32_t i = begin(Kind::Precondition, 0, static_cast<int32_t>(otherwise), std::move(name));
+  def_.nodes[i].leaf = (uint32_t)def_.leaves.size();
+  def_.leaves.push_back(std::move(cond));
   return i;
 }
 

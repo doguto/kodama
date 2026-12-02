@@ -47,6 +47,10 @@ class Blackboard {
     return slot<T>(key)->value;
   }
   bool has(const std::string& key) const { return index_.count(key) != 0; }
+  SlotBase* find(const std::string& key) const {
+    auto it = index_.find(key);
+    return it == index_.end() ? nullptr : slots_[it->second].get();
+  }
 
  private:
   std::vector<std::unique_ptr<SlotBase>> slots_;

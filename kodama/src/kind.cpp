@@ -18,6 +18,7 @@ const char* kind_name(Kind k) {
     case Kind::Timeout: return "Timeout";
     case Kind::Delay: return "Delay";
     case Kind::KeepRunningUntilFailure: return "KeepRunningUntilFailure";
+    case Kind::Precondition: return "Precondition";
     case Kind::Leaf: return "Leaf";
   }
   return "?";

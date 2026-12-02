@@ -1,9 +1,11 @@
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "kodama/node/binder.hpp"
+#include "kodama/script/ast.hpp"
 #include "kodama/tree/kind.hpp"
 
 namespace kodama {
@@ -17,9 +19,19 @@ struct Node {
 };
 
 // リーフの生成情報: 登録済みの型名とポート属性。
+// code があれば組み込みのスクリプトノード（Script / Condition / Precondition の条件）
 struct LeafSpec {
   std::string type;
   Attrs attrs;
+  std::shared_ptr<const script::Code> code;
+};
+
+// ツリーの外（ROS のコールバックなど）から値が入る変数の宣言
+struct VarDecl {
+  std::string name;
+  script::Type type = script::Type::Unknown;
+  std::string init;  // 空なら初期値なし
+  bool has_init = false;
 };
 
 // 平坦化したツリーとビルド時の解析結果。不変なので、1つの TreeDef から
@@ -28,6 +40,7 @@ struct TreeDef {
   std::vector<Node> nodes;          // 前順
   std::vector<std::string> names;   // ノードごと。デバッグ・トレース用
   std::vector<LeafSpec> leaves;
+  std::vector<VarDecl> vars;
 
   // --- analyze() が設定する
   uint32_t max_depth = 0;                  // 根からリーフまでの最長チェーン（strand の容量）

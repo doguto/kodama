@@ -130,6 +130,43 @@ tree = std::move(next);  // Blackboard は同じものを渡したので引き�
 
 - CMake で `kodama_check_trees(robot FILES trees.xml)` と書くと、ビルド時に定義ファイルを検査し、誤りがあればビルドが失敗する
 
+## スクリプト
+
+条件と代入を小さな式言語で書ける。
+
+```xml
+<kodama main="Main">
+  <Var name="detected_count" type="int"/>   <!-- ツリーの外（ROS のコールバックなど）から入る変数だけ宣言する -->
+  <Tree id="Main">
+    <Sequence>
+      <Script code="caught := detected_count; retry := 0"/>
+      <Fallback>
+        <Precondition if="caught == 1"> ... </Precondition>
+        <Precondition if="caught == 2 &amp;&amp; retry &lt; 3"> ... </Precondition>
+      </Fallback>
+      <Condition if="caught &gt; 0"/>
+    </Sequence>
+  </Tree>
+</kodama>
+```
+
+| ノード | 動き |
+| --- | --- |
+| `Script code="..."` | 文を順に実行して Success |
+| `Condition if="..."` | 真なら Success、偽なら Failure |
+| `Precondition if="..." else="Failure"` | 子を始めるときに評価し、偽なら子を実行せず `else` を返す。子が Running の間は評価し直さない |
+
+- 型は `int`・`double`・`bool`・`string`。演算子は `|| && ! == != < <= > >= + - * / % ?:`、代入は `:= = += -= *= /=`、文の区切りは `;`
+- 変数は Blackboard のキー。型は代入から推論する（int に double を代入すると double に広がる）。葉のポートにつながるキーはポートの型、外から入るキーは `<Var>` の型を使う
+- 型の誤りや未定義の変数は、最初の tick より前（定義ファイルの読み込み時か `Tree` の生成時）に `trees.xml:12:30: cannot compare int with bool` のように位置付きで出る
+- 評価は型ごとに分けた命令列で、変数はスロットのポインタに解決済み。`Condition` は純粋な葉になるので、入力が変わらなければ評価自体を飛ばす
+
+| 式 | kodama | BT.CPP |
+| --- | --- | --- |
+| `n == 1` | 7 ns | 82 ns |
+| `a == b && c == 200 && d == 0` | 26 ns | 367 ns |
+| `n := n - 1` | 8 ns | 164 ns |
+
 ## ディレクトリ構成
 
 ```
@@ -140,6 +177,7 @@ kodama/                 コア（ROS 非依存）
     node/               葉ノードの API（Leaf・Ctx・Binder・Registry）
     tree/               ツリーの定義（TreeDef）、TreeBuilder、構築時の解析、定義ファイル（TreeFile）
     xml/                定義ファイル用の小さな XML パーサ
+    script/             式言語（パーサ・意味解析・命令列）
     runtime/            実行（Executor・Strand）、キャッシュ、Reactive の印、post / wake
     trace/              Tracer
     tree.hpp            Tree（定義から作る実行インスタンス）
@@ -156,6 +194,8 @@ docs/                   設計メモ
 
 - [x] ツリー定義ファイル
 - [x] SubTree
+- [x] 式言語（`Script`・`Condition`・`Precondition`）
+- [ ] 独自デコレータの登録
 - [ ] `Switch`・`IfThenElse`・`WhileDoElse`
 - [ ] ROS 2 連携パッケージ（`kodama_ros`：アクション・サービス・トピック用ノード）
 - [ ] 可視化（`Tracer` → Web UI）

@@ -84,6 +84,9 @@ Status Executor::enter_body(uint32_t i) {
       if (ctx_.now() >= st_.deadline[i]) return Status::Failure;  // msec <= 0 のとき
       return enter(first_child(i));
     }
+    case Kind::Precondition:
+      if (exec_leaf(n.leaf) != Status::Success) return static_cast<Status>(n.param2);
+      return enter(first_child(i));
     case Kind::Delay: {
       st_.deadline[i] = ctx_.now() + std::chrono::milliseconds(n.param);
       st_.delay_done[i] = 0;
