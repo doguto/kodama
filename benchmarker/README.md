@@ -54,7 +54,16 @@ cd benchmarker/examples && ../build/kodama-bench pick_and_place.yaml --timeline
 - 葉が tick された順番がエンジン間で一致したか。違えば最初に食い違った位置
 - `--timeline`：実行中の SubTree が変わった時刻（どこで何秒過ごしたか）
 
+## 例
+
+- `examples/pick_and_place.yaml`：小さなピック＆プレース
+- `scenarios/r2/`：実際に使われた R2 のツリー（別リポジトリ。`R2_ROOT` で場所を渡す）
+
+シナリオのパスには `${環境変数}` を書ける。
+
 ## 注意
+
+- 1 回の tick の中で葉が 100 万回 tick されたら、tick が返らない（同期ノードを囲む `Repeat -1` など）とみなして、場所を出して止める
 
 - 仮想時計では、BT.CPP の `Delay`・`Timeout`・`Sleep`（タイマースレッドで動く）を同期版に差し替える。実時間（`clock: real`）では BT.CPP 本来の実装のまま
 - BT.CPP の `tickOnce()` は、ツリーが Running の間、毎 tick 起床シグナルを 0ms 待つ（条件変数のシステムコール）。このコストは環境に強く依存する（システムコールが遅いサンドボックスでは数十 µs）。ツリーの処理だけを比べるなら `btcpp-exact` も並べる

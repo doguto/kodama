@@ -104,6 +104,7 @@ class KMock final : public Leaf {
   }
 
   Status tick(Ctx&) override {
+    count_leaf_tick(core_.spec->model->id);
     if (trace_) trace_->push_back(core_.spec->model->id.c_str());
     for (auto& in : ins_) with_type(*in.t, [&]<class T>() { consume(*static_cast<const T*>(in.p)); });
     Status s;

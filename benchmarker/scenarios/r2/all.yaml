@@ -1,0 +1,34 @@
+# R2 の全体（all_bt の BehaviorTree）を動かす
+#   R2_ROOT=<R2 のリポジトリ> ../../build/kodama-bench all.yaml --timeline
+engines: [kodama, btcpp, btcpp-exact]
+tree:
+  # R2 の runner と同じ順に読む（<include> も辿る）
+  files:
+    - ${R2_ROOT}/control/src/core/behavior_tree/config/all_initialization.xml
+    - ${R2_ROOT}/control/src/core/behavior_tree/config/all_weapon_area.xml
+    - ${R2_ROOT}/control/src/core/behavior_tree/config/all_mf_area.xml
+    - ${R2_ROOT}/control/src/core/behavior_tree/config/all_arena_area.xml
+    - ${R2_ROOT}/control/src/core/behavior_tree/config/all_bt.xml
+  main: BehaviorTree
+models: models.xml          # ./models_from_source.py $R2_ROOT > models.xml で作り直せる
+
+# topic_monitor が書く値のうち、ツリーの式から読まれるもの
+vars:
+  command_arena_bt: bool
+  command_upper_rack_priority: int
+  monitor_initial_catched_kfs: int
+  monitor_kfs_map_override_active: bool
+  monitor_ranging_distance: double = 9999.0
+  order_minimum_kfs_count: int = 3
+
+rate: 1000Hz
+duration: 30s
+
+nodes:
+  - match: "WaitFor*"
+    running: 300ms
+  - match: "Check*"
+    running: 100ms
+
+thresholds:
+  trace_match: true

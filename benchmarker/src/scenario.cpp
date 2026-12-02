@@ -57,7 +57,18 @@ Scenario Scenario::load(const std::string& path) {
   } catch (const std::exception& e) {
     throw Error(path + ": " + e.what());
   }
-  auto rel = [&](const std::string& p) { return std::filesystem::path(p).is_absolute() ? p : sc.dir + "/" + p; };
+  // ${VAR} を環境変数で置き換え、相対パスはシナリオのディレクトリから
+  auto rel = [&](std::string p) {
+    for (size_t i; (i = p.find("${")) != std::string::npos;) {
+      size_t j = p.find('}', i);
+      if (j == std::string::npos) break;
+      std::string name = p.substr(i + 2, j - i - 2);
+      const char* v = std::getenv(name.c_str());
+      if (!v) throw Error(path + ": environment variable " + name + " is not set");
+      p.replace(i, j - i + 1, v);
+    }
+    return std::filesystem::path(p).is_absolute() ? p : sc.dir + "/" + p;
+  };
   auto t = y["tree"];
   if (!t) throw Error(path + ": 'tree' is required");
   if (t["files"])

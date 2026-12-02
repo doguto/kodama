@@ -60,8 +60,14 @@ void run(const Scenario& sc, Engine& e, SimClock& clock, RunResult& r, bool time
       for (auto& [k, v] : inputs[next_input].set) e.apply(k, v);
       next_input++;
     }
+    g_leaf_ticks_this_tick = 0;
     auto a = Clk::now();
-    kodama::Status s = e.tick();
+    kodama::Status s;
+    try {
+      s = e.tick();
+    } catch (const kodama::Error& ex) {
+      throw kodama::Error(r.engine + " at " + std::to_string(t) + "s: " + ex.what());
+    }
     r.tick_ns.push_back((float)std::chrono::duration<double, std::nano>(Clk::now() - a).count());
     r.ticks++;
     if (timeline) e.after_tick(t, r);

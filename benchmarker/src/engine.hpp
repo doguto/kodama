@@ -71,6 +71,15 @@ struct MockCore {
   void halt() { started = false; }
 };
 
+// 1 回の tick の中で葉がこれ以上 tick されたら、tick が返ってこない（無限ループ）とみなす
+inline long g_leaf_ticks_this_tick = 0;
+inline constexpr long kRunawayLeafTicks = 1'000'000;
+inline void count_leaf_tick(const std::string& type) {
+  if (++g_leaf_ticks_this_tick > kRunawayLeafTicks)
+    throw kodama::Error("runaway: one tick did not return after " + std::to_string(kRunawayLeafTicks) +
+                        " leaf ticks (last: " + type + "). Probably a Repeat / Retry around nodes that never return Running");
+}
+
 struct RunResult {
   std::string engine;
   std::vector<float> tick_ns, jitter_ns;

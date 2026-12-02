@@ -63,6 +63,7 @@ class BMock final : public BT::ActionNodeBase {
   }
 
   BT::NodeStatus tick() override {
+    count_leaf_tick(core_.spec->model->id);
     if (trace_) trace_->push_back(core_.spec->model->id.c_str());
     for (auto* p : ins_) with_type(p->type, [&]<class T>() { auto v = getInput<T>(p->name); consume(v); });
     kodama::Status s;
