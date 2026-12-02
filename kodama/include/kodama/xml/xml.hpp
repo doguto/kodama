@@ -31,6 +31,7 @@ struct Element {
 };
 
 // 構文エラーは "file:line:col: ..." の Error を投げる
-Element parse(std::string_view text, const std::string& filename);
+// skip_text = true ならテキストを読み飛ばす（BT.CPP の TreeNodesModel の説明文など）
+Element parse(std::string_view text, const std::string& filename, bool skip_text = false);
 
 }  // namespace kodama::xml

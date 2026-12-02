@@ -49,6 +49,7 @@ class Binder {
   }
   void set_pure(bool p = true) { leaf_->pure = p; }
   bool has(std::string_view name) const { return find(name) != nullptr; }  // 省略できるポート用
+  const std::string* attr(std::string_view name) const { return find(name); }  // 属性の生の値（"{key}" かリテラル）
 
  private:
   const std::string* find(std::string_view name) const {

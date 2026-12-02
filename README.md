@@ -211,7 +211,8 @@ kodama/                 コア（ROS 非依存）
   tools/                kodama_check（定義ファイルの検査）
   cmake/                kodama_check_trees()
   test/                 モジュールごとのテストと、参照実装との差分テスト
-bench/                  BehaviorTree.CPP との比較ベンチ
+bench/                  BehaviorTree.CPP との比較ベンチ（マイクロベンチ）
+benchmarker/            kodama-bench: シナリオで実際のツリーを動かして BT.CPP と比べるツール
 docs/                   設計メモ
 ```
 
@@ -224,5 +225,6 @@ docs/                   設計メモ
 - [ ] `IfThenElse`・`WhileDoElse`、独自の制御ノード（子が複数）
 - [ ] ROS 2 連携パッケージ（`kodama_ros`：アクション・サービス・トピック用ノード）
 - [ ] 可視化（`Tracer` → Web UI）
+- [x] シナリオで実際のツリーを動かして比べるツール（`benchmarker/`）
 - [ ] 1kHz ループでのジッタ計測
 - [ ] 初めて入る部分の再帰に、深さの上限チェックを入れる

@@ -8,7 +8,7 @@ namespace {
 
 class Parser {
  public:
-  Parser(std::string_view s, const std::string& file) : s_(s), file_(file) {}
+  Parser(std::string_view s, const std::string& file, bool skip_text) : s_(s), file_(file), skip_text_(skip_text) {}
 
   Element document() {
     skip_misc();
@@ -142,7 +142,14 @@ class Parser {
         adv();
         return e;
       }
-      if (peek() != '<') fail("unexpected text");
+      if (peek() != '<') {
+        if (!skip_text_) fail("unexpected text");
+        while (!eof() && peek() != '<') {
+          if (peek() == '&') entity();
+          else adv();
+        }
+        continue;
+      }
       e.children.push_back(element());
     }
   }
@@ -151,10 +158,13 @@ class Parser {
   const std::string& file_;
   size_t p_ = 0;
   int line_ = 1, col_ = 1;
+  bool skip_text_ = false;
 };
 
 }  // namespace
 
-Element parse(std::string_view text, const std::string& filename) { return Parser(text, filename).document(); }
+Element parse(std::string_view text, const std::string& filename, bool skip_text) {
+  return Parser(text, filename, skip_text).document();
+}
 
 }  // namespace kodama::xml
