@@ -17,7 +17,7 @@ cd benchmarker/examples && ../build/kodama-bench pick_and_place.yaml --timeline
 ./benchmarker/scripts/run.sh path/to/scenario.yaml
 ```
 
-依存を apt で入れ、BT.CPP は ROS 2 のものを使う（無ければ `~/.local/btcpp` にソースからビルドする）。あわせて、BT.CPP の `tickOnce()` が毎 tick 呼ぶ条件変数の 0ms 待ちのコストをその環境で測って表示する。
+依存を apt で入れ、BT.CPP は ROS 2 のものを使う（無ければ `benchmarker/.deps/` にソースからビルドする。ホームディレクトリには何も置かない）。あわせて、BT.CPP の `tickOnce()` が毎 tick 呼ぶ条件変数の 0ms 待ちのコストをその環境で測って表示する。
 
 ## 入力
 

@@ -2,7 +2,7 @@
 # kodama-bench を用意して動かす。
 #   ./benchmarker/scripts/run.sh [scenario.yaml]
 # 環境変数:
-#   BTCPP_PREFIX  BT.CPP のインストール先（未指定なら ROS 2 → ~/.local/btcpp の順に探し、無ければソースからビルド）
+#   BTCPP_PREFIX  BT.CPP のインストール先（未指定なら ROS 2 → benchmarker/.deps/btcpp の順に探し、無ければソースからビルド）
 #   BTCPP_TAG     ソースからビルドするときのタグ（既定 4.6.2）
 #   SKIP_APT=1    apt を使わない
 set -euo pipefail
@@ -12,7 +12,7 @@ BENCH="$ROOT/benchmarker"
 BUILD="$BENCH/build"
 SCENARIO="${1:-$BENCH/examples/pick_and_place.yaml}"
 BTCPP_TAG="${BTCPP_TAG:-4.6.2}"
-WORK="${XDG_CACHE_HOME:-$HOME/.cache}/kodama-bench"
+WORK="$BENCH/.deps"  # ビルドに使うものは全部ここ（.gitignore 済み）
 mkdir -p "$WORK"
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -66,20 +66,20 @@ g++ -O2 -std=c++20 "$WORK/cv.cpp" -o "$WORK/cv" -lpthread
 
 # ---- BT.CPP
 find_btcpp() {
-  for p in "${BTCPP_PREFIX:-}" /opt/ros/jazzy /opt/ros/humble /opt/ros/rolling "$HOME/.local/btcpp"; do
+  for p in "${BTCPP_PREFIX:-}" /opt/ros/jazzy /opt/ros/humble /opt/ros/rolling "$WORK/btcpp"; do
     [ -n "$p" ] && [ -f "$p/share/behaviortree_cpp/cmake/behaviortree_cppConfig.cmake" -o -f "$p/lib/cmake/behaviortree_cpp/behaviortree_cppConfig.cmake" ] && { echo "$p"; return; }
   done
 }
 BT="$(find_btcpp || true)"
 if [ -z "$BT" ]; then
-  say "BT.CPP $BTCPP_TAG をソースからビルド（~/.local/btcpp）"
-  src="$WORK/BehaviorTree.CPP"
+  say "BT.CPP $BTCPP_TAG をソースからビルド（benchmarker/.deps/btcpp）"
+  src="$WORK/src/BehaviorTree.CPP"
   [ -d "$src" ] || git clone -q --depth 1 -b "$BTCPP_TAG" https://github.com/BehaviorTree/BehaviorTree.CPP.git "$src"
-  cmake -S "$src" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/.local/btcpp" \
+  cmake -S "$src" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$WORK/btcpp" \
     -DBTCPP_UNIT_TESTS=OFF -DBTCPP_EXAMPLES=OFF -DBTCPP_GROOT_INTERFACE=OFF -DBTCPP_SQLITE_LOGGING=OFF -DBUILD_TESTING=OFF >/dev/null
   cmake --build "$src/build"
   cmake --install "$src/build" >/dev/null
-  BT="$HOME/.local/btcpp"
+  BT="$WORK/btcpp"
 fi
 echo "BT.CPP: $BT"
 
