@@ -1,10 +1,13 @@
 #include "kodama/tree/tree_file.hpp"
 
 #include <charconv>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 
 #include "kodama/core/status.hpp"
+#include "kodama/script/check.hpp"
+#include "kodama/script/parser.hpp"
 #include "kodama/tree/builder.hpp"
 #include "kodama/xml/xml.hpp"
 
@@ -75,7 +78,7 @@ class Loader {
 
   const Element& tree(std::string_view id, const Element& at) const {
     for (auto& t : root_.children)
-      if (*t.attr("id") == id) return t;
+      if (t.name == "Tree" && *t.attr("id") == id) return t;
     fail(at, "unknown tree '" + std::string(id) + "'");
   }
 
@@ -84,14 +87,126 @@ class Loader {
     Scope root;
     stack_.clear();
     expand(b, t, root, "");
+    for (auto& v : vars_) b.add_var(v);
+    std::shared_ptr<const TreeDef> def;
     try {
-      return b.build();
+      def = b.build();
     } catch (const Error& e) {
       fail(t, e.what());
     }
+    // 読み込み時の意味解析。葉のポート由来の変数は型が未定のまま残し、Tree 生成時に確定させる
+    script::Env env;
+    for (auto& v : vars_) env[v.name] = {v.type, true};
+    std::vector<const script::Code*> codes;
+    for (auto& l : def->leaves)
+      if (l.code) codes.push_back(l.code.get());
+    script::infer(codes, env, false);
+    return def;
+  }
+
+  void add_var(const Element& e) {
+    VarDecl v;
+    for (auto& [k, x] : e.attrs) {
+      if (k == "name") v.name = x;
+      else if (k == "type") {
+        if (x == "int") v.type = script::Type::Int;
+        else if (x == "double") v.type = script::Type::Double;
+        else if (x == "bool") v.type = script::Type::Bool;
+        else if (x == "string") v.type = script::Type::String;
+        else fail(e, "<Var> type must be int, double, bool or string");
+      } else if (k == "init") {
+        v.init = x;
+        v.has_init = true;
+      } else {
+        fail(e, "<Var> has no attribute '" + k + "'");
+      }
+    }
+    if (v.name.empty()) fail(e, "<Var> requires 'name'");
+    if (v.type == script::Type::Unknown) fail(e, "<Var> requires 'type'");
+    if (!e.children.empty()) fail(e, "<Var> must not have children");
+    for (auto& w : vars_)
+      if (w.name == v.name) fail(e, "duplicate <Var " + v.name + ">");
+    if (v.has_init) {
+      bool ok = true;
+      const std::string& x = v.init;
+      if (v.type == script::Type::Int) {
+        int64_t n;
+        auto [q, ec] = std::from_chars(x.data(), x.data() + x.size(), n);
+        ok = ec == std::errc() && q == x.data() + x.size();
+      } else if (v.type == script::Type::Double) {
+        char* end = nullptr;
+        std::strtod(x.c_str(), &end);
+        ok = !x.empty() && end == x.c_str() + x.size();
+      } else if (v.type == script::Type::Bool) {
+        ok = x == "true" || x == "false";
+      }
+      if (!ok) fail(e, "<Var " + v.name + "> init '" + x + "' is not a " + script::type_name(v.type));
+    }
+    vars_.push_back(std::move(v));
   }
 
  private:
+  std::vector<script::Loc> locs(const Element& e, std::string_view key) const {
+    std::vector<script::Loc> out;
+    if (auto* p = e.pos_of(key))
+      for (auto& x : *p) out.push_back({x.line, x.col});
+    return out;
+  }
+
+  // SubTree の引数に合わせて変数名を付け替える。リテラルが渡された変数は定数になる
+  void remap(script::Expr& x, const Scope& scope) const {
+    for (auto& k : x.kids) remap(k, scope);
+    if (x.op != script::Op::Var) return;
+    std::string r = scope.value("{" + x.s + "}");
+    if (r.size() >= 2 && r.front() == '{' && r.back() == '}') {
+      x.s = r.substr(1, r.size() - 2);
+      return;
+    }
+    x.op = script::Op::Lit;
+    x.s.clear();
+    int64_t n;
+    auto [q, ec] = std::from_chars(r.data(), r.data() + r.size(), n);
+    char* end = nullptr;
+    double d = std::strtod(r.c_str(), &end);
+    if (r == "true" || r == "false") {
+      x.lit = script::Type::Bool;
+      x.b = r == "true";
+    } else if (!r.empty() && ec == std::errc() && q == r.data() + r.size()) {
+      x.lit = script::Type::Int;
+      x.i = n;
+    } else if (!r.empty() && end == r.c_str() + r.size()) {
+      x.lit = script::Type::Double;
+      x.d = d;
+    } else {
+      x.lit = script::Type::String;
+      x.s = r;
+    }
+  }
+
+  std::shared_ptr<const script::Code> code(const Element& e, const char* key, bool condition, const Scope& scope) const {
+    const std::string* src = e.attr(key);
+    if (!src) fail(e, "<" + e.name + "> requires '" + key + "'");
+    auto c = condition ? script::parse_condition(*src, file_, locs(e, key)) : script::parse_script(*src, file_, locs(e, key));
+    if (condition) remap(c->cond, scope);
+    for (auto& st : c->stmts) {
+      remap(st.value, scope);
+      std::string r = scope.value("{" + st.var + "}");
+      if (r.size() < 2 || r.front() != '{' || r.back() != '}')
+        throw Error(file_ + ":" + std::to_string(st.loc.line) + ":" + std::to_string(st.loc.col) + ": cannot assign to '" +
+                    st.var + "': the SubTree argument is the literal '" + r + "'");
+      st.var = r.substr(1, r.size() - 2);
+    }
+    return c;
+  }
+
+  void only(const Element& e, std::initializer_list<std::string_view> keys) const {
+    for (auto& [k, v] : e.attrs) {
+      bool ok = k == "name";
+      for (auto x : keys) ok |= k == x;
+      if (!ok) fail(e, "<" + e.name + "> has no attribute '" + k + "'");
+    }
+  }
+
   int32_t integer(const Element& e, const std::string& key, const std::string& v) const {
     int32_t out = 0;
     auto [p, ec] = std::from_chars(v.data(), v.data() + v.size(), out);
@@ -159,7 +274,29 @@ class Loader {
       return;
     }
 
-    if (e.name == "Tree" || e.name == "kodama") fail(e, "<" + e.name + "> is not allowed here");
+    if (e.name == "Script" || e.name == "Condition") {
+      const bool cond = e.name == "Condition";
+      only(e, {cond ? "if" : "code"});
+      if (!e.children.empty()) fail(e, "<" + e.name + "> must not have children");
+      b.leaf(LeafSpec{e.name, {}, code(e, cond ? "if" : "code", cond, scope)}, name);
+      return;
+    }
+    if (e.name == "Precondition") {
+      only(e, {"if", "else"});
+      if (e.children.size() != 1) fail(e, "<Precondition> must have exactly one child");
+      Status otherwise = Status::Failure;
+      if (const std::string* x = e.attr("else")) {
+        if (*x == "Failure" || *x == "FAILURE") otherwise = Status::Failure;
+        else if (*x == "Success" || *x == "SUCCESS") otherwise = Status::Success;
+        else fail(e, "<Precondition> else must be Success or Failure");
+      }
+      b.begin_precondition(LeafSpec{"Condition", {}, code(e, "if", true, scope)}, otherwise, name);
+      node(b, e.children[0], scope, path);
+      b.end();
+      return;
+    }
+
+    if (e.name == "Tree" || e.name == "kodama" || e.name == "Var") fail(e, "<" + e.name + "> is not allowed here");
     if (!e.children.empty()) fail(e, "leaf <" + e.name + "> must not have children");
     Attrs attrs;
     for (auto& [k, v] : e.attrs)
@@ -171,6 +308,13 @@ class Loader {
   const std::string& file_;
   std::vector<std::string> stack_;
   std::map<std::string, int> calls_;
+  std::vector<VarDecl> vars_;
+ public:
+  size_t tree_count() const {
+    size_t n = 0;
+    for (auto& t : root_.children) n += t.name == "Tree";
+    return n;
+  }
 };
 
 }  // namespace
@@ -180,15 +324,19 @@ TreeFile TreeFile::parse(std::string_view text, const std::string& filename) {
   Loader ld(root, filename);
   if (root.name != "kodama") ld.fail(root, "root element must be <kodama>");
   for (auto& t : root.children) {
-    if (t.name != "Tree") ld.fail(t, "expected <Tree>, got <" + t.name + ">");
+    if (t.name == "Var") {
+      ld.add_var(t);
+      continue;
+    }
+    if (t.name != "Tree") ld.fail(t, "expected <Tree> or <Var>, got <" + t.name + ">");
     const std::string* id = t.attr("id");
     if (!id || id->empty()) ld.fail(t, "<Tree> requires 'id'");
     for (auto& [k, v] : t.attrs)
       if (k != "id") ld.fail(t, "<Tree> has no attribute '" + k + "'");
     for (auto& u : root.children)
-      if (&u != &t && u.attr("id") && *u.attr("id") == *id && &u < &t) ld.fail(t, "duplicate tree '" + *id + "'");
+      if (&u != &t && u.name == "Tree" && u.attr("id") && *u.attr("id") == *id && &u < &t) ld.fail(t, "duplicate tree '" + *id + "'");
   }
-  if (root.children.empty()) ld.fail(root, "no <Tree> defined");
+  if (ld.tree_count() == 0) ld.fail(root, "no <Tree> defined");
 
   TreeFile f;
   for (auto& [k, v] : root.attrs) {
@@ -196,11 +344,13 @@ TreeFile TreeFile::parse(std::string_view text, const std::string& filename) {
     else ld.fail(root, "<kodama> has no attribute '" + k + "'");
   }
   if (f.main_.empty()) {
-    if (root.children.size() > 1) ld.fail(root, "<kodama> requires 'main' when it has several trees");
-    f.main_ = *root.children[0].attr("id");
+    if (ld.tree_count() > 1) ld.fail(root, "<kodama> requires 'main' when it has several trees");
+    for (auto& t : root.children)
+      if (t.name == "Tree") f.main_ = *t.attr("id");
   }
   ld.tree(f.main_, root);
-  for (auto& t : root.children) f.trees_.emplace(*t.attr("id"), ld.build(t));
+  for (auto& t : root.children)
+    if (t.name == "Tree") f.trees_.emplace(*t.attr("id"), ld.build(t));
   return f;
 }
 

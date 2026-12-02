@@ -21,6 +21,9 @@ add_library(kodama
   src/tree_file.cpp
   src/waker.cpp
   src/xml.cpp
+  src/script_check.cpp
+  src/script_parser.cpp
+  src/script_program.cpp
 )
 add_library(kodama::kodama ALIAS kodama)
 target_include_directories(kodama PUBLIC
@@ -38,7 +41,7 @@ include(cmake/kodamaTrees.cmake)
 
 if(KODAMA_BUILD_TESTS)
   enable_testing()
-  foreach(t builder ports executor threading tree_file)
+  foreach(t builder ports executor threading tree_file script)
     add_executable(kodama_test_${t} test/test_${t}.cpp)
     target_link_libraries(kodama_test_${t} PRIVATE kodama)
     target_compile_options(kodama_test_${t} PRIVATE -Wall -Wextra)

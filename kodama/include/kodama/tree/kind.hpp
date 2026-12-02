@@ -21,6 +21,7 @@ enum class Kind : uint8_t {
   Timeout, // param = ミリ秒
   Delay,   // param = ミリ秒
   KeepRunningUntilFailure,
+  Precondition,  // leaf = 条件の葉, param2 = 条件が偽のときの Status
   Leaf,
 };
 
@@ -31,6 +32,7 @@ constexpr bool is_decorator(Kind k) {
   switch (k) {
     case Kind::Inverter: case Kind::ForceSuccess: case Kind::ForceFailure: case Kind::Repeat:
     case Kind::Retry: case Kind::Timeout: case Kind::Delay: case Kind::KeepRunningUntilFailure:
+    case Kind::Precondition:
       return true;
     default: return false;
   }
@@ -43,7 +45,7 @@ constexpr bool is_pass_through(Kind k) {
   switch (k) {
     case Kind::Sequence: case Kind::SequenceWithMemory: case Kind::Fallback: case Kind::Inverter:
     case Kind::ForceSuccess: case Kind::ForceFailure: case Kind::Repeat: case Kind::Retry:
-    case Kind::KeepRunningUntilFailure: case Kind::Delay:
+    case Kind::KeepRunningUntilFailure: case Kind::Delay: case Kind::Precondition:
       return true;
     default: return false;
   }

@@ -70,13 +70,14 @@ class Parser {
     if (b == p_) fail("expected a name");
     return std::string(s_.substr(b, p_ - b));
   }
-  std::string value() {
+  std::string value(std::vector<Pos>& pos) {
     char q = peek();
     if (q != '"' && q != '\'') fail("expected quoted attribute value");
     adv();
     std::string out;
     while (!eof() && peek() != q) {
       if (peek() == '<') fail("'<' in attribute value");
+      pos.push_back({line_, col_});
       if (peek() == '&') {
         out += entity();
       } else {
@@ -122,9 +123,11 @@ class Parser {
       if (peek() != '=') fail("expected '=' after attribute '" + k + "'");
       adv();
       ws();
-      std::string v = value();
+      std::vector<Pos> pos;
+      std::string v = value(pos);
       if (e.attr(k)) at(l, c).fail("duplicate attribute '" + k + "'");
       e.attrs.emplace_back(std::move(k), std::move(v));
+      e.value_pos.push_back(std::move(pos));
     }
     for (;;) {
       skip_misc();
