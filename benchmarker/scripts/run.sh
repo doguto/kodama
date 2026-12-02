@@ -50,15 +50,19 @@ cat > "$WORK/cv.cpp" <<'EOF'
 #include <condition_variable>
 #include <cstdio>
 #include <mutex>
-int main() {
+#include <sys/prctl.h>
+static double run() {
   std::mutex m; std::condition_variable cv; bool ready = false;
-  for (int r = 0; r < 3; r++) {
-    auto t = std::chrono::steady_clock::now();
-    const int N = 100000;
-    for (int i = 0; i < N; i++) { std::unique_lock lk(m); cv.wait_for(lk, std::chrono::microseconds(0), [&] { return ready; }); }
-    std::printf("  run %d: %.2f us\n", r + 1,
-      std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t).count() / N);
-  }
+  auto t = std::chrono::steady_clock::now();
+  const int N = 50000;
+  for (int i = 0; i < N; i++) { std::unique_lock lk(m); cv.wait_for(lk, std::chrono::microseconds(0), [&] { return ready; }); }
+  return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t).count() / N;
+}
+int main() {
+  // 通常のスレッドは timer slack（既定 50us）の分だけ、時間付きの待ちが遅れて返る
+  for (int r = 0; r < 3; r++) std::printf("  timer slack %6d ns: %.2f us\n", prctl(PR_GET_TIMERSLACK), run());
+  prctl(PR_SET_TIMERSLACK, 1);
+  for (int r = 0; r < 3; r++) std::printf("  timer slack %6d ns: %.2f us\n", prctl(PR_GET_TIMERSLACK), run());
 }
 EOF
 g++ -O2 -std=c++20 "$WORK/cv.cpp" -o "$WORK/cv" -lpthread
@@ -74,9 +78,11 @@ BT="$(find_btcpp || true)"
 if [ -z "$BT" ]; then
   say "BT.CPP $BTCPP_TAG をソースからビルド（benchmarker/.deps/btcpp）"
   src="$WORK/src/BehaviorTree.CPP"
-  [ -d "$src" ] || git clone -q --depth 1 -b "$BTCPP_TAG" https://github.com/BehaviorTree/BehaviorTree.CPP.git "$src"
+  [ -d "$src" ] || git -c advice.detachedHead=false clone -q --depth 1 -b "$BTCPP_TAG" https://github.com/BehaviorTree/BehaviorTree.CPP.git "$src"
+  # 同梱の lexy にあるタイポが GCC 14 以降でエラーになる（-Wtemplate-body）。古い GCC は未知の -Wno-* を無視する
   cmake -S "$src" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$WORK/btcpp" \
-    -DBTCPP_UNIT_TESTS=OFF -DBTCPP_EXAMPLES=OFF -DBTCPP_GROOT_INTERFACE=OFF -DBTCPP_SQLITE_LOGGING=OFF -DBUILD_TESTING=OFF >/dev/null
+    -DCMAKE_CXX_FLAGS="-Wno-template-body" \
+    -DBTCPP_UNIT_TESTS=OFF -DBTCPP_EXAMPLES=OFF -DBTCPP_GROOT_INTERFACE=OFF -DBTCPP_SQLITE_LOGGING=OFF >/dev/null
   cmake --build "$src/build"
   cmake --install "$src/build" >/dev/null
   BT="$WORK/btcpp"
