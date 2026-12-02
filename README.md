@@ -207,7 +207,7 @@ kodama/                 コア（ROS 非依存）
     trace/              Tracer
     tree.hpp            Tree（定義から作る実行インスタンス）
     kodama.hpp          全部まとめて読むためのヘッダ
-  src/                  上の実装
+  src/                  上の実装（include/kodama/ と同じ階層）
   tools/                kodama_check（定義ファイルの検査）
   cmake/                kodama_check_trees()
   test/                 モジュールごとのテストと、参照実装との差分テスト

@@ -10,21 +10,21 @@ endif()
 find_package(Threads REQUIRED)
 
 add_library(kodama
-  src/analysis.cpp
-  src/builder.cpp
-  src/builtin.cpp
-  src/executor.cpp
-  src/inbox.cpp
-  src/invalidation.cpp
-  src/kind.cpp
-  src/memo.cpp
+  src/node/builtin.cpp
+  src/runtime/executor.cpp
+  src/runtime/inbox.cpp
+  src/runtime/invalidation.cpp
+  src/runtime/memo.cpp
+  src/runtime/waker.cpp
+  src/script/check.cpp
+  src/script/parser.cpp
+  src/script/program.cpp
   src/tree.cpp
-  src/tree_file.cpp
-  src/waker.cpp
-  src/xml.cpp
-  src/script_check.cpp
-  src/script_parser.cpp
-  src/script_program.cpp
+  src/tree/analysis.cpp
+  src/tree/builder.cpp
+  src/tree/kind.cpp
+  src/tree/tree_file.cpp
+  src/xml/xml.cpp
 )
 add_library(kodama::kodama ALIAS kodama)
 target_include_directories(kodama PUBLIC
