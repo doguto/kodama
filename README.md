@@ -90,6 +90,8 @@ int main() {
 
 1つの `TreeDef` から、別々の Blackboard を持つ `Tree` を何個でも作れる。
 
+動かせる例は [example/](example/README.md) にある。
+
 ## ツリー定義ファイル
 
 ツリーは XML で書ける。1ファイルに複数のツリーを置き、`SubTree` で名前で呼ぶ。
@@ -213,6 +215,7 @@ kodama/                 コア（ROS 非依存）
   test/                 モジュールごとのテストと、参照実装との差分テスト
 bench/                  BehaviorTree.CPP との比較ベンチ（マイクロベンチ）
 benchmarker/            kodama-bench: シナリオで実際のツリーを動かして BT.CPP と比べるツール
+example/                例のプロジェクト（配達ロボット）
 docs/                   設計メモ
 ```
 
