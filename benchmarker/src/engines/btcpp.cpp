@@ -8,8 +8,8 @@
 #include <filesystem>
 #include <set>
 
-#include "engine.hpp"
-#include "values.hpp"
+#include "engines/engine.hpp"
+#include "model/values.hpp"
 
 // 独自型はリテラルから作れない（既定値）
 #define KB_OPAQUE(N) \

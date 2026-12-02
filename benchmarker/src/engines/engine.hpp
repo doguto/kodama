@@ -8,8 +8,8 @@
 
 #include <kodama/core/status.hpp>
 
-#include "model.hpp"
-#include "scenario.hpp"
+#include "model/model.hpp"
+#include "scenario/scenario.hpp"
 
 namespace kb {
 
