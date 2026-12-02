@@ -69,4 +69,5 @@ cd benchmarker/examples && ../build/kodama-bench pick_and_place.yaml --timeline
 
 - 仮想時計では、BT.CPP の `Delay`・`Timeout`・`Sleep`（タイマースレッドで動く）を同期版に差し替える。実時間（`clock: real`）では BT.CPP 本来の実装のまま
 - BT.CPP の `tickOnce()` は、ツリーが Running の間、毎 tick 起床シグナルを 0ms 待つ（条件変数のシステムコール）。このコストは環境に強く依存する（システムコールが遅いサンドボックスでは数十 µs）。ツリーの処理だけを比べるなら `btcpp-exact` も並べる
+- `btcpp-exact`（`tickExactlyOnce`）は、`Repeat` の子が 1 tick で終わったときに次の周回を次の tick に回す（`tickOnce` は同じ tick のうちに続ける）。そのため葉の順番は同じでもタイミングがずれることがあり、`trace_match` の合否には含めない
 - 変換で吸収する BT.CPP との差（空の出力ポートは省く、`0u` のような接尾辞は外す）は、実行時に `note` として表示する

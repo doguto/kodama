@@ -80,6 +80,9 @@ inline void count_leaf_tick(const std::string& type) {
                         " leaf ticks (last: " + type + "). Probably a Repeat / Retry around nodes that never return Running");
 }
 
+// --log: 葉が終わるたびに時刻・種別・結果を出す（kodama のみ）
+inline bool g_log_leaves = false;
+
 struct RunResult {
   std::string engine;
   std::vector<float> tick_ns, jitter_ns;

@@ -1,5 +1,6 @@
 // シナリオ（YAML）
 #pragma once
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -27,6 +28,7 @@ struct Behavior {
 
 struct Rule {
   std::string match;  // ノード種別名。* が使える
+  KV where;           // ポートの属性（生の値）が一致するノードだけ。例: { value: "{kfs_direction}" }
   Behavior b;
 };
 
@@ -56,9 +58,12 @@ struct Scenario {
   std::vector<Threshold> thresholds;
   std::vector<std::string> reached;  // 到達しなければならない SubTree / ノード種別
   bool require_trace_match = false;
+  // ツリーの書き換え（両エンジンに同じものをかける）
+  bool fix_sync_repeat = false;  // 葉1つだけを囲む Repeat -1 を KeepRunningUntilFailure に（1 tick が返らなくなるのを避ける）
 
   static Scenario load(const std::string& path);
-  Behavior behavior_of(const std::string& type) const;  // ルールを合成
+  // ルールを合成する。attr はポート名 -> 属性の生の値（無ければ nullptr）
+  Behavior behavior_of(const std::string& type, const std::function<const std::string*(const std::string&)>& attr) const;
 };
 
 double parse_duration_ms(const std::string& s, int* ticks = nullptr);  // "300ms" "1.5s" "20us" "3 ticks"

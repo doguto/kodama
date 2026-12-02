@@ -229,8 +229,7 @@ class BtEngine final : public Engine {
     auto t0 = std::chrono::steady_clock::now();
     for (auto& [id, m] : model.nodes()) {
       if (m.category != "Action" && m.category != "Condition") continue;
-      specs_.push_back(std::make_unique<MockSpec>(MockSpec{id, &m, sc.behavior_of(id)}));
-      MockSpec* sp = specs_.back().get();
+      const NodeModel* mp = &m;
       BT::TreeNodeManifest man{m.category == "Condition" ? BT::NodeType::CONDITION : BT::NodeType::ACTION, id, {}, {}};
       for (auto& p : m.ports)
         with_type(p.type, [&]<class T>() {
@@ -238,7 +237,13 @@ class BtEngine final : public Engine {
           else if (p.output) man.ports.insert(BT::OutputPort<T>(p.name));
           else man.ports.insert(BT::InputPort<T>(p.name));
         });
-      factory_.registerBuilder(man, [this, sp, &r](const std::string& name, const BT::NodeConfig& c) {
+      factory_.registerBuilder(man, [this, mp, &r](const std::string& name, const BT::NodeConfig& c) {
+        auto b2 = sc_.behavior_of(mp->id, [&](const std::string& k) -> const std::string* {
+          if (auto it = c.input_ports.find(k); it != c.input_ports.end()) return &it->second;
+          if (auto it = c.output_ports.find(k); it != c.output_ports.end()) return &it->second;
+          return nullptr;
+        });
+        MockSpec* sp = specs_.emplace_back(std::make_unique<MockSpec>(MockSpec{mp->id, mp, std::move(b2)})).get();
         return std::make_unique<BMock>(name, c, *sp, clock_, &r.trace, sc_.vars);
       });
     }

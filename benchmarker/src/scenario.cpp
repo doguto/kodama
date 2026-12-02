@@ -94,6 +94,12 @@ Scenario Scenario::load(const std::string& path) {
     sc.engines.clear();
     for (auto e : y["engines"]) sc.engines.push_back(e.as<std::string>());
   }
+  if (y["rewrite"])
+    for (auto w : y["rewrite"]) {
+      std::string k = w.as<std::string>();
+      if (k == "sync_infinite_repeat") sc.fix_sync_repeat = true;
+      else throw Error(path + ": unknown rewrite '" + k + "' (sync_infinite_repeat)");
+    }
   if (y["inputs"])
     for (auto in : y["inputs"]) {
       Input i;
@@ -106,8 +112,11 @@ Scenario Scenario::load(const std::string& path) {
       Rule rule;
       if (!r["match"]) throw Error(path + ": each node rule needs 'match'");
       rule.match = r["match"].as<std::string>();
+      if (r["where"]) rule.where = kv_of(r["where"]);
       Behavior& b = rule.b;
-      if (r["running"]) {
+      if (r["running"] && r["running"].as<std::string>() == "forever") {  // halt されるまで Running
+        b.wait = Behavior::Wait::Duration, b.ms = 1e300;
+      } else if (r["running"]) {
         int ticks = -1;
         double ms = parse_duration_ms(r["running"].as<std::string>(), &ticks);
         if (ticks >= 0) b.wait = Behavior::Wait::Ticks, b.ticks = ticks;
@@ -159,10 +168,17 @@ Scenario Scenario::load(const std::string& path) {
   return sc;
 }
 
-Behavior Scenario::behavior_of(const std::string& type) const {
+Behavior Scenario::behavior_of(const std::string& type,
+                               const std::function<const std::string*(const std::string&)>& attr) const {
   Behavior out;
   for (auto& r : rules) {
     if (!glob(r.match.c_str(), type.c_str())) continue;
+    bool ok = true;
+    for (auto& [k, v] : r.where) {
+      const std::string* a = attr(k);
+      ok &= a && *a == v;
+    }
+    if (!ok) continue;
     const Behavior& b = r.b;
     if (!out.wait && b.wait) {
       out.wait = b.wait;

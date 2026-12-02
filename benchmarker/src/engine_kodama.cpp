@@ -109,6 +109,10 @@ class KMock final : public Leaf {
     for (auto& in : ins_) with_type(*in.t, [&]<class T>() { consume(*static_cast<const T*>(in.p)); });
     Status s;
     if (!core_.step(s, [&] { return prog_->test(); })) return Status::Running;
+    if (g_log_leaves) {
+      auto t = std::chrono::duration<double>(core_.clock->now().time_since_epoch()).count() - 3600.0;
+      std::printf("  %9.3fs  %-8s %s\n", t, s == Status::Success ? "Success" : "Failure", core_.spec->model->id.c_str());
+    }
     for (auto& o : outs_) o(done_);
     done_++;
     return s;
@@ -142,9 +146,10 @@ class KodamaEngine final : public Engine {
     auto file = TreeFile::parse(xml, sc.main + " (converted)");
     for (auto& [id, m] : model.nodes()) {
       if (m.category != "Action" && m.category != "Condition") continue;
-      auto& spec = specs_.emplace_back(std::make_unique<MockSpec>(MockSpec{id, &m, sc.behavior_of(id)}));
-      MockSpec* sp = spec.get();
-      reg_.add(id, [this, sp, &r](Binder& b) -> std::unique_ptr<Leaf> {
+      const NodeModel* mp = &m;
+      reg_.add(id, [this, mp, &sc, &r](Binder& b) -> std::unique_ptr<Leaf> {
+        auto b2 = sc.behavior_of(mp->id, [&](const std::string& k) { return b.attr(k); });
+        MockSpec* sp = specs_.emplace_back(std::make_unique<MockSpec>(MockSpec{mp->id, mp, std::move(b2)})).get();
         auto p = std::make_unique<KMock>(b, *sp, clock_, &r.trace);
         mocks_.push_back(p.get());
         return p;

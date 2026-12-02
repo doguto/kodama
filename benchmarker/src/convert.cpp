@@ -36,14 +36,27 @@ std::string esc(const std::string& s) {
   return o;
 }
 
+// 葉1つだけを囲む Repeat num_cycles=-1
+bool sync_infinite_repeat(const Element& e) {
+  if (e.name != "Repeat" || e.children.size() != 1 || !e.children[0].children.empty()) return false;
+  auto* n = e.attr("num_cycles");
+  return n && *n == "-1";
+}
+
 struct Conv {
   const Model& model;
+  bool fix_repeat = false;
   std::set<std::string> notes;
   std::ostringstream out;
 
   void node(const Element& e, int depth) {
     std::string tag = e.name;
     std::vector<std::pair<std::string, std::string>> attrs = e.attrs;
+    if (fix_repeat && sync_infinite_repeat(e)) {
+      tag = "KeepRunningUntilFailure";
+      attrs.clear();
+      notes.insert("rewrite: Repeat -1 around a single leaf -> KeepRunningUntilFailure");
+    }
     auto take = [&](const char* k) {
       for (size_t i = 0; i < attrs.size(); i++)
         if (attrs[i].first == k) {
@@ -102,7 +115,7 @@ struct Conv {
 }  // namespace
 
 Converted convert(const Scenario& sc, const Model& model) {
-  Conv cv{model, {}, {}};
+  Conv cv{model, sc.fix_sync_repeat, {}, {}};
   std::set<std::string> seen;
   std::vector<std::pair<std::string, Element>> trees;
   std::function<void(const std::string&)> load = [&](const std::string& p0) {
@@ -158,9 +171,11 @@ Converted convert(const Scenario& sc, const Model& model) {
   std::ostringstream bt;
   std::function<void(const Element&, int)> put = [&](const Element& e, int d) {
     std::string tag = e.name;
+    auto attrs = e.attrs;
+    if (sc.fix_sync_repeat && sync_infinite_repeat(e)) tag = "KeepRunningUntilFailure", attrs.clear();
     if (sc.virtual_clock && (tag == "Delay" || tag == "Timeout" || tag == "Sleep")) tag = "Kb" + tag;
     bt << std::string(d * 2, ' ') << '<' << tag;
-    for (auto& [k, v] : e.attrs) bt << ' ' << k << "=\"" << esc(v) << '"';
+    for (auto& [k, v] : attrs) bt << ' ' << k << "=\"" << esc(v) << '"';
     if (e.children.empty()) {
       bt << "/>\n";
       return;

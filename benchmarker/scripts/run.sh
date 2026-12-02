@@ -6,7 +6,7 @@
 # シナリオはファイルのパスか、scenarios/ と examples/ の下の名前（.yaml は省略可）
 # 環境変数:
 #   BTCPP_PREFIX  BT.CPP のインストール先（未指定なら ROS 2 → benchmarker/.deps/btcpp の順に探し、無ければソースからビルド）
-#   BTCPP_TAG     ソースからビルドするときのタグ（既定 4.6.2）
+#   BTCPP_TAG     ソースからビルドするときのタグ（既定 4.11.1。4.6 系は R2 の式 `!= -99` を読めない）
 #   SKIP_APT=1    apt を使わない
 set -euo pipefail
 
@@ -36,7 +36,7 @@ if grep -q '\${R2_ROOT}' "$SCENARIO" && [ -z "${R2_ROOT:-}" ]; then
   echo "このシナリオは R2_ROOT（R2 のリポジトリの場所）が必要: R2_ROOT=~/path/to/r2 $0 $ARG" >&2
   exit 2
 fi
-BTCPP_TAG="${BTCPP_TAG:-4.6.2}"
+BTCPP_TAG="${BTCPP_TAG:-4.11.1}"
 WORK="$BENCH/.deps"  # ビルドに使うものは全部ここ（.gitignore 済み）
 mkdir -p "$WORK"
 
