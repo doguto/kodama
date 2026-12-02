@@ -58,6 +58,10 @@ class Executor : private Child::Ops {
   Status scan_reactive(uint32_t i, uint32_t c);
   Status enter_parallel(uint32_t i);
   Status parallel_result(uint32_t i, int succ, int fail);
+  // Parallel はしきい値に達したらその場で決まる（ParallelAll は全部終わるまで決まらない）
+  bool parallel_decided(uint32_t i, int succ, int fail) const {
+    return kind(i) == Kind::Parallel && (succ >= def_.par_need_s[i] || fail >= def_.par_need_f[i]);
+  }
   void seal(Strand& S, size_t base);
   Status start(Strand& S, uint32_t c);
   // 再開

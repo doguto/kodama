@@ -39,12 +39,13 @@ struct Gen {
       return d;
     }
     static const Kind ctl[] = { Kind::Sequence, Kind::SequenceWithMemory, Kind::Fallback, Kind::ReactiveSequence,
-                                Kind::ReactiveFallback, Kind::Parallel };
+                                Kind::ReactiveFallback, Kind::Parallel, Kind::ParallelAll };
     static const Kind dec[] = { Kind::Inverter, Kind::ForceSuccess, Kind::ForceFailure, Kind::Repeat, Kind::Retry,
                                 Kind::KeepRunningUntilFailure, Kind::Timeout };
     if (choice < 12) {
-      d.kind = ctl[r(6)];
+      d.kind = ctl[r(7)];
       if (d.kind == Kind::Parallel) { d.p1 = r(3) - 1; d.p2 = r(3); }
+      if (d.kind == Kind::ParallelAll) d.p1 = r(3) - 1;
       int n = 1 + r(4);
       for (int i = 0; i < n; i++) d.kids.push_back(build(depth - 1));
     } else {
@@ -130,7 +131,7 @@ struct RNode {
       }
       idx = 0;
     }
-    if (kind == Kind::Parallel) done.assign(kids.size(), 0);
+    if (kind == Kind::Parallel || kind == Kind::ParallelAll) done.assign(kids.size(), 0);
     status = Status::Idle;
   }
   Status tick() {
@@ -185,12 +186,28 @@ struct RNode {
           }
           if (done[c] == 1) succ++;
           else if (done[c] == 2) fail++;
+          if (succ >= need_s || fail >= need_f) break;  // BT.CPP と同じく残りの子は tick しない
         }
         if (succ >= need_s || fail >= need_f) {
           for (auto& c : kids) c->halt();
           return succ >= need_s ? Status::Success : Status::Failure;
         }
         return Status::Running;
+      }
+      case Kind::ParallelAll: {
+        int total = (int)kids.size(), succ = 0, fail = 0;
+        if (fresh) done.assign(kids.size(), 0);
+        int need_f = p1 > 0 ? p1 : (p1 < 0 ? total + p1 + 1 : 1);
+        for (size_t c = 0; c < kids.size(); c++) {
+          if (!done[c]) {
+            Status s = kids[c]->tick();
+            if (s != Status::Running) done[c] = s == Status::Success ? 1 : 2;
+          }
+          if (done[c] == 1) succ++;
+          else if (done[c] == 2) fail++;
+        }
+        if (succ + fail < total) return Status::Running;
+        return fail >= need_f ? Status::Failure : Status::Success;
       }
       case Kind::Inverter: {
         Status s = kids[0]->tick();

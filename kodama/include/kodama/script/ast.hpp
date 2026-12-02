@@ -24,6 +24,7 @@ struct Expr {
   double d = 0;
   bool b = false;
   std::string s;  // 文字列リテラル、または変数名（Blackboard のキー）
+  bool flex = false;  // Switch の case: 比較相手の型に合わせて s を読む
   std::vector<Expr> kids;
 };
 

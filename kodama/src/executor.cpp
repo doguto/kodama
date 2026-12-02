@@ -130,6 +130,7 @@ Status Executor::enter_parallel(uint32_t i) {
     } else {
       st_.par_done[c] = s == Status::Success ? 1 : 2;
       (s == Status::Success ? succ : fail)++;
+      if (parallel_decided(i, succ, fail)) break;  // 残りの子は tick しない
     }
   }
   return parallel_result(i, succ, fail);
@@ -332,6 +333,7 @@ Status Executor::tick_parallel(uint32_t i) {
     }
     if (d == 1) succ++;
     else if (d == 2) fail++;
+    if (parallel_decided(i, succ, fail)) break;
   }
   return parallel_result(i, succ, fail);
 }

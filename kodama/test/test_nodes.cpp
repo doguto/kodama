@@ -157,6 +157,16 @@ int main() {
     Tree t(def("<Switch variable='{cmd}' case_1='open' case_2='close'><S/><S/><AlwaysFailure/></Switch>"), f.R, bb);
     f.S[0]->f = [] { return Status::Success; };
     CHECK(t.tick() == Status::Success && f.S[0]->ticks == 1);
+    // case の値は変数の型に合わせて読む
+    auto bb2 = std::make_shared<Blackboard>();
+    bb2->set<std::string>("line", "2");
+    Fixture g;
+    Tree u(def("<Switch2 variable='{line}' case_1='1' case_2='2'><S/><S/><S/></Switch2>"), g.R, bb2);
+    CHECK(u.tick() == Status::Success && g.S[1]->ticks == 1);
+    auto bb3 = std::make_shared<Blackboard>();
+    bb3->set<int64_t>("n", 1);
+    CHECK(has(error_of([&] { Tree v(def("<Switch variable='{n}' case_1='one'><S/><S/></Switch>"), g.R, bb3); }),
+              "case 'one' is not a int"));
     CHECK(has(error_of([] { def("<Switch2 variable='{x}' case_1='1'><S/><S/></Switch2>"); }), "requires case_1 .. case_2"));
     CHECK(has(error_of([] { def("<Switch variable='{x}' case_1='1'><S/></Switch>"); }), "needs 2 children"));
   }

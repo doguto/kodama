@@ -134,7 +134,7 @@ flowchart LR
 
 - **独自デコレータ**（`Kind::Decorator`）：`Node.leaf` が `Decorator` のインスタンスを指す。子は Parallel と同じく専用の strand で動かし、デコレータ自身は親の strand の先端に留まる。そのため、子が Running の間もデコレータの `tick` が毎回呼ばれ、`Child::tick()` は子の strand を `start` / `drive` する（子の深さに依存しない）。halt では子の strand を止めてから `Decorator::halt()` を呼ぶ。XML では「登録された種別名で、子を1つ持つ要素」がデコレータになり、葉かデコレータかは `Tree` 生成時に `dynamic_cast` で確かめる
 - **ParallelAll**：Parallel と同じ strand の持ち方で、結果だけを「全部の子が終わってから、失敗数 ≥ `max_failures` なら Failure」にする
-- **Switch**：各 case の条件（`variable == case_k`）を `Condition` の葉として組み立て、連続した葉として持つ。条件は純粋な葉なのでメモ化が効く。Switch はチェックポイントで、毎 tick 選ぶ子を確かめ、変わっていれば実行中の子を止めて新しい子を始める
+- **Switch**：各 case の条件（`variable == case_k`）を `Condition` の葉として組み立て、連続した葉として持つ。case の値は変数の型に合わせて読む（`case_1="1"` は string の変数とも int の変数とも比べられる。読めなければ型エラー）。条件は純粋な葉なのでメモ化が効く。Switch はチェックポイントで、毎 tick 選ぶ子を確かめ、変わっていれば実行中の子を止めて新しい子を始める
 
 ### スクリプト
 
@@ -368,6 +368,7 @@ Running が続く間のコストは「チェックポイントの数 + top の�
 - **初めて入るとき**：`enter()` が子ごとに記録先をその子のストランドに切り替えて再帰する。Parallel 自身は親のストランドに積まれる
 - **再開するとき**：完了した子は飛ばし、Running の子はそのストランドを `drive()` する（チェックポイントの確認も子ごとに行う）
 - **完了するとき**：Running の子のストランドを top から halt して空にし、結果を返す
+- **しきい値**：子を順に tick している途中で成功数か失敗数がしきい値に達したら、その場で決まり、残りの子はその tick では tick しない（BT.CPP と同じ）
 
 ### halt
 

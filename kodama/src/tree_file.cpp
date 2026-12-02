@@ -258,7 +258,13 @@ class Loader {
       code->cond.op = script::Op::Eq;
       code->cond.loc = loc;
       code->cond.kids.push_back(operand(*var, scope, loc));
-      code->cond.kids.push_back(operand(*c, scope, loc));
+      script::Expr cv = operand(*c, scope, loc);
+      if (cv.op == script::Op::Lit) {  // 変数の型に合わせて読む（BT.CPP と同じく "1" は string とも int とも比べられる）
+        cv.flex = true;
+        cv.lit = script::Type::String;
+        cv.s = *c;
+      }
+      code->cond.kids.push_back(std::move(cv));
       conds.push_back(LeafSpec{"Condition", {}, std::move(code)});
     }
     b.begin_with_leaves(Kind::Switch, std::move(conds), (int32_t)cases.size(), 0, name);

@@ -151,6 +151,7 @@ reg.add<Cooldown>("Cooldown");
 
 - `tick` は子が Running の間も毎 tick 呼ばれる。`child.halt()` で止め、次の `child.tick()` は最初からになる
 - Running 以外を返したときに子が実行中なら、自動で止める
+- 省略できるポートは `if (b.has("name")) ...` で確かめてから取る
 
 BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部の子の終了を待つ）、`RetryUntilSuccessful`、`Delay delay_msec`、`Switch2`〜（`Switch variable case_1 ...`、値が変わると実行中の子を止めて切り替える）、`AlwaysSuccess`・`AlwaysFailure`・`Sleep msec`（登録不要の葉）。
 
