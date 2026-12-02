@@ -13,56 +13,56 @@
 namespace kodama {
 
 // ツリー定義におけるリーフの属性リスト: {ポート名, 値}
-using Attrs = std::vector<std::pair<std::string, std::string>>;
+using Attributes = std::vector<std::pair<std::string, std::string>>;
 
 class Binder {
  public:
-  Binder(Blackboard& bb, const Attrs& attrs, Leaf* leaf) : bb_(bb), attrs_(attrs), leaf_(leaf) {}
+  Binder(Blackboard& blackboard, const Attributes& attributes, Leaf* leaf) : blackboard_(blackboard), attributes_(attributes), leaf_(leaf) {}
 
   // "{key}" ならブラックボードのキー、それ以外はリテラルとしてこの場で変換する
   template <typename T>
-  In<T> in(std::string_view name, std::optional<T> def = std::nullopt) {
+  In<T> in(std::string_view name, std::optional<T> default_value = std::nullopt) {
     const std::string* raw = find(name);
-    const Slot<T>* s = nullptr;
+    const Slot<T>* slot = nullptr;
     if (!raw) {
-      if (!def) throw Error("missing input port '" + std::string(name) + "'");
-      s = bb_.anonymous<T>(*def);
-    } else if (auto key = bb_key(*raw)) {
-      s = bb_.slot<T>(*key);
+      if (!default_value) throw Error("missing input port '" + std::string(name) + "'");
+      slot = blackboard_.anonymous<T>(*default_value);
+    } else if (auto key = blackboard_key(*raw)) {
+      slot = blackboard_.slot<T>(*key);
     } else {
       try {
-        s = bb_.anonymous<T>(parse_value<T>(*raw));
-      } catch (const std::exception& e) {
-        throw Error("port '" + std::string(name) + "': " + e.what());
+        slot = blackboard_.anonymous<T>(parse_value<T>(*raw));
+      } catch (const std::exception& error) {
+        throw Error("port '" + std::string(name) + "': " + error.what());
       }
     }
-    leaf_->deps.push_back(const_cast<Slot<T>*>(s));
-    return In<T>(s);
+    leaf_->dependencies.push_back(const_cast<Slot<T>*>(slot));
+    return In<T>(slot);
   }
   template <typename T>
   Out<T> out(std::string_view name) {
     const std::string* raw = find(name);
     if (!raw) throw Error("missing output port '" + std::string(name) + "'");
-    auto key = bb_key(*raw);
+    auto key = blackboard_key(*raw);
     if (!key) throw Error("output port '" + std::string(name) + "' must be a {key}");
-    return Out<T>(bb_.slot<T>(*key));
+    return Out<T>(blackboard_.slot<T>(*key));
   }
-  void set_pure(bool p = true) { leaf_->pure = p; }
+  void set_pure(bool pure = true) { leaf_->pure = pure; }
   bool has(std::string_view name) const { return find(name) != nullptr; }  // 省略できるポート用
-  const std::string* attr(std::string_view name) const { return find(name); }  // 属性の生の値（"{key}" かリテラル）
+  const std::string* attribute(std::string_view name) const { return find(name); }  // 属性の生の値（"{key}" かリテラル）
 
  private:
   const std::string* find(std::string_view name) const {
-    for (auto& [k, v] : attrs_)
-      if (k == name) return &v;
+    for (auto& [attribute_name, value] : attributes_)
+      if (attribute_name == name) return &value;
     return nullptr;
   }
-  static std::optional<std::string> bb_key(const std::string& v) {
-    if (v.size() >= 2 && v.front() == '{' && v.back() == '}') return v.substr(1, v.size() - 2);
+  static std::optional<std::string> blackboard_key(const std::string& value) {
+    if (value.size() >= 2 && value.front() == '{' && value.back() == '}') return value.substr(1, value.size() - 2);
     return std::nullopt;
   }
-  Blackboard& bb_;
-  const Attrs& attrs_;
+  Blackboard& blackboard_;
+  const Attributes& attributes_;
   Leaf* leaf_;
 };
 

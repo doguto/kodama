@@ -6,9 +6,9 @@
 
 #include "model/types.hpp"
 
-namespace kb {
+namespace kodama_bench {
 
-struct PortDef {
+struct PortDefinition {
   bool output = false;  // InOut は両方として扱う
   bool input = true;
   std::string name;
@@ -18,7 +18,7 @@ struct PortDef {
 struct NodeModel {
   std::string id;
   std::string category;  // Action / Condition / Decorator / Control
-  std::vector<PortDef> ports;
+  std::vector<PortDefinition> ports;
 };
 
 class Model {
@@ -33,4 +33,4 @@ class Model {
   std::map<std::string, int> opaque_;
 };
 
-}  // namespace kb
+}  // namespace kodama_bench

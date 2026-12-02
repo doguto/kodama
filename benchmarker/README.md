@@ -29,7 +29,7 @@ cd benchmarker/examples && ../build/kodama-bench pick_and_place.yaml --timeline
 
 | 項目 | 内容 |
 | --- | --- |
-| `vars` | ツリーの外から入る値（`名前: 型` か `名前: 型 = 初期値`）。kodama では `<Var>` になる |
+| `variables` | ツリーの外から入る値（`名前: 型` か `名前: 型 = 初期値`）。kodama では `<Variable>` になる |
 | `rate` / `duration` | tick の周期と長さ |
 | `clock` | `virtual`（既定）: 仮想時計。90 秒の試合も一瞬で回り、毎回同じ結果になる。`real`: 実時間で回し、周期のずれ（ジッタ）も測る |
 | `engines` | `kodama`・`btcpp`（`tickOnce`）・`btcpp-exact`（`tickExactlyOnce`） |
@@ -42,7 +42,7 @@ cd benchmarker/examples && ../build/kodama-bench pick_and_place.yaml --timeline
 | 項目 | 意味 |
 | --- | --- |
 | `running: 300ms` / `running: 3 ticks` | その間 Running を返す |
-| `until: "式"` | 式が真になるまで Running。式は kodama の式言語で、入力ポート名と `vars` の名前を使える。`timeout` を過ぎたら Failure |
+| `until: "式"` | 式が真になるまで Running。式は kodama の式言語で、入力ポート名と `variables` の名前を使える。`timeout` を過ぎたら Failure |
 | `then: failure` | 終わったときの結果（既定 Success） |
 | `outputs: { id: [1, 2, 3] }` | 終わるたびに出力ポートへ書く値。列なら呼ばれるたびに次の値 |
 | `cost: 3us` | 毎 tick の処理時間の模擬（busy wait）。ツリーとノードのどちらが支配的かを見る |

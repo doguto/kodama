@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <kodama main="Main">
-  <Var name="battery" type="double" init="1.0"/>
-  <Var name="item_visible" type="bool" init="false"/>
-  <Var name="holding" type="bool" init="false"/>
-  <Var name="delivered" type="int" init="0"/>
+  <Variable name="battery" type="double" initial_value="1.0"/>
+  <Variable name="item_visible" type="bool" initial_value="false"/>
+  <Variable name="holding" type="bool" initial_value="false"/>
+  <Variable name="delivered" type="int" initial_value="0"/>
 
   <Tree id="Main">
     <ReactiveFallback>
@@ -20,7 +20,7 @@
           <Condition if="holding"/>
           <SubTree id="PickUp" item_visible="{item_visible}" holding="{holding}"/>
         </Fallback>
-        <MoveTo goal="shelf" msec="400"/>
+        <MoveTo goal="shelf" duration_milliseconds="400"/>
         <Script code="holding := false; delivered += 1"/>
       </Sequence>
     </ReactiveFallback>
@@ -28,11 +28,11 @@
 
   <Tree id="PickUp">
     <Sequence>
-      <MoveTo goal="conveyor" msec="400"/>
-      <Timeout msec="3000">
+      <MoveTo goal="conveyor" duration_milliseconds="400"/>
+      <Timeout milliseconds="3000">
         <WaitForItem visible="{item_visible}"/>
       </Timeout>
-      <Retry num_attempts="3">
+      <Retry attempts="3">
         <Grasp holding="{holding}"/>
       </Retry>
     </Sequence>
@@ -40,7 +40,7 @@
 
   <Tree id="Recharge">
     <Sequence>
-      <MoveTo goal="dock" msec="300"/>
+      <MoveTo goal="dock" duration_milliseconds="300"/>
       <Charge battery="{battery}" target="0.9"/>
     </Sequence>
   </Tree>

@@ -13,29 +13,35 @@ using std::chrono::milliseconds;
 struct IsBatteryLow : Leaf {
   In<double> battery, threshold;
 
-  IsBatteryLow(Binder& b) : battery(b.in<double>("battery")), threshold(b.in<double>("threshold")) { b.set_pure(); }
+  IsBatteryLow(Binder& binder)
+      : battery(binder.in<double>("battery")),
+        threshold(binder.in<double>("threshold")) {
+    binder.set_pure();
+  }
 
-  Status tick(Ctx&) override {
+  Status tick(Context&) override {
     return *battery < *threshold ? Status::Success : Status::Failure;
   }
 };
 
 struct MoveTo : Leaf {
   In<std::string> goal;
-  In<int> msec;
+  In<int> duration_milliseconds;
   bool moving = false;
   Clock::time_point arrival{};
 
-  MoveTo(Binder& b) : goal(b.in<std::string>("goal")), msec(b.in<int>("msec")) {}
+  MoveTo(Binder& binder)
+      : goal(binder.in<std::string>("goal")),
+        duration_milliseconds(binder.in<int>("duration_milliseconds")) {}
 
-  Status tick(Ctx& ctx) override {
+  Status tick(Context& context) override {
     if (!moving) {
       moving = true;
-      arrival = ctx.now() + milliseconds(*msec);
+      arrival = context.now() + milliseconds(*duration_milliseconds);
       std::printf("[MoveTo] -> %s\n", goal->c_str());
     }
 
-    if (ctx.now() < arrival) return Status::Running;
+    if (context.now() < arrival) return Status::Running;
 
     moving = false;
     return Status::Success;
@@ -50,9 +56,10 @@ struct MoveTo : Leaf {
 struct WaitForItem : Leaf {
   In<bool> visible;
 
-  WaitForItem(Binder& b) : visible(b.in<bool>("visible")) {}
+  WaitForItem(Binder& binder)
+      : visible(binder.in<bool>("visible")) {}
 
-  Status tick(Ctx&) override {
+  Status tick(Context&) override {
     return *visible ? Status::Success : Status::Running;
   }
 };
@@ -63,9 +70,11 @@ struct Grasp : Leaf {
   World& world;
   int attempts = 0;
 
-  Grasp(Binder& b, World& w) : holding(b.out<bool>("holding")), world(w) {}
+  Grasp(Binder& binder, World& world)
+      : holding(binder.out<bool>("holding")),
+        world(world) {}
 
-  Status tick(Ctx&) override {
+  Status tick(Context&) override {
     if (++attempts % 2 == 1) {
       std::printf("[Grasp] slipped\n");
       return Status::Failure;
@@ -82,9 +91,12 @@ struct Charge : Leaf {
   In<double> battery, target;
   World& world;
 
-  Charge(Binder& b, World& w) : battery(b.in<double>("battery")), target(b.in<double>("target")), world(w) {}
+  Charge(Binder& binder, World& world)
+      : battery(binder.in<double>("battery")),
+        target(binder.in<double>("target")),
+        world(world) {}
 
-  Status tick(Ctx&) override {
+  Status tick(Context&) override {
     if (!world.charging) {
       world.charging = true;
       std::printf("[Charge] start (battery %.2f)\n", *battery);

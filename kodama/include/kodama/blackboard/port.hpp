@@ -11,34 +11,34 @@ template <typename T>
 class In {
  public:
   In() = default;
-  explicit In(const Slot<T>* s) : s_(s) {}
-  const T& get() const { return s_->value; }
-  const T& operator*() const { return s_->value; }
-  const T* operator->() const { return &s_->value; }
-  uint32_t version() const { return s_->version; }
+  explicit In(const Slot<T>* slot) : slot_(slot) {}
+  const T& get() const { return slot_->value; }
+  const T& operator*() const { return slot_->value; }
+  const T* operator->() const { return &slot_->value; }
+  uint32_t version() const { return slot_->version; }
 
  private:
-  const Slot<T>* s_ = nullptr;
+  const Slot<T>* slot_ = nullptr;
 };
 
 template <typename T>
 class Out {
  public:
   Out() = default;
-  explicit Out(Slot<T>* s) : s_(s) {}
-  void set(const T& v) {
-    s_->value = v;
-    s_->bump();
+  explicit Out(Slot<T>* slot) : slot_(slot) {}
+  void set(const T& value) {
+    slot_->value = value;
+    slot_->bump();
   }
-  void set(T&& v) {
-    s_->value = std::move(v);
-    s_->bump();
+  void set(T&& value) {
+    slot_->value = std::move(value);
+    slot_->bump();
   }
-  T& ref() { return s_->value; }  // 直接編集した後は touch() を呼ぶこと
-  void touch() { s_->bump(); }
+  T& reference() { return slot_->value; }  // 直接編集した後は touch() を呼ぶこと
+  void touch() { slot_->bump(); }
 
  private:
-  Slot<T>* s_ = nullptr;
+  Slot<T>* slot_ = nullptr;
 };
 
 }  // namespace kodama

@@ -10,7 +10,7 @@ namespace kodama {
 class Tracer {
  public:
   virtual ~Tracer() = default;
-  virtual void on_status(uint32_t node, Status prev, Status now, const Ctx& ctx) = 0;
+  virtual void on_status(uint32_t node, Status previous, Status now, const Context& context) = 0;
 };
 
 }  // namespace kodama

@@ -11,31 +11,31 @@
 #include "model/model.hpp"
 #include "scenario/scenario.hpp"
 
-namespace kb {
+namespace kodama_bench {
 
-struct SimClock {
-  bool virt = true;
-  kodama::Clock::time_point vt{};
-  kodama::Clock::time_point now() const { return virt ? vt : kodama::Clock::now(); }
+struct SimulatedClock {
+  bool is_virtual = true;
+  kodama::Clock::time_point virtual_time{};
+  kodama::Clock::time_point now() const { return is_virtual ? virtual_time : kodama::Clock::now(); }
 };
 
-struct MockSpec {
+struct MockSpecification {
   std::string type;
   const NodeModel* model = nullptr;
-  Behavior b;
+  Behavior behavior;
 };
 
 // 葉のふるまいの状態機械（エンジンに依存しない部分）
 struct MockCore {
-  const MockSpec* spec = nullptr;
-  const SimClock* clock = nullptr;
+  const MockSpecification* specification = nullptr;
+  const SimulatedClock* clock = nullptr;
   bool started = false;
-  int n = 0;
+  int tick_count = 0;
   kodama::Clock::time_point start{};
 
   void burn() const {
-    if (!spec->b.cost_us) return;
-    auto until = std::chrono::steady_clock::now() + std::chrono::nanoseconds((int64_t)(*spec->b.cost_us * 1e3));
+    if (!specification->behavior.cost_microseconds) return;
+    auto until = std::chrono::steady_clock::now() + std::chrono::nanoseconds((int64_t)(*specification->behavior.cost_microseconds * 1e3));
     while (std::chrono::steady_clock::now() < until) {
     }
   }
@@ -46,20 +46,20 @@ struct MockCore {
     auto now = clock->now();
     if (!started) {
       started = true;
-      n = 0;
+      tick_count = 0;
       start = now;
     }
-    const Behavior& b = spec->b;
-    const double el_ms = std::chrono::duration<double, std::milli>(now - start).count();
+    const Behavior& behavior = specification->behavior;
+    const double elapsed_milliseconds = std::chrono::duration<double, std::milli>(now - start).count();
     bool done = true;
-    status = b.then.value_or(kodama::Status::Success);
-    switch (b.wait.value_or(Behavior::Wait::None)) {
+    status = behavior.then.value_or(kodama::Status::Success);
+    switch (behavior.wait.value_or(Behavior::Wait::None)) {
       case Behavior::Wait::None: break;
-      case Behavior::Wait::Ticks: done = n++ >= b.ticks; break;
-      case Behavior::Wait::Duration: done = el_ms >= b.ms; break;
+      case Behavior::Wait::Ticks: done = tick_count++ >= behavior.ticks; break;
+      case Behavior::Wait::Duration: done = elapsed_milliseconds >= behavior.milliseconds; break;
       case Behavior::Wait::Until:
         done = until();
-        if (!done && b.timeout_ms && el_ms >= *b.timeout_ms) {
+        if (!done && behavior.timeout_milliseconds && elapsed_milliseconds >= *behavior.timeout_milliseconds) {
           done = true;
           status = kodama::Status::Failure;
         }
@@ -72,29 +72,29 @@ struct MockCore {
 };
 
 // 1 回の tick の中で葉がこれ以上 tick されたら、tick が返ってこない（無限ループ）とみなす
-inline long g_leaf_ticks_this_tick = 0;
+inline long leaf_ticks_this_tick = 0;
 inline constexpr long kRunawayLeafTicks = 1'000'000;
 inline void count_leaf_tick(const std::string& type) {
-  if (++g_leaf_ticks_this_tick > kRunawayLeafTicks)
+  if (++leaf_ticks_this_tick > kRunawayLeafTicks)
     throw kodama::Error("runaway: one tick did not return after " + std::to_string(kRunawayLeafTicks) +
                         " leaf ticks (last: " + type + "). Probably a Repeat / Retry around nodes that never return Running");
 }
 
 // --log: 葉が終わるたびに時刻・種別・結果を出す（kodama のみ）
-inline bool g_log_leaves = false;
+inline bool log_leaves = false;
 
 struct RunResult {
   std::string engine;
-  std::vector<float> tick_ns, jitter_ns;
+  std::vector<float> tick_nanoseconds, jitter_nanoseconds;
   size_t nodes = 0, reached_nodes = 0;
   std::vector<std::string> reached_names;      // 到達したノードの名前・種別・SubTree
   std::vector<std::string> unreached;          // 到達しなかった葉（一部）
   std::vector<const char*> trace;              // 葉の種別名を tick された順に
   long ticks = 0;
   int success = 0, failure = 0;
-  double finish_s = -1;
+  double finish_seconds = -1;
   std::vector<std::pair<double, std::string>> timeline;  // 実行中の SubTree が変わった時刻
-  double build_ms = 0;
+  double build_milliseconds = 0;
 };
 
 class Engine {
@@ -106,10 +106,10 @@ class Engine {
   virtual void finish(RunResult&) = 0;
 };
 
-std::unique_ptr<Engine> make_kodama(const Scenario& sc, Model& model, const std::string& kodama_xml, SimClock& clock,
-                                    RunResult& r);
+std::unique_ptr<Engine> make_kodama(const Scenario& scenario, Model& model, const std::string& kodama_xml, SimulatedClock& clock,
+                                    RunResult& result);
 // exact: tickExactlyOnce を使う（既定の btcpp は tickOnce）
-std::unique_ptr<Engine> make_btcpp(const Scenario& sc, Model& model, const std::string& btcpp_xml, SimClock& clock,
-                                   RunResult& r, bool exact);
+std::unique_ptr<Engine> make_btcpp(const Scenario& scenario, Model& model, const std::string& btcpp_xml, SimulatedClock& clock,
+                                   RunResult& result, bool exact);
 
-}  // namespace kb
+}  // namespace kodama_bench

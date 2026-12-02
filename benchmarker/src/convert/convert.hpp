@@ -6,7 +6,7 @@
 #include "model/model.hpp"
 #include "scenario/scenario.hpp"
 
-namespace kb {
+namespace kodama_bench {
 
 struct Converted {
   std::string kodama_xml;  // 全ツリーを1ファイルに
@@ -15,6 +15,6 @@ struct Converted {
 };
 
 // files を登録順に読み（<include> も辿る）、1つの kodama 定義にまとめる
-Converted convert(const Scenario& sc, const Model& model);
+Converted convert(const Scenario& scenario, const Model& model);
 
-}  // namespace kb
+}  // namespace kodama_bench

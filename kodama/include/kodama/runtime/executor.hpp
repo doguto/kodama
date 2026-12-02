@@ -20,74 +20,74 @@ namespace kodama {
 //  * 記録したパスは Strand に保持し、次の tick はその先端から再開する。
 //  * パス上の Reactive* / Timeout はチェックポイントとして、先端より先に検査する。
 //  * Parallel は子ごとに strand を持ち、それらを駆動する。
-class Executor : private Child::Ops {
+class Executor : private Child::Operations {
  public:
-  Executor(const TreeDef& def, std::vector<std::unique_ptr<Leaf>>& leaves, Invalidation& inv, Ctx& ctx);
+  Executor(const TreeDefinition& definition, std::vector<std::unique_ptr<Leaf>>& leaves, Invalidation& invalidation, Context& context);
   Executor(const Executor&) = delete;
   Executor& operator=(const Executor&) = delete;
 
   Status tick();
   void halt();
-  void set_tracer(Tracer* t) { tracer_ = t; }
-  const NodeState& state() const { return st_; }
-  const std::vector<uint32_t>& running_path() const { return strands_[0].v; }
+  void set_tracer(Tracer* tracer) { tracer_ = tracer; }
+  const NodeState& state() const { return state_; }
+  const std::vector<uint32_t>& running_path() const { return strands_[0].path; }
 
  private:
-  // pass-through ノードの要求: 0 子 c に入る, 1 留まる (Running), 2 s で終了
-  struct Act { uint8_t t; uint32_t c; Status s; };
-  static Act a_push(uint32_t c) { return { 0, c, Status::Idle }; }
-  static Act a_yield() { return { 1, 0, Status::Running }; }
-  static Act a_done(Status s) { return { 2, 0, s }; }
-  enum class R : uint8_t { Running, Done, Exec };
-  struct Res { R r; Status s; };
-  static Status finish(Res r) { return r.r == R::Running ? Status::Running : r.s; }
+  // pass-through ノードの要求: 0 child に入る, 1 留まる (Running), 2 status で終了
+  struct Action { uint8_t type; uint32_t child; Status status; };
+  static Action push_action(uint32_t child) { return { 0, child, Status::Idle }; }
+  static Action yield_action() { return { 1, 0, Status::Running }; }
+  static Action done_action(Status status) { return { 2, 0, status }; }
+  enum class Outcome : uint8_t { Running, Done, Execute };
+  struct Result { Outcome outcome; Status status; };
+  static Status finish(Result result) { return result.outcome == Outcome::Running ? Status::Running : result.status; }
 
-  uint32_t first_child(uint32_t i) const { return i + 1; }
-  uint32_t next_sibling(uint32_t c) const { return def_.nodes[c].end; }
-  Kind kind(uint32_t i) const { return def_.nodes[i].kind; }
-  bool is_leaf(uint32_t i) const { return kind(i) == Kind::Leaf; }
-  void set(uint32_t i, Status s) {
-    if (tracer_ && st_.status[i] != s) tracer_->on_status(i, st_.status[i], s, ctx_);
-    st_.status[i] = s;
+  uint32_t first_child(uint32_t index) const { return index + 1; }
+  uint32_t next_sibling(uint32_t child) const { return definition_.nodes[child].end; }
+  Kind kind(uint32_t index) const { return definition_.nodes[index].kind; }
+  bool is_leaf(uint32_t index) const { return kind(index) == Kind::Leaf; }
+  void set(uint32_t index, Status status) {
+    if (tracer_ && state_.status[index] != status) tracer_->on_status(index, state_.status[index], status, context_);
+    state_.status[index] = status;
   }
-  Status exec_leaf(uint32_t l) { return memo_.eval(l, *leaves_[l], ctx_); }
+  Status execute_leaf(uint32_t leaf_index) { return memo_.evaluate(leaf_index, *leaves_[leaf_index], context_); }
 
-  // 新規評価（再帰。実行中パスを rec_ に記録する）
-  Status enter(uint32_t i);
-  Status enter_body(uint32_t i);
-  Status scan_reactive(uint32_t i, uint32_t c);
-  Status enter_parallel(uint32_t i);
-  Status parallel_result(uint32_t i, int succ, int fail);
+  // 新規評価（再帰。実行中パスを recording_ に記録する）
+  Status enter(uint32_t index);
+  Status enter_body(uint32_t index);
+  Status scan_reactive(uint32_t index, uint32_t child);
+  Status enter_parallel(uint32_t index);
+  Status parallel_result(uint32_t index, int successes, int failures);
   // Parallel はしきい値に達したらその場で決まる（ParallelAll は全部終わるまで決まらない）
-  bool parallel_decided(uint32_t i, int succ, int fail) const {
-    return kind(i) == Kind::Parallel && (succ >= def_.par_need_s[i] || fail >= def_.par_need_f[i]);
+  bool parallel_decided(uint32_t index, int successes, int failures) const {
+    return kind(index) == Kind::Parallel && (successes >= definition_.parallel_success_threshold[index] || failures >= definition_.parallel_failure_threshold[index]);
   }
-  void seal(Strand& S, size_t base);
-  Status start(Strand& S, uint32_t c);
+  void seal(Strand& strand, size_t base);
+  Status start(Strand& strand, uint32_t child);
   // 再開
-  Status drive(Strand& S);
-  Res apply(Strand& S, Act a);
-  Status scan_after(Strand& S, uint32_t H, uint32_t c);
-  Act pt_resume(uint32_t i);
-  Act pt_child_done(uint32_t i, uint32_t c, Status s);
-  Status tick_parallel(uint32_t i);
-  uint32_t switch_pick(uint32_t i);
-  Status tick_decorator(uint32_t i);
-  Strand& child_strand(uint32_t i) { return strands_[def_.parallel_strands[i]]; }
-  Status child_tick(uint32_t i) override;
-  void child_halt(uint32_t i) override;
-  bool child_running(uint32_t i) const override { return !strands_[def_.parallel_strands[i]].v.empty(); }
-  uint32_t pop(Strand& S, Status s);
-  void truncate(Strand& S, size_t p);
+  Status drive(Strand& strand);
+  Result apply(Strand& strand, Action action);
+  Status scan_after(Strand& strand, uint32_t checkpoint, uint32_t child);
+  Action pass_through_resume(uint32_t index);
+  Action pass_through_child_done(uint32_t index, uint32_t child, Status status);
+  Status tick_parallel(uint32_t index);
+  uint32_t switch_pick(uint32_t index);
+  Status tick_decorator(uint32_t index);
+  Strand& child_strand(uint32_t index) { return strands_[definition_.parallel_strands[index]]; }
+  Status child_tick(uint32_t index) override;
+  void child_halt(uint32_t index) override;
+  bool child_running(uint32_t index) const override { return !strands_[definition_.parallel_strands[index]].path.empty(); }
+  uint32_t pop(Strand& strand, Status status);
+  void truncate(Strand& strand, size_t length);
 
-  const TreeDef& def_;
+  const TreeDefinition& definition_;
   std::vector<std::unique_ptr<Leaf>>& leaves_;
-  Invalidation& inv_;
-  Ctx& ctx_;
-  NodeState st_;
+  Invalidation& invalidation_;
+  Context& context_;
+  NodeState state_;
   LeafMemo memo_;
   std::vector<Strand> strands_;
-  Strand* rec_ = nullptr;  // enter() が記録中の strand
+  Strand* recording_ = nullptr;  // enter() が記録中の strand
   Tracer* tracer_ = nullptr;
 };
 

@@ -11,37 +11,37 @@
 
 #include "common/alloc_counter.hpp"
 
-namespace kd {
+namespace kodama_engine {
 namespace {
 
 using kodama::Binder;
-using kodama::Ctx;
+using kodama::Context;
 using kodama::Status;
 
 struct Noop : kodama::Leaf {
   Noop(Binder&) {}
-  Status tick(Ctx&) override {
-    g_sink = g_sink + 1;
+  Status tick(Context&) override {
+    global_sink = global_sink + 1;
     return Status::Success;
   }
 };
 
 struct Running : kodama::Leaf {
   Running(Binder&) {}
-  Status tick(Ctx&) override { return Status::Running; }
+  Status tick(Context&) override { return Status::Running; }
 };
 
 struct IsPositive : kodama::Leaf {
-  kodama::In<int> x;
-  IsPositive(Binder& b, bool pure) : x(b.in<int>("x")) { b.set_pure(pure); }
-  Status tick(Ctx&) override { return *x > 0 ? Status::Success : Status::Failure; }
+  kodama::In<int> value;
+  IsPositive(Binder& binder, bool pure) : value(binder.in<int>("x")) { binder.set_pure(pure); }
+  Status tick(Context&) override { return *value > 0 ? Status::Success : Status::Failure; }
 };
 
-struct ReadInt : kodama::Leaf {
+struct ReadInteger : kodama::Leaf {
   kodama::In<int> in;
-  ReadInt(Binder& b) : in(b.in<int>("in")) {}
-  Status tick(Ctx&) override {
-    g_sink += *in;
+  ReadInteger(Binder& binder) : in(binder.in<int>("in")) {}
+  Status tick(Context&) override {
+    global_sink += *in;
     return Status::Success;
   }
 };
@@ -49,16 +49,16 @@ struct ReadInt : kodama::Leaf {
 }  // namespace
 
 const kodama::Registry& registry() {
-  static const kodama::Registry r = [] {
-    kodama::Registry r;
-    r.add<Noop>("Noop");
-    r.add<Running>("Running");
-    r.add<ReadInt>("ReadInt");
-    r.add("IsPositive", [](Binder& b) { return std::make_unique<IsPositive>(b, true); });
-    r.add("IsPositiveImpure", [](Binder& b) { return std::make_unique<IsPositive>(b, false); });
-    return r;
+  static const kodama::Registry registry = [] {
+    kodama::Registry registry;
+    registry.add<Noop>("Noop");
+    registry.add<Running>("Running");
+    registry.add<ReadInteger>("ReadInteger");
+    registry.add("IsPositive", [](Binder& binder) { return std::make_unique<IsPositive>(binder, true); });
+    registry.add("IsPositiveImpure", [](Binder& binder) { return std::make_unique<IsPositive>(binder, false); });
+    return registry;
   }();
-  return r;
+  return registry;
 }
 
-}  // namespace kd
+}  // namespace kodama_engine

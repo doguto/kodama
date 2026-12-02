@@ -6,7 +6,7 @@
       <IsPositive x="{battery}"/>
       <Parallel success_count="-1" failure_count="1">
         <SubTree id="Approach" goal="{target}" gain="3"/>
-        <Retry num_attempts="2">
+        <Retry attempts="2">
           <S name="sense"/>
         </Retry>
       </Parallel>
@@ -14,7 +14,7 @@
     </ReactiveSequence>
   </Tree>
   <Tree id="Approach">
-    <Timeout msec="1000">
+    <Timeout milliseconds="1000">
       <Sequence>
         <Copy in="{goal}" out="{tmp}"/>
         <Copy in="{gain}" out="{@last_gain}"/>

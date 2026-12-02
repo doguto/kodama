@@ -20,10 +20,10 @@ class Invalidation {
   Invalidation& operator=(const Invalidation&) = delete;
   ~Invalidation() { unregister(); }
 
-  void init(const TreeDef& def, const std::vector<std::unique_ptr<Leaf>>& leaves);
+  void initialize(const TreeDefinition& definition, const std::vector<std::unique_ptr<Leaf>>& leaves);
 
-  uint8_t& dirty(uint32_t i) { return dirty_[i]; }
-  uint32_t prefix_end(uint32_t i) const { return prefix_end_[i]; }
+  uint8_t& dirty(uint32_t index) { return dirty_[index]; }
+  uint32_t prefix_end(uint32_t index) const { return prefix_end_[index]; }
 
  private:
   void unregister();

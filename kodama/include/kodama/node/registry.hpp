@@ -16,15 +16,15 @@ class Registry {
   // T は T(Binder&) で構築できること
   template <typename T>
   void add(const std::string& id) {
-    makers_[id] = [](Binder& b) -> std::unique_ptr<Leaf> { return std::make_unique<T>(b); };
+    makers_[id] = [](Binder& binder) -> std::unique_ptr<Leaf> { return std::make_unique<T>(binder); };
   }
 
   // 上記のデフォルト手法で Instance を生成できない場合は Instance を生成する lambda を登録する
-  void add(const std::string& id, Make m) { makers_[id] = std::move(m); }
+  void add(const std::string& id, Make maker) { makers_[id] = std::move(maker); }
 
   const Make* find(const std::string& id) const {
-    auto it = makers_.find(id);
-    return it == makers_.end() ? nullptr : &it->second;
+    auto found = makers_.find(id);
+    return found == makers_.end() ? nullptr : &found->second;
   }
 
  private:

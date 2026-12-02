@@ -6,63 +6,63 @@
 #include <kodama/core/status.hpp>
 #include <kodama/xml/xml.hpp>
 
-namespace kb {
+namespace kodama_bench {
 
 PortType Model::type_of(const std::string& raw) {
-  std::string t;
-  for (char c : raw)
-    if (c != ' ') t += c;
-  PortType p;
-  p.name = raw;
-  if (t == "bool") p.vt = VT::Bool;
-  else if (t == "int" || t == "int32_t" || t == "long" || t == "int64_t" || t == "short") p.vt = VT::Int;
-  else if (t == "unsigned" || t == "unsignedint" || t == "uint32_t" || t == "unsignedlong" || t == "uint64_t") p.vt = VT::UInt;
-  else if (t == "double" || t == "float") p.vt = VT::Double;
-  else if (t == "std::string" || t == "string" || t.rfind("std::__cxx11::basic_string", 0) == 0) p.vt = VT::String;
+  std::string text;
+  for (char character : raw)
+    if (character != ' ') text += character;
+  PortType type;
+  type.name = raw;
+  if (text == "bool") type.value_type = ValueType::Boolean;
+  else if (text == "int" || text == "int32_t" || text == "long" || text == "int64_t" || text == "short") type.value_type = ValueType::Integer;
+  else if (text == "unsigned" || text == "unsignedint" || text == "uint32_t" || text == "unsignedlong" || text == "uint64_t") type.value_type = ValueType::UnsignedInteger;
+  else if (text == "double" || text == "float") type.value_type = ValueType::Double;
+  else if (text == "std::string" || text == "string" || text.rfind("std::__cxx11::basic_string", 0) == 0) type.value_type = ValueType::String;
   else {
-    p.vt = VT::Opaque;
-    auto it = opaque_.find(t);
-    if (it == opaque_.end()) {
+    type.value_type = ValueType::Opaque;
+    auto found = opaque_.find(text);
+    if (found == opaque_.end()) {
       if ((int)opaque_.size() >= kMaxOpaque) throw kodama::Error("too many distinct custom port types (max 32)");
-      it = opaque_.emplace(t, (int)opaque_.size()).first;
+      found = opaque_.emplace(text, (int)opaque_.size()).first;
     }
-    p.opaque = it->second;
+    type.opaque = found->second;
   }
-  return p;
+  return type;
 }
 
 void Model::load(const std::string& path) {
   std::ifstream in(path);
   if (!in) throw kodama::Error(path + ": cannot open");
-  std::stringstream ss;
-  ss << in.rdbuf();
-  auto root = kodama::xml::parse(ss.str(), path, true);
-  const kodama::xml::Element* tnm = root.name == "TreeNodesModel" ? &root : nullptr;
-  for (auto& c : root.children)
-    if (c.name == "TreeNodesModel") tnm = &c;
-  if (!tnm) throw kodama::Error(path + ": no <TreeNodesModel>");
-  for (auto& n : tnm->children) {
-    NodeModel m;
-    m.category = n.name;
-    if (auto* id = n.attr("ID")) m.id = *id;
-    else throw kodama::Error(path + ":" + std::to_string(n.line) + ": node model without ID");
-    for (auto& p : n.children) {
-      PortDef d;
-      if (p.name == "input_port") d.output = false;
-      else if (p.name == "output_port") d.output = true, d.input = false;
-      else if (p.name == "inout_port") d.output = true;
+  std::stringstream stream;
+  stream << in.rdbuf();
+  auto root = kodama::xml::parse(stream.str(), path, true);
+  const kodama::xml::Element* tree_nodes_model = root.name == "TreeNodesModel" ? &root : nullptr;
+  for (auto& child : root.children)
+    if (child.name == "TreeNodesModel") tree_nodes_model = &child;
+  if (!tree_nodes_model) throw kodama::Error(path + ": no <TreeNodesModel>");
+  for (auto& node : tree_nodes_model->children) {
+    NodeModel model;
+    model.category = node.name;
+    if (auto* id = node.attribute("ID")) model.id = *id;
+    else throw kodama::Error(path + ":" + std::to_string(node.line) + ": node model without ID");
+    for (auto& port : node.children) {
+      PortDefinition definition;
+      if (port.name == "input_port") definition.output = false;
+      else if (port.name == "output_port") definition.output = true, definition.input = false;
+      else if (port.name == "inout_port") definition.output = true;
       else continue;
-      if (auto* nm = p.attr("name")) d.name = *nm;
-      d.type = type_of(p.attr("type") ? *p.attr("type") : "std::string");
-      m.ports.push_back(std::move(d));
+      if (auto* given_name = port.attribute("name")) definition.name = *given_name;
+      definition.type = type_of(port.attribute("type") ? *port.attribute("type") : "std::string");
+      model.ports.push_back(std::move(definition));
     }
-    nodes_[m.id] = std::move(m);
+    nodes_[model.id] = std::move(model);
   }
 }
 
 const NodeModel* Model::find(const std::string& id) const {
-  auto it = nodes_.find(id);
-  return it == nodes_.end() ? nullptr : &it->second;
+  auto found = nodes_.find(id);
+  return found == nodes_.end() ? nullptr : &found->second;
 }
 
-}  // namespace kb
+}  // namespace kodama_bench

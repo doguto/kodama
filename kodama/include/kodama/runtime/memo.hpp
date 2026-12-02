@@ -12,27 +12,27 @@ namespace kodama {
 // pure なリーフの結果キャッシュ。入力スロットのバージョンが変わったときだけ再 tick する。
 class LeafMemo {
  public:
-  void init(const std::vector<std::unique_ptr<Leaf>>& leaves);
+  void initialize(const std::vector<std::unique_ptr<Leaf>>& leaves);
 
-  Status eval(uint32_t l, Leaf& L, Ctx& ctx) {
-    if (!L.pure) return L.tick(ctx);
-    const uint32_t b = off_[l], e = off_[l + 1];
-    bool hit = valid_[l];
-    for (uint32_t k = b; hit && k < e; k++)
-      if (seen_[k] != L.deps[k - b]->version) hit = false;
-    if (hit) return status_[l];
-    Status s = L.tick(ctx);
-    assert(s != Status::Running && "pure leaves must not return Running");
-    for (uint32_t k = b; k < e; k++) seen_[k] = L.deps[k - b]->version;
-    valid_[l] = 1;
-    status_[l] = s;
-    return s;
+  Status evaluate(uint32_t leaf_index, Leaf& leaf, Context& context) {
+    if (!leaf.pure) return leaf.tick(context);
+    const uint32_t begin = offsets_[leaf_index], end = offsets_[leaf_index + 1];
+    bool hit = valid_[leaf_index];
+    for (uint32_t index = begin; hit && index < end; index++)
+      if (seen_[index] != leaf.dependencies[index - begin]->version) hit = false;
+    if (hit) return status_[leaf_index];
+    Status status = leaf.tick(context);
+    assert(status != Status::Running && "pure leaves must not return Running");
+    for (uint32_t index = begin; index < end; index++) seen_[index] = leaf.dependencies[index - begin]->version;
+    valid_[leaf_index] = 1;
+    status_[leaf_index] = status;
+    return status;
   }
 
  private:
   std::vector<uint8_t> valid_;
   std::vector<Status> status_;
-  std::vector<uint32_t> off_;   // リーフ l のバージョンは seen_[off_[l] .. off_[l+1])
+  std::vector<uint32_t> offsets_;   // リーフ leaf_index のバージョンは seen_[offsets_[leaf_index] .. offsets_[leaf_index + 1])
   std::vector<uint32_t> seen_;
 };
 

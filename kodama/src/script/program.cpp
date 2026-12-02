@@ -6,22 +6,22 @@
 
 namespace kodama::script {
 
-SlotKind slot_kind(const SlotBase& s) {
-  const std::type_info& t = *s.type;
-  if (t == typeid(bool)) return SlotKind::Bool;
-  if (t == typeid(int32_t)) return SlotKind::I32;
-  if (t == typeid(int64_t)) return SlotKind::I64;
-  if (t == typeid(uint32_t)) return SlotKind::U32;
-  if (t == typeid(double)) return SlotKind::Double;
-  if (t == typeid(float)) return SlotKind::Float;
-  if (t == typeid(std::string)) return SlotKind::String;
+SlotKind slot_kind(const SlotBase& slot) {
+  const std::type_info& type = *slot.type;
+  if (type == typeid(bool)) return SlotKind::Boolean;
+  if (type == typeid(int32_t)) return SlotKind::Integer32;
+  if (type == typeid(int64_t)) return SlotKind::Integer64;
+  if (type == typeid(uint32_t)) return SlotKind::UnsignedInteger32;
+  if (type == typeid(double)) return SlotKind::Double;
+  if (type == typeid(float)) return SlotKind::Float;
+  if (type == typeid(std::string)) return SlotKind::String;
   return SlotKind::None;
 }
 
-Type type_of(SlotKind k) {
-  switch (k) {
-    case SlotKind::Bool: return Type::Bool;
-    case SlotKind::I32: case SlotKind::I64: case SlotKind::U32: return Type::Int;
+Type type_of(SlotKind kind) {
+  switch (kind) {
+    case SlotKind::Boolean: return Type::Boolean;
+    case SlotKind::Integer32: case SlotKind::Integer64: case SlotKind::UnsignedInteger32: return Type::Integer;
     case SlotKind::Double: case SlotKind::Float: return Type::Double;
     case SlotKind::String: return Type::String;
     case SlotKind::None: return Type::Unknown;
@@ -30,259 +30,259 @@ Type type_of(SlotKind k) {
 }
 
 namespace {
-enum OpCode : uint8_t {
-  ConstI, ConstD, ConstB, ConstS, Load, Store, I2D, I2D2,
-  NegI, NegD, Not,
-  AddI, SubI, MulI, DivI, ModI, AddD, SubD, MulD, DivD,
-  CmpI, CmpD, EqB, NeB, EqS, NeS,
-  JfKeep, JtKeep, JfPop, Jmp, Pop,
+enum OperationCode : uint8_t {
+  ConstantInteger, ConstantDouble, ConstantBoolean, ConstantString, Load, Store, IntegerToDouble, SecondIntegerToDouble,
+  NegateInteger, NegateDouble, Not,
+  AddInteger, SubtractInteger, MultiplyInteger, DivideInteger, ModuloInteger, AddDouble, SubtractDouble, MultiplyDouble, DivideDouble,
+  CompareInteger, CompareDouble, EqualBoolean, NotEqualBoolean, EqualString, NotEqualString,
+  JumpIfFalseKeep, JumpIfTrueKeep, JumpIfFalsePop, Jump, Pop,
 };
-enum Cmp : uint8_t { CLt, CLe, CGt, CGe, CEq, CNe };
+enum Comparison : uint8_t { CompareLess, CompareLessEqual, CompareGreater, CompareGreaterEqual, CompareEqual, CompareNotEqual };
 }  // namespace
 
 struct Compiler {
-  Program& p;
-  const Env& env;
-  Blackboard& bb;
+  Program& program;
+  const Environment& environment;
+  Blackboard& blackboard;
   int depth = 0, max_depth = 0;
 
   void push() { max_depth = std::max(max_depth, ++depth); }
-  Program::Ins& emit(uint8_t op) {
-    p.code_.emplace_back();
-    p.code_.back().op = op;
-    return p.code_.back();
+  Program::Instruction& emit(uint8_t operation) {
+    program.code_.emplace_back();
+    program.code_.back().operation = operation;
+    return program.code_.back();
   }
-  SlotBase* slot(const std::string& name) { return bb.find(name); }
+  SlotBase* slot(const std::string& name) { return blackboard.find(name); }
 
-  void conv(Type from, Type to) {
-    if (from == Type::Int && to == Type::Double) emit(I2D);
+  void convert(Type from, Type to) {
+    if (from == Type::Integer && to == Type::Double) emit(IntegerToDouble);
   }
 
-  Type expr(const Expr& e) {
-    switch (e.op) {
-      case Op::Lit: {
-        auto& in = emit(e.lit == Type::Int ? ConstI : e.lit == Type::Double ? ConstD : e.lit == Type::Bool ? ConstB : ConstS);
-        if (e.lit == Type::Int) in.i = e.i;
-        else if (e.lit == Type::Double) in.d = e.d;
-        else if (e.lit == Type::Bool) in.i = e.b;
+  Type expression(const Expression& node) {
+    switch (node.operation) {
+      case Operation::Literal: {
+        auto& instruction = emit(node.literal_type == Type::Integer ? ConstantInteger : node.literal_type == Type::Double ? ConstantDouble : node.literal_type == Type::Boolean ? ConstantBoolean : ConstantString);
+        if (node.literal_type == Type::Integer) instruction.integer = node.integer;
+        else if (node.literal_type == Type::Double) instruction.number = node.number;
+        else if (node.literal_type == Type::Boolean) instruction.integer = node.boolean;
         else {
-          in.a = static_cast<int32_t>(p.strs_.size());
-          p.strs_.push_back(e.s);
+          instruction.operand = static_cast<int32_t>(program.strings_.size());
+          program.strings_.push_back(node.text);
         }
         push();
-        return e.lit;
+        return node.literal_type;
       }
-      case Op::Var: {
-        SlotBase* s = slot(e.s);
-        auto& in = emit(Load);
-        in.slot = s;
-        in.k = static_cast<uint8_t>(slot_kind(*s));
+      case Operation::Variable: {
+        SlotBase* variable_slot = slot(node.text);
+        auto& instruction = emit(Load);
+        instruction.slot = variable_slot;
+        instruction.kind = static_cast<uint8_t>(slot_kind(*variable_slot));
         bool seen = false;
-        for (auto* r : p.reads_) seen |= r == s;
-        if (!seen) p.reads_.push_back(s);
+        for (auto* read : program.reads_) seen |= read == variable_slot;
+        if (!seen) program.reads_.push_back(variable_slot);
         push();
-        return type_of(slot_kind(*s));
+        return type_of(slot_kind(*variable_slot));
       }
-      case Op::Neg: {
-        Type t = expr(e.kids[0]);
-        emit(t == Type::Int ? NegI : NegD);
-        return t;
+      case Operation::Negate: {
+        Type operand_type = expression(node.children[0]);
+        emit(operand_type == Type::Integer ? NegateInteger : NegateDouble);
+        return operand_type;
       }
-      case Op::Not: expr(e.kids[0]); emit(Not); return Type::Bool;
-      case Op::Add: case Op::Sub: case Op::Mul: case Op::Div: case Op::Mod: {
-        Type r = type_of(e, env);
-        conv(expr(e.kids[0]), r);
-        conv(expr(e.kids[1]), r);
+      case Operation::Not: expression(node.children[0]); emit(Not); return Type::Boolean;
+      case Operation::Add: case Operation::Subtract: case Operation::Multiply: case Operation::Divide: case Operation::Modulo: {
+        Type result_type = type_of(node, environment);
+        convert(expression(node.children[0]), result_type);
+        convert(expression(node.children[1]), result_type);
         depth--;
-        static const uint8_t ints[] = {MulI, DivI, ModI, AddI, SubI};
-        static const uint8_t dbls[] = {MulD, DivD, ModI, AddD, SubD};
-        int k = static_cast<int>(e.op) - static_cast<int>(Op::Mul);
-        emit(r == Type::Int ? ints[k] : dbls[k]);
-        return r;
+        static const uint8_t integer_operations[] = {MultiplyInteger, DivideInteger, ModuloInteger, AddInteger, SubtractInteger};
+        static const uint8_t double_operations[] = {MultiplyDouble, DivideDouble, ModuloInteger, AddDouble, SubtractDouble};
+        int index = static_cast<int>(node.operation) - static_cast<int>(Operation::Multiply);
+        emit(result_type == Type::Integer ? integer_operations[index] : double_operations[index]);
+        return result_type;
       }
-      case Op::Lt: case Op::Le: case Op::Gt: case Op::Ge: case Op::Eq: case Op::Ne: {
-        Type a = type_of(e.kids[0], env), b = type_of(e.kids[1], env);
-        if (e.kids[1].flex) {  // case の値を変数の型の定数にする（検査済み）
-          Expr lit = e.kids[1];
-          lit.flex = false;
-          lit.lit = b = a;
-          if (a == Type::Int) lit.i = std::strtoll(lit.s.c_str(), nullptr, 10);
-          else if (a == Type::Double) lit.d = std::strtod(lit.s.c_str(), nullptr);
-          else if (a == Type::Bool) lit.b = lit.s == "true";
-          Expr cmp = e;
-          cmp.kids[1] = std::move(lit);
-          return expr(cmp);
+      case Operation::Less: case Operation::LessEqual: case Operation::Greater: case Operation::GreaterEqual: case Operation::Equal: case Operation::NotEqual: {
+        Type left = type_of(node.children[0], environment), right = type_of(node.children[1], environment);
+        if (node.children[1].flexible) {  // case の値を変数の型の定数にする（検査済み）
+          Expression literal = node.children[1];
+          literal.flexible = false;
+          literal.literal_type = right = left;
+          if (left == Type::Integer) literal.integer = std::strtoll(literal.text.c_str(), nullptr, 10);
+          else if (left == Type::Double) literal.number = std::strtod(literal.text.c_str(), nullptr);
+          else if (left == Type::Boolean) literal.boolean = literal.text == "true";
+          Expression comparison = node;
+          comparison.children[1] = std::move(literal);
+          return expression(comparison);
         }
-        Type c = (is_numeric(a) && is_numeric(b)) ? ((a == Type::Double || b == Type::Double) ? Type::Double : Type::Int) : a;
-        conv(expr(e.kids[0]), c);
-        conv(expr(e.kids[1]), c);
+        Type comparison_type = (is_numeric(left) && is_numeric(right)) ? ((left == Type::Double || right == Type::Double) ? Type::Double : Type::Integer) : left;
+        convert(expression(node.children[0]), comparison_type);
+        convert(expression(node.children[1]), comparison_type);
         depth--;
-        static const uint8_t cmp[] = {CLt, CLe, CGt, CGe, CEq, CNe};
-        uint8_t k = cmp[static_cast<int>(e.op) - static_cast<int>(Op::Lt)];
-        if (c == Type::Int) emit(CmpI).k = k;
-        else if (c == Type::Double) emit(CmpD).k = k;
-        else if (c == Type::Bool) emit(k == CEq ? EqB : NeB);
-        else emit(k == CEq ? EqS : NeS);
-        return Type::Bool;
+        static const uint8_t comparisons[] = {CompareLess, CompareLessEqual, CompareGreater, CompareGreaterEqual, CompareEqual, CompareNotEqual};
+        uint8_t comparison_kind = comparisons[static_cast<int>(node.operation) - static_cast<int>(Operation::Less)];
+        if (comparison_type == Type::Integer) emit(CompareInteger).kind = comparison_kind;
+        else if (comparison_type == Type::Double) emit(CompareDouble).kind = comparison_kind;
+        else if (comparison_type == Type::Boolean) emit(comparison_kind == CompareEqual ? EqualBoolean : NotEqualBoolean);
+        else emit(comparison_kind == CompareEqual ? EqualString : NotEqualString);
+        return Type::Boolean;
       }
-      case Op::And: case Op::Or: {
-        expr(e.kids[0]);
-        size_t j = p.code_.size();
-        emit(e.op == Op::And ? JfKeep : JtKeep);
+      case Operation::And: case Operation::Or: {
+        expression(node.children[0]);
+        size_t jump = program.code_.size();
+        emit(node.operation == Operation::And ? JumpIfFalseKeep : JumpIfTrueKeep);
         emit(Pop);
         depth--;
-        expr(e.kids[1]);
-        p.code_[j].a = static_cast<int32_t>(p.code_.size());
-        return Type::Bool;
+        expression(node.children[1]);
+        program.code_[jump].operand = static_cast<int32_t>(program.code_.size());
+        return Type::Boolean;
       }
-      case Op::Cond: {
-        Type r = type_of(e, env);
-        expr(e.kids[0]);
-        size_t jf = p.code_.size();
-        emit(JfPop);
+      case Operation::Conditional: {
+        Type result_type = type_of(node, environment);
+        expression(node.children[0]);
+        size_t jump_to_else = program.code_.size();
+        emit(JumpIfFalsePop);
         depth--;
-        conv(expr(e.kids[1]), r);
-        size_t jend = p.code_.size();
-        emit(Jmp);
+        convert(expression(node.children[1]), result_type);
+        size_t jump_to_end = program.code_.size();
+        emit(Jump);
         depth--;
-        p.code_[jf].a = static_cast<int32_t>(p.code_.size());
-        conv(expr(e.kids[2]), r);
-        p.code_[jend].a = static_cast<int32_t>(p.code_.size());
-        return r;
+        program.code_[jump_to_else].operand = static_cast<int32_t>(program.code_.size());
+        convert(expression(node.children[2]), result_type);
+        program.code_[jump_to_end].operand = static_cast<int32_t>(program.code_.size());
+        return result_type;
       }
     }
     return Type::Unknown;
   }
 
-  void stmt(const Stmt& st) {
-    SlotBase* s = slot(st.var);
-    SlotKind k = slot_kind(*s);
-    Type t = type_of(k);
-    if (st.op == Assign::Set) {
-      conv(expr(st.value), t);
+  void statement(const Statement& statement) {
+    SlotBase* variable_slot = slot(statement.variable);
+    SlotKind kind = slot_kind(*variable_slot);
+    Type type = type_of(kind);
+    if (statement.operation == Assign::Set) {
+      convert(expression(statement.value), type);
     } else {
-      auto& ld = emit(Load);
-      ld.slot = s;
-      ld.k = static_cast<uint8_t>(k);
+      auto& load = emit(Load);
+      load.slot = variable_slot;
+      load.kind = static_cast<uint8_t>(kind);
       push();
-      conv(expr(st.value), t);
+      convert(expression(statement.value), type);
       depth--;
-      static const uint8_t ints[] = {0, AddI, SubI, MulI, DivI};
-      static const uint8_t dbls[] = {0, AddD, SubD, MulD, DivD};
-      emit(t == Type::Int ? ints[static_cast<int>(st.op)] : dbls[static_cast<int>(st.op)]);
+      static const uint8_t integer_operations[] = {0, AddInteger, SubtractInteger, MultiplyInteger, DivideInteger};
+      static const uint8_t double_operations[] = {0, AddDouble, SubtractDouble, MultiplyDouble, DivideDouble};
+      emit(type == Type::Integer ? integer_operations[static_cast<int>(statement.operation)] : double_operations[static_cast<int>(statement.operation)]);
     }
-    auto& sto = emit(Store);
-    sto.slot = s;
-    sto.k = static_cast<uint8_t>(k);
+    auto& store = emit(Store);
+    store.slot = variable_slot;
+    store.kind = static_cast<uint8_t>(kind);
     depth--;
   }
 };
 
-Program Program::compile(const Code& code, const Env& env, Blackboard& bb) {
-  Program p;
-  Compiler c{p, env, bb};
-  if (code.condition) c.expr(code.cond);
-  for (auto& st : code.stmts) c.stmt(st);
-  p.stack_.resize(static_cast<size_t>(c.max_depth) + 1);
-  return p;
+Program Program::compile(const Code& code, const Environment& environment, Blackboard& blackboard) {
+  Program program;
+  Compiler compiler{program, environment, blackboard};
+  if (code.is_condition) compiler.expression(code.condition);
+  for (auto& statement : code.statements) compiler.statement(statement);
+  program.stack_.resize(static_cast<size_t>(compiler.max_depth) + 1);
+  return program;
 }
 
 bool Program::test() {
-  exec();
-  return stack_[0].b;
+  execute();
+  return stack_[0].boolean;
 }
-void Program::run() { exec(); }
+void Program::run() { execute(); }
 
 namespace {
 template <class T>
-T& val(SlotBase* s) {
-  return static_cast<Slot<T>*>(s)->value;
+T& slot_value(SlotBase* slot) {
+  return static_cast<Slot<T>*>(slot)->value;
 }
 template <class T, class V>
-void store(SlotBase* s, V v) {
-  T& dst = val<T>(s);
-  T nv = static_cast<T>(v);
-  if (dst != nv) {
-    dst = nv;
-    s->bump();
+void store(SlotBase* slot, V value) {
+  T& destination = slot_value<T>(slot);
+  T new_value = static_cast<T>(value);
+  if (destination != new_value) {
+    destination = new_value;
+    slot->bump();
   }
 }
 template <class T>
-bool cmp(uint8_t k, T a, T b) {
-  switch (k) {
-    case CLt: return a < b;
-    case CLe: return a <= b;
-    case CGt: return a > b;
-    case CGe: return a >= b;
-    case CEq: return a == b;
-    default: return a != b;
+bool compare(uint8_t kind, T left, T right) {
+  switch (kind) {
+    case CompareLess: return left < right;
+    case CompareLessEqual: return left <= right;
+    case CompareGreater: return left > right;
+    case CompareGreaterEqual: return left >= right;
+    case CompareEqual: return left == right;
+    default: return left != right;
   }
 }
 }  // namespace
 
-void Program::exec() {
-  Val* sp = stack_.data();  // 次に積む位置
-  const Ins* code = code_.data();
-  const size_t n = code_.size();
-  for (size_t pc = 0; pc < n; pc++) {
-    const Ins& in = code[pc];
-    switch (in.op) {
-      case ConstI: (sp++)->i = in.i; break;
-      case ConstD: (sp++)->d = in.d; break;
-      case ConstB: (sp++)->b = in.i != 0; break;
-      case ConstS: (sp++)->s = &strs_[static_cast<size_t>(in.a)]; break;
+void Program::execute() {
+  Value* stack_top = stack_.data();  // 次に積む位置
+  const Instruction* code = code_.data();
+  const size_t code_size = code_.size();
+  for (size_t program_counter = 0; program_counter < code_size; program_counter++) {
+    const Instruction& instruction = code[program_counter];
+    switch (instruction.operation) {
+      case ConstantInteger: (stack_top++)->integer = instruction.integer; break;
+      case ConstantDouble: (stack_top++)->number = instruction.number; break;
+      case ConstantBoolean: (stack_top++)->boolean = instruction.integer != 0; break;
+      case ConstantString: (stack_top++)->text = &strings_[static_cast<size_t>(instruction.operand)]; break;
       case Load:
-        switch (static_cast<SlotKind>(in.k)) {
-          case SlotKind::Bool: sp->b = val<bool>(in.slot); break;
-          case SlotKind::I32: sp->i = val<int32_t>(in.slot); break;
-          case SlotKind::I64: sp->i = val<int64_t>(in.slot); break;
-          case SlotKind::U32: sp->i = val<uint32_t>(in.slot); break;
-          case SlotKind::Double: sp->d = val<double>(in.slot); break;
-          case SlotKind::Float: sp->d = val<float>(in.slot); break;
-          case SlotKind::String: sp->s = &val<std::string>(in.slot); break;
+        switch (static_cast<SlotKind>(instruction.kind)) {
+          case SlotKind::Boolean: stack_top->boolean = slot_value<bool>(instruction.slot); break;
+          case SlotKind::Integer32: stack_top->integer = slot_value<int32_t>(instruction.slot); break;
+          case SlotKind::Integer64: stack_top->integer = slot_value<int64_t>(instruction.slot); break;
+          case SlotKind::UnsignedInteger32: stack_top->integer = slot_value<uint32_t>(instruction.slot); break;
+          case SlotKind::Double: stack_top->number = slot_value<double>(instruction.slot); break;
+          case SlotKind::Float: stack_top->number = slot_value<float>(instruction.slot); break;
+          case SlotKind::String: stack_top->text = &slot_value<std::string>(instruction.slot); break;
           case SlotKind::None: break;
         }
-        sp++;
+        stack_top++;
         break;
       case Store: {
-        const Val v = *--sp;
-        switch (static_cast<SlotKind>(in.k)) {
-          case SlotKind::Bool: store<bool>(in.slot, v.b); break;
-          case SlotKind::I32: store<int32_t>(in.slot, v.i); break;
-          case SlotKind::I64: store<int64_t>(in.slot, v.i); break;
-          case SlotKind::U32: store<uint32_t>(in.slot, v.i); break;
-          case SlotKind::Double: store<double>(in.slot, v.d); break;
-          case SlotKind::Float: store<float>(in.slot, v.d); break;
-          case SlotKind::String: store<std::string>(in.slot, *v.s); break;
+        const Value value = *--stack_top;
+        switch (static_cast<SlotKind>(instruction.kind)) {
+          case SlotKind::Boolean: store<bool>(instruction.slot, value.boolean); break;
+          case SlotKind::Integer32: store<int32_t>(instruction.slot, value.integer); break;
+          case SlotKind::Integer64: store<int64_t>(instruction.slot, value.integer); break;
+          case SlotKind::UnsignedInteger32: store<uint32_t>(instruction.slot, value.integer); break;
+          case SlotKind::Double: store<double>(instruction.slot, value.number); break;
+          case SlotKind::Float: store<float>(instruction.slot, value.number); break;
+          case SlotKind::String: store<std::string>(instruction.slot, *value.text); break;
           case SlotKind::None: break;
         }
         break;
       }
-      case I2D: sp[-1].d = static_cast<double>(sp[-1].i); break;
-      case I2D2: sp[-2].d = static_cast<double>(sp[-2].i); break;
-      case NegI: sp[-1].i = -sp[-1].i; break;
-      case NegD: sp[-1].d = -sp[-1].d; break;
-      case Not: sp[-1].b = !sp[-1].b; break;
-      case AddI: sp--; sp[-1].i += sp->i; break;
-      case SubI: sp--; sp[-1].i -= sp->i; break;
-      case MulI: sp--; sp[-1].i *= sp->i; break;
-      case DivI: sp--; sp[-1].i = sp->i ? sp[-1].i / sp->i : 0; break;  // 0 除算は 0
-      case ModI: sp--; sp[-1].i = sp->i ? sp[-1].i % sp->i : 0; break;
-      case AddD: sp--; sp[-1].d += sp->d; break;
-      case SubD: sp--; sp[-1].d -= sp->d; break;
-      case MulD: sp--; sp[-1].d *= sp->d; break;
-      case DivD: sp--; sp[-1].d /= sp->d; break;
-      case CmpI: sp--; sp[-1].b = cmp(in.k, sp[-1].i, sp->i); break;
-      case CmpD: sp--; sp[-1].b = cmp(in.k, sp[-1].d, sp->d); break;
-      case EqB: sp--; sp[-1].b = sp[-1].b == sp->b; break;
-      case NeB: sp--; sp[-1].b = sp[-1].b != sp->b; break;
-      case EqS: sp--; sp[-1].b = *sp[-1].s == *sp->s; break;
-      case NeS: sp--; sp[-1].b = *sp[-1].s != *sp->s; break;
-      case JfKeep: if (!sp[-1].b) pc = static_cast<size_t>(in.a) - 1; break;
-      case JtKeep: if (sp[-1].b) pc = static_cast<size_t>(in.a) - 1; break;
-      case JfPop: if (!(--sp)->b) pc = static_cast<size_t>(in.a) - 1; break;
-      case Jmp: pc = static_cast<size_t>(in.a) - 1; break;
-      case Pop: sp--; break;
+      case IntegerToDouble: stack_top[-1].number = static_cast<double>(stack_top[-1].integer); break;
+      case SecondIntegerToDouble: stack_top[-2].number = static_cast<double>(stack_top[-2].integer); break;
+      case NegateInteger: stack_top[-1].integer = -stack_top[-1].integer; break;
+      case NegateDouble: stack_top[-1].number = -stack_top[-1].number; break;
+      case Not: stack_top[-1].boolean = !stack_top[-1].boolean; break;
+      case AddInteger: stack_top--; stack_top[-1].integer += stack_top->integer; break;
+      case SubtractInteger: stack_top--; stack_top[-1].integer -= stack_top->integer; break;
+      case MultiplyInteger: stack_top--; stack_top[-1].integer *= stack_top->integer; break;
+      case DivideInteger: stack_top--; stack_top[-1].integer = stack_top->integer ? stack_top[-1].integer / stack_top->integer : 0; break;  // 0 除算は 0
+      case ModuloInteger: stack_top--; stack_top[-1].integer = stack_top->integer ? stack_top[-1].integer % stack_top->integer : 0; break;
+      case AddDouble: stack_top--; stack_top[-1].number += stack_top->number; break;
+      case SubtractDouble: stack_top--; stack_top[-1].number -= stack_top->number; break;
+      case MultiplyDouble: stack_top--; stack_top[-1].number *= stack_top->number; break;
+      case DivideDouble: stack_top--; stack_top[-1].number /= stack_top->number; break;
+      case CompareInteger: stack_top--; stack_top[-1].boolean = compare(instruction.kind, stack_top[-1].integer, stack_top->integer); break;
+      case CompareDouble: stack_top--; stack_top[-1].boolean = compare(instruction.kind, stack_top[-1].number, stack_top->number); break;
+      case EqualBoolean: stack_top--; stack_top[-1].boolean = stack_top[-1].boolean == stack_top->boolean; break;
+      case NotEqualBoolean: stack_top--; stack_top[-1].boolean = stack_top[-1].boolean != stack_top->boolean; break;
+      case EqualString: stack_top--; stack_top[-1].boolean = *stack_top[-1].text == *stack_top->text; break;
+      case NotEqualString: stack_top--; stack_top[-1].boolean = *stack_top[-1].text != *stack_top->text; break;
+      case JumpIfFalseKeep: if (!stack_top[-1].boolean) program_counter = static_cast<size_t>(instruction.operand) - 1; break;
+      case JumpIfTrueKeep: if (stack_top[-1].boolean) program_counter = static_cast<size_t>(instruction.operand) - 1; break;
+      case JumpIfFalsePop: if (!(--stack_top)->boolean) program_counter = static_cast<size_t>(instruction.operand) - 1; break;
+      case Jump: program_counter = static_cast<size_t>(instruction.operand) - 1; break;
+      case Pop: stack_top--; break;
     }
   }
 }

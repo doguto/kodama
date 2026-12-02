@@ -2,19 +2,19 @@
 
 namespace kodama {
 
-bool Waker::sleep(std::chrono::microseconds d) {
-  std::unique_lock lk(mu_);
-  bool r = cv_.wait_for(lk, d, [&] { return woken_; });
+bool Waker::sleep(std::chrono::microseconds duration) {
+  std::unique_lock lock(mutex_);
+  bool woken = condition_.wait_for(lock, duration, [&] { return woken_; });
   woken_ = false;
-  return r;
+  return woken;
 }
 
 void Waker::wake() {
   {
-    std::lock_guard lk(mu_);
+    std::lock_guard lock(mutex_);
     woken_ = true;
   }
-  cv_.notify_one();
+  condition_.notify_one();
 }
 
 }  // namespace kodama

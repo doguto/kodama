@@ -2,8 +2,8 @@
 
 namespace kodama {
 
-const char* kind_name(Kind k) {
-  switch (k) {
+const char* kind_name(Kind kind) {
+  switch (kind) {
     case Kind::Sequence: return "Sequence";
     case Kind::SequenceWithMemory: return "SequenceWithMemory";
     case Kind::ReactiveSequence: return "ReactiveSequence";

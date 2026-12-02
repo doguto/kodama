@@ -18,48 +18,52 @@
 
 namespace kodama {
 
-// TreeDef の実行インスタンス。リーフを生成（ポートをブラックボードに対して解決）し、
+// TreeDefinition の実行インスタンス。リーフを生成（ポートをブラックボードに対して解決）し、
 // ランタイムの各部品を結び付ける。tick() は tick スレッドから、post() / wake() は
 // 他スレッドから呼ぶ。
 class Tree {
  public:
-  Tree(std::shared_ptr<const TreeDef> def, const Registry& registry,
-       std::shared_ptr<Blackboard> bb = std::make_shared<Blackboard>());
+  Tree(std::shared_ptr<const TreeDefinition> definition, const Registry& registry,
+       std::shared_ptr<Blackboard> blackboard = std::make_shared<Blackboard>());
   Tree(const Tree&) = delete;
   Tree& operator=(const Tree&) = delete;
 
   // --- tick スレッド
   Status tick() {
-    inbox_.drain(*bb_);
-    ctx_.new_tick();
-    return exec_->tick();
+    inbox_.drain(*blackboard_);
+    context_.new_tick();
+    return executor_->tick();
   }
-  void halt() { exec_->halt(); }
-  bool sleep(std::chrono::microseconds d) { return waker_.sleep(d); }  // 起こされたら true
+
+  void halt() { executor_->halt(); }
+
+  bool sleep(std::chrono::microseconds duration) {
+    return waker_.sleep(duration);
+  }  // 起こされたら true
 
   // --- 任意のスレッド
   void wake() { waker_.wake(); }
-  void post(Inbox::Fn f) { inbox_.post(std::move(f)); }  // 次の tick の開始時に適用される
+  void post(Inbox::Function function) { inbox_.post(std::move(function)); }  // 次の tick の開始時に適用される
 
   // --- 状態確認
-  Blackboard& blackboard() { return *bb_; }
-  const TreeDef& definition() const { return *def_; }
-  size_t size() const { return def_->size(); }
-  const std::vector<std::string>& names() const { return def_->names; }
-  Status status(uint32_t i) const { return exec_->state().status[i]; }
-  const std::vector<uint32_t>& running_path() const { return exec_->running_path(); }
-  void set_tracer(Tracer* t) { exec_->set_tracer(t); }
+  Blackboard& blackboard() { return *blackboard_; }
+  const TreeDefinition& definition() const { return *definition_; }
+  size_t size() const { return definition_->size(); }
+  const std::vector<std::string>& names() const { return definition_->names; }
+  Status status(uint32_t index) const { return executor_->state().status[index]; }
+  const std::vector<uint32_t>& running_path() const { return executor_->running_path(); }
+  void set_tracer(Tracer* tracer) { executor_->set_tracer(tracer); }
   // 時刻の取得を差し替える。Delay・Timeout・葉の ctx.now() がこれを使う
-  void set_clock(Ctx::ClockFn f, void* arg) { ctx_.set_clock(f, arg); }
+  void set_clock(Context::ClockFunction function, void* argument) { context_.set_clock(function, argument); }
 
  private:
   // 宣言順 = 構築順
-  std::shared_ptr<const TreeDef> def_;
-  std::shared_ptr<Blackboard> bb_;
+  std::shared_ptr<const TreeDefinition> definition_;
+  std::shared_ptr<Blackboard> blackboard_;
   std::vector<std::unique_ptr<Leaf>> leaves_;
-  Invalidation inv_;
-  Ctx ctx_;
-  std::unique_ptr<Executor> exec_;
+  Invalidation invalidation_;
+  Context context_;
+  std::unique_ptr<Executor> executor_;
   Inbox inbox_;
   Waker waker_;
 };

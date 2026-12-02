@@ -4,45 +4,45 @@
 
 using namespace test;
 
-struct Pos { double x, y; };
+struct Position { double value, y; };
 template <>
-struct kodama::Parse<Pos> {
-  static Pos from(std::string_view s) {
-    auto p = s.find(';');
-    return { parse_value<double>(s.substr(0, p)), parse_value<double>(s.substr(p + 1)) };
+struct kodama::Parse<Position> {
+  static Position from(std::string_view text) {
+    auto comma = text.find(';');
+    return { parse_value<double>(text.substr(0, comma)), parse_value<double>(text.substr(comma + 1)) };
   }
 };
 
 struct Add : Leaf {
-  In<int> a, b2;
+  In<int> left, right;
   Out<int> out;
-  Add(Binder& b) : a(b.in<int>("a")), b2(b.in<int>("b", 0)), out(b.out<int>("out")) {}
-  Status tick(Ctx&) override { out.set(*a + *b2); return Status::Success; }
+  Add(Binder& binder) : left(binder.in<int>("a")), right(binder.in<int>("b", 0)), out(binder.out<int>("out")) {}
+  Status tick(Context&) override { out.set(*left + *right); return Status::Success; }
 };
-struct ReadPos : Leaf {
-  In<Pos> p;
-  ReadPos(Binder& b) : p(b.in<Pos>("p")) {}
-  Status tick(Ctx&) override { return p->x == 1.5 && p->y == -2 ? Status::Success : Status::Failure; }
+struct ReadPosition : Leaf {
+  In<Position> position;
+  ReadPosition(Binder& binder) : position(binder.in<Position>("p")) {}
+  Status tick(Context&) override { return position->value == 1.5 && position->y == -2 ? Status::Success : Status::Failure; }
 };
-struct ReadStr : Leaf {
-  In<std::string> s;
-  ReadStr(Binder& b) : s(b.in<std::string>("s")) {}
-  Status tick(Ctx&) override { return *s == "hello world" ? Status::Success : Status::Failure; }
+struct ReadString : Leaf {
+  In<std::string> text;
+  ReadString(Binder& binder) : text(binder.in<std::string>("s")) {}
+  Status tick(Context&) override { return *text == "hello world" ? Status::Success : Status::Failure; }
 };
 
-static std::unique_ptr<Tree> one_leaf(const Registry& R, const std::string& type, Attrs attrs,
-                                      std::shared_ptr<Blackboard> bb = std::make_shared<Blackboard>()) {
-  TreeBuilder b;
-  b.leaf(type, std::move(attrs));
-  return std::make_unique<Tree>(b.build(), R, bb);
+static std::unique_ptr<Tree> one_leaf(const Registry& registry, const std::string& type, Attributes attributes,
+                                      std::shared_ptr<Blackboard> blackboard = std::make_shared<Blackboard>()) {
+  TreeBuilder builder;
+  builder.leaf(type, std::move(attributes));
+  return std::make_unique<Tree>(builder.build(), registry, blackboard);
 }
 
 int main() {
-  Registry R;
-  R.add<Add>("Add");
-  R.add<ReadPos>("ReadPos");
-  R.add<ReadStr>("ReadStr");
-  R.add<IsPositive>("IsPositive");
+  Registry registry;
+  registry.add<Add>("Add");
+  registry.add<ReadPosition>("ReadPosition");
+  registry.add<ReadString>("ReadString");
+  registry.add<IsPositive>("IsPositive");
 
   // parse_value
   {
@@ -55,78 +55,78 @@ int main() {
   }
   // スロット: 型付き・バージョン付きで、同じキーなら同じスロット
   {
-    Blackboard bb;
-    bb.set("k", 1);
-    auto* s = bb.slot<int>("k");
-    CHECK(s == bb.slot<int>("k"));
-    uint32_t v = s->version;
-    bb.set("k", 2);
-    CHECK(s->value == 2 && s->version == v + 1);
-    CHECK_THROWS(bb.slot<double>("k"));  // 型の不一致
-    CHECK(bb.has("k") && !bb.has("nope"));
+    Blackboard blackboard;
+    blackboard.set("k", 1);
+    auto* slot = blackboard.slot<int>("k");
+    CHECK(slot == blackboard.slot<int>("k"));
+    uint32_t version = slot->version;
+    blackboard.set("k", 2);
+    CHECK(slot->value == 2 && slot->version == version + 1);
+    CHECK_THROWS(blackboard.slot<double>("k"));  // 型の不一致
+    CHECK(blackboard.has("k") && !blackboard.has("nope"));
   }
   // リテラル / {key} / デフォルト値 / 出力 / 独自型
   {
-    auto bb = std::make_shared<Blackboard>();
-    bb->set("a", 40);
-    TreeBuilder b;
-    b.begin(Kind::Sequence);
-    b.leaf("Add", { { "a", "{a}" }, { "b", "2" }, { "out", "{r}" } });
-    b.leaf("Add", { { "a", "{r}" }, { "out", "{r2}" } });  // b はデフォルトの 0
-    b.leaf("ReadPos", { { "p", "1.5;-2" } });
-    b.leaf("ReadStr", { { "s", "hello world" } });
-    b.end();
-    Tree t(b.build(), R, bb);
-    CHECK(t.tick() == Status::Success);
-    CHECK(bb->get<int>("r") == 42);
-    CHECK(bb->get<int>("r2") == 42);
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("a", 40);
+    TreeBuilder builder;
+    builder.begin(Kind::Sequence);
+    builder.leaf("Add", { { "a", "{a}" }, { "b", "2" }, { "out", "{r}" } });
+    builder.leaf("Add", { { "a", "{r}" }, { "out", "{r2}" } });  // b はデフォルトの 0
+    builder.leaf("ReadPosition", { { "p", "1.5;-2" } });
+    builder.leaf("ReadString", { { "s", "hello world" } });
+    builder.end();
+    Tree tree(builder.build(), registry, blackboard);
+    CHECK(tree.tick() == Status::Success);
+    CHECK(blackboard->get<int>("r") == 42);
+    CHECK(blackboard->get<int>("r2") == 42);
   }
   // インスタンス化時のエラー。メッセージにノード名を含む
   {
-    auto bb = std::make_shared<Blackboard>();
-    bb->set("a", 1.0);
-    CHECK_THROWS(one_leaf(R, "Add", { { "a", "{a}" }, { "out", "{o}" } }, bb));  // double のスロットを int として読む
-    CHECK_THROWS(one_leaf(R, "Add", { { "a", "x1" }, { "out", "{o}" } }));        // 不正なリテラル
-    CHECK_THROWS(one_leaf(R, "Add", { { "out", "{o}" } }));                       // 入力がなくデフォルトもない
-    CHECK_THROWS(one_leaf(R, "Add", { { "a", "1" }, { "out", "o" } }));           // 出力は {key} でなければならない
-    CHECK_THROWS(one_leaf(R, "Nope", {}));                                        // 未知の型
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("a", 1.0);
+    CHECK_THROWS(one_leaf(registry, "Add", { { "a", "{a}" }, { "out", "{o}" } }, blackboard));  // double のスロットを int として読む
+    CHECK_THROWS(one_leaf(registry, "Add", { { "a", "x1" }, { "out", "{o}" } }));        // 不正なリテラル
+    CHECK_THROWS(one_leaf(registry, "Add", { { "out", "{o}" } }));                       // 入力がなくデフォルトもない
+    CHECK_THROWS(one_leaf(registry, "Add", { { "a", "1" }, { "out", "o" } }));           // 出力は {key} でなければならない
+    CHECK_THROWS(one_leaf(registry, "Nope", {}));                                        // 未知の型
     try {
-      TreeBuilder b;
-      b.leaf("Add", { { "a", "x1" }, { "out", "{o}" } }, "my_add");
-      Tree t(b.build(), R);
+      TreeBuilder builder;
+      builder.leaf("Add", { { "a", "x1" }, { "out", "{o}" } }, "my_add");
+      Tree tree(builder.build(), registry);
       CHECK(false);
-    } catch (const Error& e) {
-      CHECK(std::string(e.what()).find("my_add") != std::string::npos);
+    } catch (const Error& error) {
+      CHECK(std::string(error.what()).find("my_add") != std::string::npos);
     }
   }
   // 1つの定義から、別々のブラックボード上に2つのインスタンスを作る
   {
-    TreeBuilder b;
-    b.leaf("Add", { { "a", "{a}" }, { "b", "1" }, { "out", "{r}" } });
-    auto def = b.build();
-    auto bb1 = std::make_shared<Blackboard>(), bb2 = std::make_shared<Blackboard>();
-    bb1->set("a", 10);
-    bb2->set("a", 20);
-    Tree t1(def, R, bb1), t2(def, R, bb2);
-    t1.tick();
-    t2.tick();
-    CHECK(bb1->get<int>("r") == 11 && bb2->get<int>("r") == 21);
+    TreeBuilder builder;
+    builder.leaf("Add", { { "a", "{a}" }, { "b", "1" }, { "out", "{r}" } });
+    auto definition = builder.build();
+    auto first_blackboard = std::make_shared<Blackboard>(), second_blackboard = std::make_shared<Blackboard>();
+    first_blackboard->set("a", 10);
+    second_blackboard->set("a", 20);
+    Tree first_tree(definition, registry, first_blackboard), second_tree(definition, registry, second_blackboard);
+    first_tree.tick();
+    second_tree.tick();
+    CHECK(first_blackboard->get<int>("r") == 11 && second_blackboard->get<int>("r") == 21);
   }
   // ツリーを破棄すると、共有ブラックボードから watcher の登録が解除される
   {
-    auto bb = std::make_shared<Blackboard>();
-    bb->set("x", 1);
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("x", 1);
     {
-      TreeBuilder b;
-      b.begin(Kind::ReactiveSequence);
-      b.leaf("IsPositive", { { "x", "{x}" } });
-      b.leaf("IsPositive", { { "x", "1" } });
-      b.end();
-      Tree t(b.build(), R, bb);
-      CHECK(bb->slot<int>("x")->watchers.size() == 1);
+      TreeBuilder builder;
+      builder.begin(Kind::ReactiveSequence);
+      builder.leaf("IsPositive", { { "x", "{x}" } });
+      builder.leaf("IsPositive", { { "x", "1" } });
+      builder.end();
+      Tree tree(builder.build(), registry, blackboard);
+      CHECK(blackboard->slot<int>("x")->watchers.size() == 1);
     }
-    CHECK(bb->slot<int>("x")->watchers.empty());
-    bb->set("x", 2);  // 解放済みメモリに触れてはならない (ASan)
+    CHECK(blackboard->slot<int>("x")->watchers.empty());
+    blackboard->set("x", 2);  // 解放済みメモリに触れてはならない (ASan)
   }
   return report();
 }

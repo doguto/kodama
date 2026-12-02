@@ -13,21 +13,21 @@ template <typename T>
 struct Parse;  // 独自型は特殊化して static T from(std::string_view) を定義する
 
 template <typename T>
-T parse_value(std::string_view s) {
+T parse_value(std::string_view text) {
   if constexpr (std::is_same_v<T, std::string>) {
-    return std::string(s);
+    return std::string(text);
   } else if constexpr (std::is_same_v<T, bool>) {
-    if (s == "true" || s == "1") return true;
-    if (s == "false" || s == "0") return false;
-    throw Error("cannot parse bool: " + std::string(s));
+    if (text == "true" || text == "1") return true;
+    if (text == "false" || text == "0") return false;
+    throw Error("cannot parse bool: " + std::string(text));
   } else if constexpr (std::is_arithmetic_v<T>) {
-    T v{};
-    auto r = std::from_chars(s.data(), s.data() + s.size(), v);
-    if (r.ec != std::errc{} || r.ptr != s.data() + s.size())
-      throw Error("cannot parse number: " + std::string(s));
-    return v;
+    T value{};
+    auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size())
+      throw Error("cannot parse number: " + std::string(text));
+    return value;
   } else {
-    return Parse<T>::from(s);
+    return Parse<T>::from(text);
   }
 }
 

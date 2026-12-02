@@ -4,32 +4,32 @@
 
 namespace kodama {
 
-void Invalidation::init(const TreeDef& def, const std::vector<std::unique_ptr<Leaf>>& leaves) {
+void Invalidation::initialize(const TreeDefinition& definition, const std::vector<std::unique_ptr<Leaf>>& leaves) {
   unregister();
-  const uint32_t N = (uint32_t)def.size();
-  dirty_.assign(N, 1);
-  prefix_end_.assign(N, 0);
-  for (uint32_t i = 0; i < N; i++) {
-    if (!is_reactive(def.nodes[i].kind)) continue;
-    uint32_t c = def.first_child(i);
-    while (c < def.nodes[i].end && def.nodes[c].kind == Kind::Leaf && leaves[def.nodes[c].leaf]->pure) {
-      for (SlotBase* slot : leaves[def.nodes[c].leaf]->deps) {
-        auto& w = slot->watchers;
-        if (std::find(w.begin(), w.end(), &dirty_[i]) == w.end()) {
-          w.push_back(&dirty_[i]);
-          registered_.emplace_back(slot, &dirty_[i]);
+  const uint32_t node_count = (uint32_t)definition.size();
+  dirty_.assign(node_count, 1);
+  prefix_end_.assign(node_count, 0);
+  for (uint32_t index = 0; index < node_count; index++) {
+    if (!is_reactive(definition.nodes[index].kind)) continue;
+    uint32_t child = definition.first_child(index);
+    while (child < definition.nodes[index].end && definition.nodes[child].kind == Kind::Leaf && leaves[definition.nodes[child].leaf]->pure) {
+      for (SlotBase* slot : leaves[definition.nodes[child].leaf]->dependencies) {
+        auto& watchers = slot->watchers;
+        if (std::find(watchers.begin(), watchers.end(), &dirty_[index]) == watchers.end()) {
+          watchers.push_back(&dirty_[index]);
+          registered_.emplace_back(slot, &dirty_[index]);
         }
       }
-      c = def.next_sibling(c);
+      child = definition.next_sibling(child);
     }
-    prefix_end_[i] = c;
+    prefix_end_[index] = child;
   }
 }
 
 void Invalidation::unregister() {
   for (auto& [slot, flag] : registered_) {
-    auto& w = slot->watchers;
-    w.erase(std::remove(w.begin(), w.end(), flag), w.end());
+    auto& watchers = slot->watchers;
+    watchers.erase(std::remove(watchers.begin(), watchers.end(), flag), watchers.end());
   }
   registered_.clear();
 }

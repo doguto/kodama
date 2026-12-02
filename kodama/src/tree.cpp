@@ -14,144 +14,144 @@ namespace {
 // リーフのコンストラクタに渡す Binder は、リーフ本体が生成される前に
 // 入力スロットと pure かどうかをここへ記録する。
 struct Staging final : Leaf {
-  Status tick(Ctx&) override { return Status::Failure; }
+  Status tick(Context&) override { return Status::Failure; }
 };
 
 struct ScriptLeaf final : Leaf {
-  script::Program p;
-  explicit ScriptLeaf(script::Program prog) : p(std::move(prog)) {}
-  Status tick(Ctx&) override {
-    p.run();
+  script::Program program_;
+  explicit ScriptLeaf(script::Program program) : program_(std::move(program)) {}
+  Status tick(Context&) override {
+    program_.run();
     return Status::Success;
   }
 };
 
 struct ConditionLeaf final : Leaf {
-  script::Program p;
-  explicit ConditionLeaf(script::Program prog) : p(std::move(prog)) {
+  script::Program program_;
+  explicit ConditionLeaf(script::Program program) : program_(std::move(program)) {
     pure = true;
-    deps = p.reads();
+    dependencies = program_.reads();
   }
-  Status tick(Ctx&) override { return p.test() ? Status::Success : Status::Failure; }
+  Status tick(Context&) override { return program_.test() ? Status::Success : Status::Failure; }
 };
 
 using script::Type;
 
-SlotBase* make_slot(Blackboard& bb, const std::string& key, Type t) {
-  switch (t) {
-    case Type::Int: return bb.slot<int64_t>(key);
-    case Type::Double: return bb.slot<double>(key);
-    case Type::Bool: return bb.slot<bool>(key);
-    case Type::String: return bb.slot<std::string>(key);
+SlotBase* make_slot(Blackboard& blackboard, const std::string& key, Type type) {
+  switch (type) {
+    case Type::Integer: return blackboard.slot<int64_t>(key);
+    case Type::Double: return blackboard.slot<double>(key);
+    case Type::Boolean: return blackboard.slot<bool>(key);
+    case Type::String: return blackboard.slot<std::string>(key);
     case Type::Unknown: break;
   }
   return nullptr;
 }
 
-void set_init(SlotBase* s, const VarDecl& v) {
-  const std::string& x = v.init;
-  auto bad = [&] { throw Error("<Var " + v.name + ">: bad init value '" + x + "'"); };
-  switch (script::slot_kind(*s)) {
-    case script::SlotKind::Bool:
-      if (x != "true" && x != "false") bad();
-      static_cast<Slot<bool>*>(s)->value = x == "true";
+void set_initial_value(SlotBase* slot, const VariableDeclaration& declaration) {
+  const std::string& text = declaration.initial_value;
+  auto bad = [&] { throw Error("<Variable " + declaration.name + ">: bad initial value '" + text + "'"); };
+  switch (script::slot_kind(*slot)) {
+    case script::SlotKind::Boolean:
+      if (text != "true" && text != "false") bad();
+      static_cast<Slot<bool>*>(slot)->value = text == "true";
       break;
-    case script::SlotKind::I32: static_cast<Slot<int32_t>*>(s)->value = parse_value<int32_t>(x); break;
-    case script::SlotKind::I64: static_cast<Slot<int64_t>*>(s)->value = parse_value<int64_t>(x); break;
-    case script::SlotKind::U32: static_cast<Slot<uint32_t>*>(s)->value = parse_value<uint32_t>(x); break;
-    case script::SlotKind::Double: static_cast<Slot<double>*>(s)->value = parse_value<double>(x); break;
-    case script::SlotKind::Float: static_cast<Slot<float>*>(s)->value = parse_value<float>(x); break;
-    case script::SlotKind::String: static_cast<Slot<std::string>*>(s)->value = x; break;
+    case script::SlotKind::Integer32: static_cast<Slot<int32_t>*>(slot)->value = parse_value<int32_t>(text); break;
+    case script::SlotKind::Integer64: static_cast<Slot<int64_t>*>(slot)->value = parse_value<int64_t>(text); break;
+    case script::SlotKind::UnsignedInteger32: static_cast<Slot<uint32_t>*>(slot)->value = parse_value<uint32_t>(text); break;
+    case script::SlotKind::Double: static_cast<Slot<double>*>(slot)->value = parse_value<double>(text); break;
+    case script::SlotKind::Float: static_cast<Slot<float>*>(slot)->value = parse_value<float>(text); break;
+    case script::SlotKind::String: static_cast<Slot<std::string>*>(slot)->value = text; break;
     case script::SlotKind::None: bad();
   }
 }
 
 // スクリプトの変数の型を決めてスロットを用意し、各スクリプトをコンパイルする
-void bind_scripts(const TreeDef& def, Blackboard& bb, std::vector<std::unique_ptr<Leaf>>& leaves) {
+void bind_scripts(const TreeDefinition& definition, Blackboard& blackboard, std::vector<std::unique_ptr<Leaf>>& leaves) {
   std::vector<const script::Code*> codes;
-  for (auto& l : def.leaves)
-    if (l.code) codes.push_back(l.code.get());
-  if (codes.empty() && def.vars.empty()) return;
+  for (auto& leaf : definition.leaves)
+    if (leaf.code) codes.push_back(leaf.code.get());
+  if (codes.empty() && definition.variables.empty()) return;
 
-  // 既存スロット（葉のポート・事前の set）と <Var> 宣言を、型の決まった種にする
-  script::Env env;
+  // 既存スロット（葉のポート・事前の set）と <Variable> 宣言を、型の決まった種にする
+  script::Environment environment;
   auto seed = [&](const std::string& name) {
-    if (env.count(name)) return;
-    if (SlotBase* s = bb.find(name)) {
-      Type t = script::type_of(script::slot_kind(*s));
-      if (t == Type::Unknown) throw Error("blackboard key '" + name + "' has a type scripts cannot use");
-      env[name] = {t, true};
+    if (environment.count(name)) return;
+    if (SlotBase* slot = blackboard.find(name)) {
+      Type type = script::type_of(script::slot_kind(*slot));
+      if (type == Type::Unknown) throw Error("blackboard key '" + name + "' has a type scripts cannot use");
+      environment[name] = {type, true};
     }
   };
-  for (auto& v : def.vars) {
-    seed(v.name);
-    auto it = env.find(v.name);
-    if (it != env.end() && it->second.type != v.type)
-      throw Error("<Var " + v.name + "> is declared " + script::type_name(v.type) + " but the blackboard key is " +
-                  script::type_name(it->second.type));
-    env[v.name] = {v.type, true};
+  for (auto& declaration : definition.variables) {
+    seed(declaration.name);
+    auto found = environment.find(declaration.name);
+    if (found != environment.end() && found->second.type != declaration.type)
+      throw Error("<Variable " + declaration.name + "> is declared " + script::type_name(declaration.type) + " but the blackboard key is " +
+                  script::type_name(found->second.type));
+    environment[declaration.name] = {declaration.type, true};
   }
-  for (auto* c : codes) script::collect_vars(*c, seed);
-  script::infer(codes, env, true);
+  for (auto* code : codes) script::collect_variables(*code, seed);
+  script::infer(codes, environment, true);
 
-  for (auto& [name, vi] : env)
-    if (!bb.find(name)) make_slot(bb, name, vi.type);
-  for (auto& v : def.vars) {
-    SlotBase* s = bb.find(v.name);
-    if (v.has_init && s->version == 0) set_init(s, v);
+  for (auto& [name, variable] : environment)
+    if (!blackboard.find(name)) make_slot(blackboard, name, variable.type);
+  for (auto& declaration : definition.variables) {
+    SlotBase* slot = blackboard.find(declaration.name);
+    if (declaration.has_initial_value && slot->version == 0) set_initial_value(slot, declaration);
   }
-  for (size_t i = 0; i < def.leaves.size(); i++) {
-    const auto* c = def.leaves[i].code.get();
-    if (!c) continue;
-    auto prog = script::Program::compile(*c, env, bb);
-    if (c->condition) leaves[i] = std::make_unique<ConditionLeaf>(std::move(prog));
-    else leaves[i] = std::make_unique<ScriptLeaf>(std::move(prog));
+  for (size_t leaf_index = 0; leaf_index < definition.leaves.size(); leaf_index++) {
+    const auto* code = definition.leaves[leaf_index].code.get();
+    if (!code) continue;
+    auto program = script::Program::compile(*code, environment, blackboard);
+    if (code->is_condition) leaves[leaf_index] = std::make_unique<ConditionLeaf>(std::move(program));
+    else leaves[leaf_index] = std::make_unique<ScriptLeaf>(std::move(program));
   }
 }
 }  // namespace
 
-Tree::Tree(std::shared_ptr<const TreeDef> def, const Registry& registry, std::shared_ptr<Blackboard> bb)
-    : def_(std::move(def)), bb_(std::move(bb)) {
-  if (!def_) throw Error("null tree definition");
-  leaves_.resize(def_->leaves.size());
+Tree::Tree(std::shared_ptr<const TreeDefinition> definition, const Registry& registry, std::shared_ptr<Blackboard> blackboard)
+    : definition_(std::move(definition)), blackboard_(std::move(blackboard)) {
+  if (!definition_) throw Error("null tree definition");
+  leaves_.resize(definition_->leaves.size());
   // 葉を持つノード（Leaf・Precondition・Switch・Decorator）
-  std::vector<uint32_t> owner(def_->leaves.size(), 0);
-  for (uint32_t i = 0; i < def_->size(); i++) {
-    const Node& n = def_->nodes[i];
-    const uint32_t count = n.kind == Kind::Switch ? (uint32_t)n.param
-                           : (n.kind == Kind::Leaf || n.kind == Kind::Precondition || n.kind == Kind::Decorator) ? 1 : 0;
-    for (uint32_t k = 0; k < count; k++) owner[n.leaf + k] = i;
+  std::vector<uint32_t> owner(definition_->leaves.size(), 0);
+  for (uint32_t node_index = 0; node_index < definition_->size(); node_index++) {
+    const Node& node = definition_->nodes[node_index];
+    const uint32_t count = node.kind == Kind::Switch ? (uint32_t)node.parameter
+                           : (node.kind == Kind::Leaf || node.kind == Kind::Precondition || node.kind == Kind::Decorator) ? 1 : 0;
+    for (uint32_t offset = 0; offset < count; offset++) owner[node.leaf + offset] = node_index;
   }
   // 1. 登録された葉（ポートのスロットが作られる）
-  for (uint32_t l = 0; l < def_->leaves.size(); l++) {
-    const uint32_t i = owner[l];
-    const Node& n = def_->nodes[i];
-    const LeafSpec& spec = def_->leaves[l];
-    if (spec.code) continue;
-    const auto* make = registry.find(spec.type);
-    if (!make) make = builtin_registry().find(spec.type);
-    if (!make) throw Error(def_->names[i] + ": unknown node type '" + spec.type + "'");
+  for (uint32_t leaf_index = 0; leaf_index < definition_->leaves.size(); leaf_index++) {
+    const uint32_t node_index = owner[leaf_index];
+    const Node& node = definition_->nodes[node_index];
+    const LeafSpecification& specification = definition_->leaves[leaf_index];
+    if (specification.code) continue;
+    const auto* make = registry.find(specification.type);
+    if (!make) make = builtin_registry().find(specification.type);
+    if (!make) throw Error(definition_->names[node_index] + ": unknown node type '" + specification.type + "'");
     Staging staging;
-    Binder b(*bb_, spec.attrs, &staging);
+    Binder binder(*blackboard_, specification.attributes, &staging);
     std::unique_ptr<Leaf> leaf;
     try {
-      leaf = (*make)(b);
-    } catch (const Error& e) {
-      throw Error(def_->names[i] + ": " + e.what());
+      leaf = (*make)(binder);
+    } catch (const Error& error) {
+      throw Error(definition_->names[node_index] + ": " + error.what());
     }
-    const bool deco = dynamic_cast<Decorator*>(leaf.get()) != nullptr;
-    if (n.kind == Kind::Decorator && !deco)
-      throw Error(def_->names[i] + ": '" + spec.type + "' is a leaf and cannot have a child");
-    if (n.kind != Kind::Decorator && deco)
-      throw Error(def_->names[i] + ": '" + spec.type + "' is a decorator and needs exactly one child");
-    leaf->deps = std::move(staging.deps);
-    leaf->pure = !deco && (leaf->pure || staging.pure);
-    leaves_[l] = std::move(leaf);
+    const bool is_decorator_leaf = dynamic_cast<Decorator*>(leaf.get()) != nullptr;
+    if (node.kind == Kind::Decorator && !is_decorator_leaf)
+      throw Error(definition_->names[node_index] + ": '" + specification.type + "' is a leaf and cannot have a child");
+    if (node.kind != Kind::Decorator && is_decorator_leaf)
+      throw Error(definition_->names[node_index] + ": '" + specification.type + "' is a decorator and needs exactly one child");
+    leaf->dependencies = std::move(staging.dependencies);
+    leaf->pure = !is_decorator_leaf && (leaf->pure || staging.pure);
+    leaves_[leaf_index] = std::move(leaf);
   }
   // 2. スクリプト（ポートの型も含めて型検査してからコンパイル）
-  bind_scripts(*def_, *bb_, leaves_);
-  inv_.init(*def_, leaves_);
-  exec_ = std::make_unique<Executor>(*def_, leaves_, inv_, ctx_);
+  bind_scripts(*definition_, *blackboard_, leaves_);
+  invalidation_.initialize(*definition_, leaves_);
+  executor_ = std::make_unique<Executor>(*definition_, leaves_, invalidation_, context_);
 }
 
 }  // namespace kodama

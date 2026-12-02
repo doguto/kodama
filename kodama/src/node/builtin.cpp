@@ -7,21 +7,21 @@ namespace kodama {
 namespace {
 template <Status S>
 struct Always final : Leaf {
-  explicit Always(Binder& b) { b.set_pure(); }
-  Status tick(Ctx&) override { return S; }
+  explicit Always(Binder& binder) { binder.set_pure(); }
+  Status tick(Context&) override { return S; }
 };
 
 struct Sleep final : Leaf {
-  In<int> msec;
+  In<int> milliseconds;
   Clock::time_point until{};
   bool waiting = false;
-  explicit Sleep(Binder& b) : msec(b.in<int>("msec")) {}
-  Status tick(Ctx& ctx) override {
+  explicit Sleep(Binder& binder) : milliseconds(binder.in<int>(binder.has("msec") ? "msec" : "milliseconds")) {}
+  Status tick(Context& context) override {
     if (!waiting) {
-      until = ctx.now() + std::chrono::milliseconds(*msec);
+      until = context.now() + std::chrono::milliseconds(*milliseconds);
       waiting = true;
     }
-    if (ctx.now() < until) return Status::Running;
+    if (context.now() < until) return Status::Running;
     waiting = false;
     return Status::Success;
   }
@@ -30,15 +30,15 @@ struct Sleep final : Leaf {
 }  // namespace
 
 const Registry& builtin_registry() {
-  static const Registry r = [] {
-    Registry r;
-    r.add<Always<Status::Success>>("AlwaysSuccess");
-    r.add<Always<Status::Failure>>("AlwaysFailure");
-    r.add<Sleep>("Sleep");
-    r.add<Sleep>("Wait");
-    return r;
+  static const Registry registry = [] {
+    Registry registry;
+    registry.add<Always<Status::Success>>("AlwaysSuccess");
+    registry.add<Always<Status::Failure>>("AlwaysFailure");
+    registry.add<Sleep>("Sleep");
+    registry.add<Sleep>("Wait");
+    return registry;
   }();
-  return r;
+  return registry;
 }
 
 }  // namespace kodama

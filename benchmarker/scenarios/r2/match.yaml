@@ -15,7 +15,7 @@ tree:
 models: models.xml          # ./models_from_source.py $R2_ROOT > models.xml で作り直せる
 
 # topic_monitor が書く値のうち、ツリーの式から読まれるもの
-vars:
+variables:
   command_arena_bt: bool
   command_upper_rack_priority: int
   monitor_initial_catched_kfs: int
@@ -23,7 +23,7 @@ vars:
   monitor_ranging_distance: double = 9999.0
   order_minimum_kfs_count: int = 3
 
-rewrite: [sync_infinite_repeat]
+rewrite: [synchronous_infinite_repeat]
 
 rate: 1000Hz
 duration: 180s

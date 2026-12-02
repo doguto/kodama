@@ -9,11 +9,11 @@
 #include "common/tree_spec.hpp"
 #include "engines/kodama/nodes.hpp"
 
-namespace kd {
+namespace kodama_engine {
 namespace {
 
-kodama::Kind kind(Control c) {
-  switch (c) {
+kodama::Kind kind(Control control) {
+  switch (control) {
     case Control::Sequence: return kodama::Kind::Sequence;
     case Control::ReactiveSequence: return kodama::Kind::ReactiveSequence;
     case Control::ReactiveFallback: return kodama::Kind::ReactiveFallback;
@@ -24,8 +24,8 @@ kodama::Kind kind(Control c) {
 
 }  // namespace
 
-void Tree::begin(Control c, int32_t param) { builder_.begin(kind(c), param); }
+void Tree::begin(Control control, int32_t parameter) { builder_.begin(kind(control), parameter); }
 
-void Tree::finalize() { tree_ = std::make_unique<kodama::Tree>(builder_.build(), registry(), bb_); }
+void Tree::finalize() { tree_ = std::make_unique<kodama::Tree>(builder_.build(), registry(), blackboard_); }
 
-}  // namespace kd
+}  // namespace kodama_engine

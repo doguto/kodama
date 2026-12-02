@@ -13,7 +13,7 @@ tree:
 models: models.xml          # ./models_from_source.py $R2_ROOT > models.xml で作り直せる
 
 # topic_monitor が書く値のうち、ツリーの式から読まれるもの
-vars:
+variables:
   command_arena_bt: bool
   command_upper_rack_priority: int
   monitor_initial_catched_kfs: int

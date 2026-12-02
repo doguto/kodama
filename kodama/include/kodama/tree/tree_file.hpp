@@ -20,14 +20,14 @@ class TreeFile {
   static TreeFile parse(std::string_view text, const std::string& filename = "<string>");
   static TreeFile load(const std::string& path);
 
-  std::shared_ptr<const TreeDef> get(std::string_view id) const;  // 無ければ Error
-  std::shared_ptr<const TreeDef> main() const { return get(main_); }
+  std::shared_ptr<const TreeDefinition> get(std::string_view id) const;  // 無ければ Error
+  std::shared_ptr<const TreeDefinition> main() const { return get(main_); }
   const std::string& main_id() const { return main_; }
   std::vector<std::string> ids() const;
 
  private:
   std::string main_;
-  std::map<std::string, std::shared_ptr<const TreeDef>, std::less<>> trees_;
+  std::map<std::string, std::shared_ptr<const TreeDefinition>, std::less<>> trees_;
 };
 
 }  // namespace kodama
