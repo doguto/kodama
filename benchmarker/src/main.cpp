@@ -7,8 +7,8 @@
 
 #include <kodama/core/status.hpp>
 
-#include "convert.hpp"
-#include "engine.hpp"
+#include "convert/convert.hpp"
+#include "engines/engine.hpp"
 
 using namespace kb;
 using Clk = std::chrono::steady_clock;

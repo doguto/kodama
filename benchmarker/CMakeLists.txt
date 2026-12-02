@@ -15,6 +15,13 @@ find_package(behaviortree_cpp REQUIRED)
 find_package(yaml-cpp REQUIRED)
 
 add_executable(kodama-bench
-  src/main.cpp src/scenario.cpp src/model.cpp src/convert.cpp src/engine_kodama.cpp src/engine_btcpp.cpp)
+  src/main.cpp
+  src/convert/convert.cpp
+  src/engines/btcpp.cpp
+  src/engines/kodama.cpp
+  src/model/model.cpp
+  src/scenario/scenario.cpp
+)
+target_include_directories(kodama-bench PRIVATE src)
 target_link_libraries(kodama-bench PRIVATE kodama::kodama BT::behaviortree_cpp yaml-cpp::yaml-cpp)
 target_compile_options(kodama-bench PRIVATE -Wall -Wextra)

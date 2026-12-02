@@ -5,8 +5,8 @@
 
 #include <set>
 
-#include "engine.hpp"
-#include "values.hpp"
+#include "engines/engine.hpp"
+#include "model/values.hpp"
 
 namespace kodama {
 template <int N>

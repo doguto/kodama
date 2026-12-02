@@ -5,7 +5,7 @@
 
 #include <kodama/core/status.hpp>
 
-#include "types.hpp"
+#include "model/types.hpp"
 
 namespace kb {
 
