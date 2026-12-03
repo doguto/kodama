@@ -16,7 +16,7 @@
 
 ![Tick latency on a typical robot tree](bench/results/tick_latency.svg)
 
-典型的なロボットのツリー（67ノード、Reactive 条件30個、センサ値が10 tick に1回変わる）を20万 tick 回したときの1 tick あたりの時間。クラウド VM（2 vCPU）で、同じバイナリ内で両方を計測した。ほかのケースのグラフは [`bench/README.md`](bench/README.md)、数値は [`bench/results/latest.csv`](bench/results/latest.csv)。
+典型的なロボットのツリー（66ノード、Reactive 条件30個、センサ値が10 tick に1回変わり、ときどき緊急停止で作業が中断される）を20万 tick 回したときの1 tick あたりの時間。クラウド VM（2 vCPU）で、同じバイナリ内で両方を計測した。ほかのケースのグラフは [`bench/README.md`](bench/README.md)、数値は [`bench/results/latest.csv`](bench/results/latest.csv)。
 
 ## ビルド
 

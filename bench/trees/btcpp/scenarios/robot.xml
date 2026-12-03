@@ -1,40 +1,9 @@
 <?xml version="1.0"?>
-<!-- 典型的なロボットのツリー。センサ値（c*）はベンチマーク側が 10 tick に1回書き換える -->
-<Kodama>
-  <Variable name="e0" type="int" initial_value="0"/>
-  <Variable name="e1" type="int" initial_value="0"/>
-  <Variable name="e2" type="int" initial_value="0"/>
-  <Variable name="e3" type="int" initial_value="0"/>
-  <Variable name="e4" type="int" initial_value="0"/>
-  <Variable name="e5" type="int" initial_value="0"/>
-  <Variable name="e6" type="int" initial_value="0"/>
-  <Variable name="e7" type="int" initial_value="0"/>
-  <Variable name="e8" type="int" initial_value="0"/>
-  <Variable name="e9" type="int" initial_value="0"/>
-  <Variable name="c0" type="int" initial_value="1"/>
-  <Variable name="c1" type="int" initial_value="1"/>
-  <Variable name="c2" type="int" initial_value="1"/>
-  <Variable name="c3" type="int" initial_value="1"/>
-  <Variable name="c4" type="int" initial_value="1"/>
-  <Variable name="c5" type="int" initial_value="1"/>
-  <Variable name="c6" type="int" initial_value="1"/>
-  <Variable name="c7" type="int" initial_value="1"/>
-  <Variable name="c8" type="int" initial_value="1"/>
-  <Variable name="c9" type="int" initial_value="1"/>
-  <Variable name="c10" type="int" initial_value="1"/>
-  <Variable name="c11" type="int" initial_value="1"/>
-  <Variable name="c12" type="int" initial_value="1"/>
-  <Variable name="c13" type="int" initial_value="1"/>
-  <Variable name="c14" type="int" initial_value="1"/>
-  <Variable name="c15" type="int" initial_value="1"/>
-  <Variable name="c16" type="int" initial_value="1"/>
-  <Variable name="c17" type="int" initial_value="1"/>
-  <Variable name="c18" type="int" initial_value="1"/>
-  <Variable name="c19" type="int" initial_value="1"/>
-
-  <Tree id="Robot">
+<!-- 典型的なロボットのツリー。センサ値（c*）はベンチマーク側が 10 tick に1回書き換え、緊急停止（e*）を 1000 tick に1回、50 tick の間立てる -->
+<root BTCPP_format="4" main_tree_to_execute="Robot">
+  <BehaviorTree ID="Robot">
     <ReactiveFallback>
-      <!-- 緊急停止: e* はすべて 0 なので、先頭の条件で失敗する -->
+      <!-- 緊急停止: e* が 0 の間は先頭の条件で失敗する。すべて立つと Running になり、メインの作業を中断する -->
       <ReactiveSequence>
         <IsPositive x="{e0}"/>
         <IsPositive x="{e1}"/>
@@ -106,5 +75,5 @@
       <!-- 待機 -->
       <Running/>
     </ReactiveFallback>
-  </Tree>
-</Kodama>
+  </BehaviorTree>
+</root>

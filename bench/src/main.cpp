@@ -1,10 +1,10 @@
 // kodama vs BehaviorTree.CPP — 同じツリー（trees/）を同じマシン・同じバイナリで比較し、CSV を標準出力に書く
+#include "benchmarks/benchmarks.hpp"
 #include "common/report.hpp"
-#include "scenarios/scenarios.hpp"
 
 int main() {
   print_header();
-  bench_micro();
-  bench_robot_tree();
+  bench_operations();
+  bench_robot();
   return 0;
 }

@@ -7,11 +7,13 @@
 #include <memory>
 #include <string>
 
+#include "engines/kodama/nodes/alternate.hpp"
 #include "engines/kodama/nodes/counter.hpp"
 #include "engines/kodama/nodes/is_positive.hpp"
 #include "engines/kodama/nodes/noop.hpp"
 #include "engines/kodama/nodes/read_integer.hpp"
 #include "engines/kodama/nodes/running.hpp"
+#include "engines/kodama/nodes/write_integer.hpp"
 
 namespace kodama_engine {
 namespace {
@@ -23,6 +25,8 @@ const kodama::Registry& registry() {
     registry.add<Running>("Running");
     registry.add<Counter>("Counter");
     registry.add<ReadInteger>("ReadInteger");
+    registry.add<WriteInteger>("WriteInteger");
+    registry.add<Alternate>("Alternate");
     registry.add("IsPositive", [](Binder& binder) { return std::make_unique<IsPositive>(binder, true); });
     registry.add("IsPositiveImpure", [](Binder& binder) { return std::make_unique<IsPositive>(binder, false); });
     return registry;

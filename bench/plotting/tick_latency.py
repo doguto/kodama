@@ -8,7 +8,7 @@ PERCENTILES = ["p50", "p99", "p99.9"]
 
 
 def tick_latency_chart(rows, destination: str) -> None:
-    data = {row["label"]: row for row in rows if row["group"] == "tree_latency"}
+    data = {row["label"]: row for row in rows if row["group"] == "robot"}
     nodes = data["p50"]["n"]
 
     figure, axes = plt.subplots(figsize=(8, 3.8), dpi=100)

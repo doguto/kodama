@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!-- デコレータ -->
+<root BTCPP_format="4" main_tree_to_execute="Timeout">
+  <BehaviorTree ID="Timeout">
+    <Timeout msec="100000">
+      <Noop/>
+    </Timeout>
+  </BehaviorTree>
+</root>
