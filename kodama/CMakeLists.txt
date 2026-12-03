@@ -16,6 +16,7 @@ add_library(kodama
   src/runtime/invalidation.cpp
   src/runtime/memo.cpp
   src/runtime/waker.cpp
+  src/script/bind.cpp
   src/script/check.cpp
   src/script/parser.cpp
   src/script/program.cpp
@@ -23,6 +24,7 @@ add_library(kodama
   src/tree/analysis.cpp
   src/tree/builder.cpp
   src/tree/kind.cpp
+  src/tree/loader.cpp
   src/tree/tree_file.cpp
   src/xml/xml.cpp
 )

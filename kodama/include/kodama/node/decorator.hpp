@@ -16,10 +16,15 @@ class Child {
    protected:
     ~Operations() = default;
   };
+
   Child(Operations* operations, uint32_t node) : operations_(operations), node_(node) {}
 
-  Status tick() { return operations_->child_tick(node_); }  // Running 中なら続きから、そうでなければ最初から
-  void halt() { operations_->child_halt(node_); }           // 実行中なら止める。次の tick() は最初から
+  // Running 中なら続きから、そうでなければ最初から
+  Status tick() { return operations_->child_tick(node_); }
+
+  // 実行中なら止める。次の tick() は最初から
+  void halt() { operations_->child_halt(node_); }
+
   bool running() const { return operations_->child_running(node_); }
 
  private:
@@ -33,7 +38,9 @@ class Child {
 class Decorator : public Leaf {
  public:
   virtual Status tick(Context& context, Child& child) = 0;
-  Status tick(Context&) final { return Status::Failure; }  // 使わない
+
+  // Leaf としての tick は Executor から呼ばれない
+  Status tick(Context&) final { return Status::Failure; }
 };
 
 }  // namespace kodama

@@ -19,7 +19,7 @@ class Registry {
     makers_[id] = [](Binder& binder) -> std::unique_ptr<Leaf> { return std::make_unique<T>(binder); };
   }
 
-  // 上記のデフォルト手法で Instance を生成できない場合は Instance を生成する lambda を登録する
+  // T(Binder&) で構築できない型のために、生成する関数を直接登録する
   void add(const std::string& id, Make maker) { makers_[id] = std::move(maker); }
 
   const Make* find(const std::string& id) const {

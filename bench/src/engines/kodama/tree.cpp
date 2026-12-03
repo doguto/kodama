@@ -21,6 +21,7 @@ namespace {
 const kodama::Registry& registry() {
   static const kodama::Registry registry = [] {
     kodama::Registry registry;
+
     registry.add<Noop>("Noop");
     registry.add<Running>("Running");
     registry.add<Counter>("Counter");
@@ -29,8 +30,10 @@ const kodama::Registry& registry() {
     registry.add<Alternate>("Alternate");
     registry.add("IsPositive", [](Binder& binder) { return std::make_unique<IsPositive>(binder, true); });
     registry.add("IsPositiveImpure", [](Binder& binder) { return std::make_unique<IsPositive>(binder, false); });
+
     return registry;
   }();
+
   return registry;
 }
 

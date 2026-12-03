@@ -8,8 +8,9 @@
 
 namespace kodama::script {
 
-// スロットの C++ 型。スクリプトから使えるのはこれだけ
+// スクリプトから使えるスロットの C++ 型はこれだけ
 enum class SlotKind : uint8_t { Boolean, Integer32, Integer64, UnsignedInteger32, Double, Float, String, None };
+
 SlotKind slot_kind(const SlotBase& slot);
 Type type_of(SlotKind kind);
 
@@ -19,8 +20,11 @@ class Program {
   // environment は infer(final = true) 済み、変数のスロットは blackboard に作成済みであること
   static Program compile(const Code& code, const Environment& environment, Blackboard& blackboard);
 
-  bool test();  // Condition
-  void run();   // Script
+  // Condition
+  bool test();
+
+  // Script
+  void run();
 
   const std::vector<SlotBase*>& reads() const { return reads_; }
 
@@ -31,17 +35,25 @@ class Program {
     bool boolean;
     const std::string* text;
   };
+
   struct Instruction {
     uint8_t operation;
-    uint8_t kind = 0;  // SlotKind または比較の種類
-    int32_t operand = 0;  // ジャンプ先・文字列定数の番号
+
+    // SlotKind または比較の種類
+    uint8_t kind = 0;
+
+    // ジャンプ先・文字列定数の番号
+    int32_t operand = 0;
+
     union {
       SlotBase* slot;
       int64_t integer;
       double number;
     };
+
     Instruction() : slot(nullptr) {}
   };
+
   friend struct Compiler;
 
   void execute();

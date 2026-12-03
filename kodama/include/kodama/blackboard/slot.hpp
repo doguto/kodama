@@ -9,16 +9,22 @@ namespace kodama {
 struct SlotBase {
   uint32_t version = 0;
   const std::type_info* type = nullptr;
-  std::vector<uint8_t*> watchers;  // このスロットに依存する reactive ノードの dirty フラグ
+
+  // このスロットに依存する reactive ノードの dirty フラグ
+  std::vector<uint8_t*> watchers;
+
   void bump() {
     ++version;
     for (auto* watcher : watchers) *watcher = 1;
   }
+
   virtual ~SlotBase() = default;
 };
+
 template <typename T>
 struct Slot final : SlotBase {
   T value{};
+
   Slot() { type = &typeid(T); }
 };
 

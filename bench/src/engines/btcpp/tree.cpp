@@ -22,8 +22,11 @@ Tree::Tree(const std::string& file, const std::string& id, const Variables& vari
   factory_.registerNodeType<ReadInteger>("ReadInteger");
   factory_.registerNodeType<WriteInteger>("WriteInteger");
   factory_.registerNodeType<Alternate>("Alternate");
+
   factory_.registerBehaviorTreeFromFile(std::string(BENCH_TREE_DIRECTORY) + "/btcpp/" + file + ".xml");
+
   for (const auto& [key, value] : variables) set(key, value);
+
   tree_ = factory_.createTree(id, blackboard_);
 }
 

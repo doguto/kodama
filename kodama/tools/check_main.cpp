@@ -8,6 +8,7 @@ int main(int argument_count, char** arguments) {
     std::fprintf(stderr, "usage: kodama_check <trees.xml>...\n");
     return 2;
   }
+
   int bad = 0;
   for (int index = 1; index < argument_count; index++) {
     try {
@@ -17,5 +18,6 @@ int main(int argument_count, char** arguments) {
       bad++;
     }
   }
+
   return bad ? 1 : 0;
 }

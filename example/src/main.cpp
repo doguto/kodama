@@ -19,8 +19,10 @@ namespace {
 // ROS のコールバックなど、tick スレッドの外から値が届く部分の代わり
 void run_sensors(Tree& tree, World& world, const std::atomic<bool>& stop) {
   double battery = 1.0;
+
   for (int cycle = 1; !stop; cycle++) {
     std::this_thread::sleep_for(milliseconds(50));
+
     battery = std::clamp(battery + (world.charging ? 0.06 : -0.02), 0.0, 1.0);
     if (cycle % 10 == 0) world.item_present = true;
 

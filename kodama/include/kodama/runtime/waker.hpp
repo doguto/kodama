@@ -8,8 +8,11 @@ namespace kodama {
 // tick ループのスリープを他スレッドから早めに起こせるようにする。
 class Waker {
  public:
-  bool sleep(std::chrono::microseconds duration);  // 起こされたら true
-  void wake();                              // スレッドセーフ
+  // 起こされたら true
+  bool sleep(std::chrono::microseconds duration);
+
+  // スレッドセーフ
+  void wake();
 
  private:
   std::mutex mutex_;

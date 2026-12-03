@@ -16,13 +16,17 @@ class LeafMemo {
 
   Status evaluate(uint32_t leaf_index, Leaf& leaf, Context& context) {
     assert(leaf.pure);
-    const uint32_t begin = offsets_[leaf_index], end = offsets_[leaf_index + 1];
+    const uint32_t begin = offsets_[leaf_index];
+    const uint32_t end = offsets_[leaf_index + 1];
+
     bool hit = valid_[leaf_index];
     for (uint32_t index = begin; hit && index < end; index++)
       if (seen_[index] != leaf.dependencies[index - begin]->version) hit = false;
     if (hit) return status_[leaf_index];
+
     Status status = leaf.tick(context);
     assert(status != Status::Running && "pure leaves must not return Running");
+
     for (uint32_t index = begin; index < end; index++) seen_[index] = leaf.dependencies[index - begin]->version;
     valid_[leaf_index] = 1;
     status_[leaf_index] = status;
@@ -32,7 +36,9 @@ class LeafMemo {
  private:
   std::vector<uint8_t> valid_;
   std::vector<Status> status_;
-  std::vector<uint32_t> offsets_;   // リーフ leaf_index のバージョンは seen_[offsets_[leaf_index] .. offsets_[leaf_index + 1])
+
+  // リーフ leaf_index のバージョンは seen_[offsets_[leaf_index] .. offsets_[leaf_index + 1])
+  std::vector<uint32_t> offsets_;
   std::vector<uint32_t> seen_;
 };
 

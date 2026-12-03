@@ -15,6 +15,7 @@ void Inbox::drain_slow(Blackboard& blackboard) {
     queue.swap(queue_);
     nonempty_.store(false, std::memory_order_relaxed);
   }
+
   for (auto& function : queue) function(blackboard);
 }
 

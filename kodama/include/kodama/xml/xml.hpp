@@ -14,7 +14,10 @@ struct Position {
 struct Element {
   std::string name;
   std::vector<std::pair<std::string, std::string>> attributes;
-  std::vector<std::vector<Position>> value_positions;  // attributes[index].second の各文字の元の位置
+
+  // スクリプトのエラー位置を元ファイルに戻すため、attributes[index].second の各文字の元の位置を持つ
+  std::vector<std::vector<Position>> value_positions;
+
   std::vector<Element> children;
   int line = 0, column = 0;
 
@@ -23,6 +26,7 @@ struct Element {
       if (attribute_name == key) return &attribute_value;
     return nullptr;
   }
+
   const std::vector<Position>* positions_of(std::string_view key) const {
     for (size_t index = 0; index < attributes.size(); index++)
       if (attributes[index].first == key) return &value_positions[index];

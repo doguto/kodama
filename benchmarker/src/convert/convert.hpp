@@ -9,9 +9,14 @@
 namespace kodama_bench {
 
 struct Converted {
-  std::string kodama_xml;  // 全ツリーを1ファイルに
-  std::string btcpp_xml;   // BT.CPP 用にも同じツリー集合を1ファイルに（<include> を展開）
-  std::vector<std::string> notes;  // 変換で吸収した差（表示用）
+  // 全ツリーを1ファイルに
+  std::string kodama_xml;
+
+  // BT.CPP 用にも同じツリー集合を1ファイルに（<include> を展開）
+  std::string btcpp_xml;
+
+  // 変換で吸収した差（表示用）
+  std::vector<std::string> notes;
 };
 
 // files を登録順に読み（<include> も辿る）、1つの kodama 定義にまとめる

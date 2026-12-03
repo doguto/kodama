@@ -10,50 +10,96 @@
 
 using namespace kodama;
 
-// ---------------------------------------------------------------- ツリー記述
 struct Description {
   Kind kind;
   int first_parameter = 0, second_parameter = 0;
-  int leaf = 0;          // 0 スクリプト, 1 ガード, 2 書き込み
-  int id = 0;            // スクリプトの id
-  std::string pattern;   // スクリプト用
-  int key = 0;           // ガード / 書き込みのブラックボードキー
+
+  // 0 スクリプト, 1 ガード, 2 書き込み
+  int leaf = 0;
+
+  // スクリプトの id とパターン
+  int id = 0;
+  std::string pattern;
+
+  // ガード / 書き込みのブラックボードキー
+  int key = 0;
+
   std::vector<Description> children;
 };
 
 struct Generator {
   std::mt19937 random_engine;
   int leaf_id = 0;
+
   explicit Generator(uint32_t seed) : random_engine(seed) {}
+
   int random_below(int limit) { return (int)(random_engine() % (uint32_t)limit); }
+
   Description build(int depth) {
     Description description;
     int choice = depth <= 0 ? 0 : random_below(16);
+
     if (choice < 5) {
       description.kind = Kind::Leaf;
       int kind_choice = random_below(10);
       static const char* patterns[] = { "S", "F", "RS", "RRS", "RF", "R", "SRF", "RRRRS", "FS" };
-      if (kind_choice < 6) { description.leaf = 0; description.id = leaf_id++; description.pattern = patterns[random_below(9)]; }
-      else if (kind_choice < 9) { description.leaf = 1; description.key = random_below(4); }
-      else { description.leaf = 2; description.key = random_below(4); }
+
+      if (kind_choice < 6) {
+        description.leaf = 0;
+        description.id = leaf_id++;
+        description.pattern = patterns[random_below(9)];
+      } else if (kind_choice < 9) {
+        description.leaf = 1;
+        description.key = random_below(4);
+      } else {
+        description.leaf = 2;
+        description.key = random_below(4);
+      }
+
       return description;
     }
-    static const Kind controls[] = { Kind::Sequence, Kind::SequenceWithMemory, Kind::Fallback, Kind::ReactiveSequence,
-                                Kind::ReactiveFallback, Kind::Parallel, Kind::ParallelAll };
-    static const Kind decorators[] = { Kind::Inverter, Kind::ForceSuccess, Kind::ForceFailure, Kind::Repeat, Kind::Retry,
-                                Kind::KeepRunningUntilFailure, Kind::Timeout };
+
+    static const Kind controls[] = {
+        Kind::Sequence,
+        Kind::SequenceWithMemory,
+        Kind::Fallback,
+        Kind::ReactiveSequence,
+        Kind::ReactiveFallback,
+        Kind::Parallel,
+        Kind::ParallelAll,
+    };
+    static const Kind decorators[] = {
+        Kind::Inverter,
+        Kind::ForceSuccess,
+        Kind::ForceFailure,
+        Kind::Repeat,
+        Kind::Retry,
+        Kind::KeepRunningUntilFailure,
+        Kind::Timeout,
+    };
+
     if (choice < 12) {
       description.kind = controls[random_below(7)];
-      if (description.kind == Kind::Parallel) { description.first_parameter = random_below(3) - 1; description.second_parameter = random_below(3); }
+
+      if (description.kind == Kind::Parallel) {
+        description.first_parameter = random_below(3) - 1;
+        description.second_parameter = random_below(3);
+      }
       if (description.kind == Kind::ParallelAll) description.first_parameter = random_below(3) - 1;
+
       int child_total = 1 + random_below(4);
       for (int index = 0; index < child_total; index++) description.children.push_back(build(depth - 1));
     } else {
       description.kind = decorators[random_below(7)];
+
       if (description.kind == Kind::Repeat || description.kind == Kind::Retry) description.first_parameter = 1 + random_below(3);
-      if (description.kind == Kind::Timeout) description.first_parameter = 1000000;  // 発火させず、実行を決定的に保つ
+
+      // 発火させず、実行を決定的に保つ
+      if (description.kind == Kind::Timeout) description.first_parameter = 1000000;
+
       description.children.push_back(build(depth - 1));
     }
+
     return description;
   }
 };
@@ -65,26 +111,44 @@ static int writer_value = 0;
 static Status scripted(const std::string& pattern, int id, int& step) {
   char character = pattern[step++ % pattern.size()];
   *log_output += "t" + std::to_string(id) + character + " ";
+
   return character == 'S' ? Status::Success : character == 'F' ? Status::Failure : Status::Running;
 }
 
-// ---------------------------------------------------------------- kodama 側
 struct KodamaScripted : Leaf {
-  int id; std::string pattern; int step = 0;
+  int id;
+  std::string pattern;
+  int step = 0;
+
   KodamaScripted(Binder&, int id_, std::string pattern) : id(id_), pattern(std::move(pattern)) {}
+
   Status tick(Context&) override { return scripted(pattern, id, step); }
-  void halt() override { *log_output += "h" + std::to_string(id) + " "; step = 0; }
+
+  void halt() override {
+    *log_output += "h" + std::to_string(id) + " ";
+    step = 0;
+  }
 };
+
 struct KodamaGuard : Leaf {
   In<int> value;
+
   KodamaGuard(Binder& binder) : value(binder.in<int>("x")) { binder.set_pure(); }
+
   Status tick(Context&) override { return *value > 0 ? Status::Success : Status::Failure; }
 };
+
 struct KodamaWriter : Leaf {
   Out<int> out;
+
   KodamaWriter(Binder& binder) : out(binder.out<int>("out")) {}
-  Status tick(Context&) override { out.set((++writer_value % 3) - 1); return Status::Success; }
+
+  Status tick(Context&) override {
+    out.set((++writer_value % 3) - 1);
+    return Status::Success;
+  }
 };
+
 static void build_kodama(TreeBuilder& builder, Registry& registry, const Description& description) {
   if (description.kind == Kind::Leaf) {
     if (description.leaf == 0) {
@@ -98,14 +162,15 @@ static void build_kodama(TreeBuilder& builder, Registry& registry, const Descrip
     } else {
       builder.leaf("W", { { "out", "{k" + std::to_string(description.key) + "}" } });
     }
+
     return;
   }
+
   builder.begin(description.kind, description.first_parameter, description.second_parameter);
   for (auto& child : description.children) build_kodama(builder, registry, child);
   builder.end();
 }
 
-// ---------------------------------------------------------------- 参照実装（素朴な再帰 BT）
 // 教科書的な実装: ノードをポインタでつなぎ、毎 tick 根から辿る。
 struct ReferenceNode {
   Kind kind;
@@ -113,11 +178,20 @@ struct ReferenceNode {
   std::string pattern;
   std::vector<std::unique_ptr<ReferenceNode>> children;
   Status status = Status::Idle;
-  size_t index = 0;          // Sequence/Fallback: 再開する子, Reactive: 実行中の子 + 1 (0 = なし)
-  int count = 0, step = 0;    // Repeat/Retry の回数, スクリプトのパターン位置
-  std::vector<int> done;   // Parallel: 0 実行中 / 未開始, 1 成功, 2 失敗
 
-  static Status continue_status_of(Kind kind) { return (kind == Kind::Fallback || kind == Kind::ReactiveFallback) ? Status::Failure : Status::Success; }
+  // Sequence/Fallback: 再開する子, Reactive: 実行中の子 + 1 (0 = なし)
+  size_t index = 0;
+
+  // Repeat/Retry の回数, スクリプトのパターン位置
+  int count = 0, step = 0;
+
+  // Parallel: 0 実行中 / 未開始, 1 成功, 2 失敗
+  std::vector<int> done;
+
+  static Status continue_status_of(Kind kind) {
+    return (kind == Kind::Fallback || kind == Kind::ReactiveFallback) ? Status::Failure : Status::Success;
+  }
+
   static Status stop_of(Kind kind) { return continue_status_of(kind) == Status::Success ? Status::Failure : Status::Success; }
 
   // 実際に halt するのは実行中のノードだけ。終了した SequenceWithMemory は、次回そこから
@@ -125,100 +199,160 @@ struct ReferenceNode {
   void halt() {
     if (status == Status::Running) {
       if (kind == Kind::Leaf) {
-        if (leaf == 0) { *log_output += "h" + std::to_string(id) + " "; step = 0; }
+        if (leaf == 0) {
+          *log_output += "h" + std::to_string(id) + " ";
+          step = 0;
+        }
       } else {
         for (auto& child : children) child->halt();
       }
+
       index = 0;
     }
+
     if (kind == Kind::Parallel || kind == Kind::ParallelAll) done.assign(children.size(), 0);
     status = Status::Idle;
   }
+
   Status tick() {
     bool fresh = status != Status::Running;
     status = run(fresh);
     return status;
   }
+
   Status run(bool fresh) {
     switch (kind) {
       case Kind::Leaf:
         if (leaf == 0) return scripted(pattern, id, step);
         if (leaf == 1) return global_values[key] > 0 ? Status::Success : Status::Failure;
+
         global_values[key] = (++writer_value % 3) - 1;
         return Status::Success;
-      case Kind::Sequence: case Kind::SequenceWithMemory: case Kind::Fallback: {
+
+      case Kind::Sequence:
+      case Kind::SequenceWithMemory:
+      case Kind::Fallback: {
         Status continue_status = continue_status_of(kind), stop = stop_of(kind);
+
         for (size_t child = index; child < children.size(); child++) {
           Status status = children[child]->tick();
-          if (status == Status::Running) { index = child; return status; }
-          if (status == stop) { index = kind == Kind::SequenceWithMemory ? child : 0; return status; }
+
+          if (status == Status::Running) {
+            index = child;
+            return status;
+          }
+
+          if (status == stop) {
+            index = kind == Kind::SequenceWithMemory ? child : 0;
+            return status;
+          }
         }
+
         index = 0;
         return continue_status;
       }
-      case Kind::ReactiveSequence: case Kind::ReactiveFallback: {
+
+      case Kind::ReactiveSequence:
+      case Kind::ReactiveFallback: {
         Status continue_status = continue_status_of(kind), stop = stop_of(kind);
         if (fresh) index = 0;
+
         for (size_t child = 0; child < children.size(); child++) {
           Status status = children[child]->tick();
+
           if (status == Status::Running) {
             if (index && index - 1 != child) children[index - 1]->halt();
             index = child + 1;
             return status;
           }
+
           if (index == child + 1) index = 0;  // 実行中の子が終了した
+
           if (status == stop) {
-            if (index) { children[index - 1]->halt(); index = 0; }
+            if (index) {
+              children[index - 1]->halt();
+              index = 0;
+            }
             return status;
           }
         }
+
         return continue_status;
       }
+
       case Kind::Parallel: {
         int total = (int)children.size(), successes = 0, failures = 0;
         if (fresh) done.assign(children.size(), 0);
+
         int success_threshold = first_parameter > 0 ? first_parameter : (first_parameter < 0 ? total + first_parameter + 1 : total);
         int failure_threshold = second_parameter > 0 ? second_parameter : (second_parameter < 0 ? total + second_parameter + 1 : 1);
+
         for (size_t child = 0; child < children.size(); child++) {
           if (!done[child]) {
             Status status = children[child]->tick();
             if (status != Status::Running) done[child] = status == Status::Success ? 1 : 2;
           }
+
           if (done[child] == 1) successes++;
           else if (done[child] == 2) failures++;
-          if (successes >= success_threshold || failures >= failure_threshold) break;  // BT.CPP と同じく残りの子は tick しない
+
+          // BT.CPP と同じく残りの子は tick しない
+          if (successes >= success_threshold || failures >= failure_threshold) break;
         }
+
         if (successes >= success_threshold || failures >= failure_threshold) {
           for (auto& child : children) child->halt();
           return successes >= success_threshold ? Status::Success : Status::Failure;
         }
+
         return Status::Running;
       }
+
       case Kind::ParallelAll: {
         int total = (int)children.size(), successes = 0, failures = 0;
         if (fresh) done.assign(children.size(), 0);
+
         int failure_threshold = first_parameter > 0 ? first_parameter : (first_parameter < 0 ? total + first_parameter + 1 : 1);
+
         for (size_t child = 0; child < children.size(); child++) {
           if (!done[child]) {
             Status status = children[child]->tick();
             if (status != Status::Running) done[child] = status == Status::Success ? 1 : 2;
           }
+
           if (done[child] == 1) successes++;
           else if (done[child] == 2) failures++;
         }
+
         if (successes + failures < total) return Status::Running;
         return failures >= failure_threshold ? Status::Failure : Status::Success;
       }
+
       case Kind::Inverter: {
         Status status = children[0]->tick();
         return status == Status::Running ? status : status == Status::Success ? Status::Failure : Status::Success;
       }
-      case Kind::ForceSuccess: { Status status = children[0]->tick(); return status == Status::Running ? status : Status::Success; }
-      case Kind::ForceFailure: { Status status = children[0]->tick(); return status == Status::Running ? status : Status::Failure; }
-      case Kind::KeepRunningUntilFailure: { Status status = children[0]->tick(); return status == Status::Success ? Status::Running : status; }
-      case Kind::Repeat: case Kind::Retry: {
+
+      case Kind::ForceSuccess: {
+        Status status = children[0]->tick();
+        return status == Status::Running ? status : Status::Success;
+      }
+
+      case Kind::ForceFailure: {
+        Status status = children[0]->tick();
+        return status == Status::Running ? status : Status::Failure;
+      }
+
+      case Kind::KeepRunningUntilFailure: {
+        Status status = children[0]->tick();
+        return status == Status::Success ? Status::Running : status;
+      }
+
+      case Kind::Repeat:
+      case Kind::Retry: {
         bool is_repeat = kind == Kind::Repeat;
         if (fresh) count = 0;
+
         for (;;) {
           Status status = children[0]->tick();
           if (status == Status::Running) return status;
@@ -226,29 +360,52 @@ struct ReferenceNode {
           if (first_parameter >= 0 && ++count >= first_parameter) return is_repeat ? Status::Success : Status::Failure;
         }
       }
-      case Kind::Timeout: return children[0]->tick();  // このテストでは発火しない
-      default: return Status::Failure;
+
+      // このテストでは発火しない
+      case Kind::Timeout:
+        return children[0]->tick();
+
+      default:
+        return Status::Failure;
     }
   }
 };
+
 static std::unique_ptr<ReferenceNode> build_reference(const Description& description) {
   auto node = std::make_unique<ReferenceNode>();
-  node->kind = description.kind; node->first_parameter = description.first_parameter; node->second_parameter = description.second_parameter; node->leaf = description.leaf; node->id = description.id; node->key = description.key; node->pattern = description.pattern;
+  node->kind = description.kind;
+  node->first_parameter = description.first_parameter;
+  node->second_parameter = description.second_parameter;
+  node->leaf = description.leaf;
+  node->id = description.id;
+  node->key = description.key;
+  node->pattern = description.pattern;
+
   for (auto& child : description.children) node->children.push_back(build_reference(child));
+
   return node;
 }
 
-// ---------------------------------------------------------------- ドライバ
-struct Script { int ticks; std::vector<std::pair<int, int>> writes; int halt_at; };  // tick ごとに (key, val) または (-1, 0)
+struct Script {
+  int ticks;
+
+  // tick ごとに (key, val) または (-1, 0)
+  std::vector<std::pair<int, int>> writes;
+
+  int halt_at;
+};
 
 static Script make_script(uint32_t seed, int ticks) {
   std::mt19937 random_engine(seed * 7 + 1);
   Script script{ ticks, {}, -1 };
+
   for (int index = 0; index < ticks; index++) {
     if (random_engine() % 3 == 0) script.writes.push_back({ (int)(random_engine() % 4), (int)(random_engine() % 3) - 1 });
     else script.writes.push_back({ -1, 0 });
   }
+
   if (random_engine() % 2) script.halt_at = ticks / 2;
+
   return script;
 }
 
@@ -256,56 +413,89 @@ static std::string run_kodama(const Description& description, const Script& scri
   std::string log;
   log_output = &log;
   writer_value = 0;
+
   Registry registry;
   registry.add<KodamaGuard>("G");
   registry.add<KodamaWriter>("W");
+
   auto blackboard = std::make_shared<Blackboard>();
   for (int index = 0; index < 4; index++) blackboard->set("k" + std::to_string(index), 1);
+
   TreeBuilder builder;
   build_kodama(builder, registry, description);
   Tree tree(builder.build(), registry, blackboard);
+
   for (int index = 0; index < script.ticks; index++) {
-    if (script.writes[index].first >= 0) blackboard->set("k" + std::to_string(script.writes[index].first), script.writes[index].second);
+    if (script.writes[index].first >= 0) {
+      blackboard->set("k" + std::to_string(script.writes[index].first), script.writes[index].second);
+    }
+
     Status status = tree.tick();
     log += "|" + std::to_string((int)status) + "\n";
-    if (index == script.halt_at) { tree.halt(); log += "HALT\n"; }
+
+    if (index == script.halt_at) {
+      tree.halt();
+      log += "HALT\n";
+    }
   }
+
   return log;
 }
+
 static std::string run_reference(const Description& description, const Script& script) {
   std::string log;
   log_output = &log;
   writer_value = 0;
+
   for (int index = 0; index < 4; index++) global_values[index] = 1;
   auto root = build_reference(description);
+
   for (int index = 0; index < script.ticks; index++) {
     if (script.writes[index].first >= 0) global_values[script.writes[index].first] = script.writes[index].second;
+
     Status status = root->tick();
     log += "|" + std::to_string((int)status) + "\n";
-    if (index == script.halt_at) { root->halt(); log += "HALT\n"; }
+
+    if (index == script.halt_at) {
+      root->halt();
+      log += "HALT\n";
+    }
   }
+
   return log;
 }
 
 int main(int argument_count, char** arguments) {
   int iterations = argument_count > 1 ? std::atoi(arguments[1]) : 3000;
   int bad = 0;
+
   for (int seed = 1; seed <= iterations; seed++) {
     Generator generator((uint32_t)seed);
     Description description = generator.build(6);
     Script script = make_script((uint32_t)seed, 60);
+
     std::string actual = run_reference(description, script);
     std::string expected = run_kodama(description, script);
-    if (actual != expected) {
-      if (bad < 3) {
-        size_t index = 0, line = 0, tick_start = 0;
-        while (index < actual.size() && index < expected.size() && actual[index] == expected[index]) { if (actual[index] == '\n') { line++; tick_start = index + 1; } index++; }
-        std::printf("seed %d differs at tick %zu\n  reference: %s\n  kodama   : %s\n", seed, line,
-                    actual.substr(tick_start, actual.find('\n', tick_start) - tick_start).c_str(), expected.substr(tick_start, expected.find('\n', tick_start) - tick_start).c_str());
+    if (actual == expected) continue;
+
+    if (bad < 3) {
+      size_t index = 0, line = 0, tick_start = 0;
+      while (index < actual.size() && index < expected.size() && actual[index] == expected[index]) {
+        if (actual[index] == '\n') {
+          line++;
+          tick_start = index + 1;
+        }
+        index++;
       }
-      bad++;
+
+      std::string reference_line = actual.substr(tick_start, actual.find('\n', tick_start) - tick_start);
+      std::string kodama_line = expected.substr(tick_start, expected.find('\n', tick_start) - tick_start);
+      std::printf("seed %d differs at tick %zu\n  reference: %s\n  kodama   : %s\n", seed, line, reference_line.c_str(), kodama_line.c_str());
     }
+
+    bad++;
   }
+
   std::printf("%d/%d seeds identical to the reference\n", iterations - bad, iterations);
   return bad != 0;
 }

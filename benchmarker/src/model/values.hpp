@@ -36,12 +36,14 @@ T from_text(const std::string& text) {
 inline PortType variable_type(const std::string& specification) {
   std::string type_text = specification.substr(0, specification.find('='));
   while (!type_text.empty() && type_text.back() == ' ') type_text.pop_back();
+
   PortType type;
   if (type_text == "bool") type.value_type = ValueType::Boolean;
   else if (type_text == "int") type.value_type = ValueType::Integer;
   else if (type_text == "double") type.value_type = ValueType::Double;
   else if (type_text == "string") type.value_type = ValueType::String;
   else throw kodama::Error("var type must be int, double, bool or string: '" + type_text + "'");
+
   return type;
 }
 

@@ -27,8 +27,13 @@ class Invalidation {
 
  private:
   void unregister();
-  std::vector<uint8_t> dirty_;          // ノードごと。スロットはこれを指す
-  std::vector<uint32_t> prefix_end_;    // ノードごと: ガードプレフィックスの末尾の次
+
+  // ノードごと。スロットの watchers がこれを指す
+  std::vector<uint8_t> dirty_;
+
+  // ノードごと: ガードプレフィックスの末尾の次
+  std::vector<uint32_t> prefix_end_;
+
   std::vector<std::pair<SlotBase*, uint8_t*>> registered_;
 };
 

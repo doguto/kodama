@@ -14,22 +14,25 @@ struct Opaque {
   int64_t value = 0;
   bool operator==(const Opaque&) const = default;
 };
+
 inline constexpr int kMaxOpaque = 32;
 
 struct PortType {
   ValueType value_type = ValueType::String;
   int opaque = 0;
-  std::string name;  // 元の型名
+  std::string name;
 };
 
 namespace detail {
+
 template <class F, int... I>
 void opaque_dispatch(int opaque_index, F&& function, std::integer_sequence<int, I...>) {
   ((opaque_index == I ? (function.template operator()<Opaque<I>>(), 0) : 0), ...);
 }
+
 }  // namespace detail
 
-// t の C++ 型 T で f.template operator()<T>() を呼ぶ
+// type の C++ 型 T で function.template operator()<T>() を呼ぶ
 template <class F>
 void with_type(const PortType& type, F&& function) {
   switch (type.value_type) {
@@ -38,7 +41,9 @@ void with_type(const PortType& type, F&& function) {
     case ValueType::UnsignedInteger: function.template operator()<unsigned>(); break;
     case ValueType::Double: function.template operator()<double>(); break;
     case ValueType::String: function.template operator()<std::string>(); break;
-    case ValueType::Opaque: detail::opaque_dispatch(type.opaque, function, std::make_integer_sequence<int, kMaxOpaque>{}); break;
+    case ValueType::Opaque:
+      detail::opaque_dispatch(type.opaque, function, std::make_integer_sequence<int, kMaxOpaque>{});
+      break;
   }
 }
 

@@ -14,6 +14,7 @@ namespace btcpp_engine {
 class Tree {
  public:
   Tree(const std::string& file, const std::string& id, const Variables& variables);
+
   void tick() { tree_.tickExactlyOnce(); }
   void set(const std::string& key, int64_t value) { blackboard_->set(key, value); }
 

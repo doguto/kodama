@@ -7,24 +7,52 @@
 namespace kodama::script {
 
 enum class Type : uint8_t { Unknown, Integer, Double, Boolean, String };
+
 const char* type_name(Type type);
+
 constexpr bool is_numeric(Type type) { return type == Type::Integer || type == Type::Double; }
 
 struct Location {
   int line = 0, column = 0;
 };
 
-enum class Operation : uint8_t { Literal, Variable, Negate, Not, Multiply, Divide, Modulo, Add, Subtract, Less, LessEqual, Greater, GreaterEqual, Equal, NotEqual, And, Or, Conditional };
+enum class Operation : uint8_t {
+  Literal,
+  Variable,
+  Negate,
+  Not,
+  Multiply,
+  Divide,
+  Modulo,
+  Add,
+  Subtract,
+  Less,
+  LessEqual,
+  Greater,
+  GreaterEqual,
+  Equal,
+  NotEqual,
+  And,
+  Or,
+  Conditional,
+};
 
 struct Expression {
   Operation operation = Operation::Literal;
   Location location;
-  Type literal_type = Type::Unknown;  // Operation::Lit の型
+
+  // Operation::Literal の型
+  Type literal_type = Type::Unknown;
   int64_t integer = 0;
   double number = 0;
   bool boolean = false;
-  std::string text;  // 文字列リテラル、または変数名（Blackboard のキー）
-  bool flexible = false;  // Switch の case: 比較相手の型に合わせて s を読む
+
+  // 文字列リテラル、または変数名（Blackboard のキー）
+  std::string text;
+
+  // Switch の case: 比較相手の型に合わせて text を読む
+  bool flexible = false;
+
   std::vector<Expression> children;
 };
 
