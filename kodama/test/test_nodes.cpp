@@ -48,6 +48,7 @@ struct CountSuccess : Decorator {
   In<int> threshold;
   int got = 0;
   CountSuccess(Binder& binder) : threshold(binder.in<int>("n")) {}
+  void start(Context&) override { got = 0; }
   Status tick(Context&, Child& child) override {
     Status status = child.tick();
     if (status == Status::Success && ++got >= *threshold) return Status::Success;
@@ -94,6 +95,11 @@ int main() {
     Tree tree(definition("<CountSuccess n='2'><ReactiveSequence><AlwaysSuccess/><S/></ReactiveSequence></CountSuccess>"), fixture.registry);
     int count = 0;
     fixture.scripts[0]->behavior = [&] { return ++count % 2 ? Status::Running : Status::Success; };
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Success);
+    // 入り直すと start で数え直す
     CHECK(tree.tick() == Status::Running);
     CHECK(tree.tick() == Status::Running);
     CHECK(tree.tick() == Status::Running);
