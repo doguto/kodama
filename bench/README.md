@@ -1,6 +1,6 @@
 # ベンチマーク
 
-kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの中で同じツリーを使って比べた結果。数値は 1 tick あたりの時間（`bench/results/latest.csv`）。クラウド VM（2 vCPU）で計測しているので、実行ごとに 10〜20% ほどぶれる。
+kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの中で同じツリーを使って比べた結果。数値は 1 tick あたりの時間（`bench/results/latest.csv`）。WSL2（Intel Core i7-13700H、GCC 15.2）で計測している。実行ごとに 10〜20% ほどぶれる。
 
 各グラフは、ケースごとに縦軸を分けている。差の大きさは、棒の高さではなく、上の「× faster」と数値で比べてほしい。
 
