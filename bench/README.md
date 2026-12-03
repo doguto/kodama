@@ -84,7 +84,7 @@ N 個の条件のあとに Running のアクションを置く。
 
 | id | 中身 |
 | --- | --- |
-| `Timeout` | Noop を Timeout で包む |
+| `TimeoutNoop` | Noop を Timeout で包む |
 
 ![decorator](results/charts/decorator.svg)
 

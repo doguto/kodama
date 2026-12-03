@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!-- デコレータ -->
-<Kodama main="Timeout">
-  <Tree id="Timeout">
+<Kodama main="TimeoutNoop">
+  <Tree id="TimeoutNoop">
     <Timeout milliseconds="100000">
       <Noop/>
     </Timeout>

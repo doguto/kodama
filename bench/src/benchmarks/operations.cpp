@@ -27,7 +27,7 @@ std::vector<Case> cases() {
     for (int size : { 1, 16, 64, 256 }) cases.push_back({ "guard", label, size });
   for (const char* label : { "ReadBlackboard", "ReadLiteral", "Write" }) cases.push_back({ "port", label, 0 });
   for (const char* label : { "StartAndSucceed", "Halt" }) cases.push_back({ "lifecycle", label, 0 });
-  cases.push_back({ "decorator", "Timeout", 0 });
+  cases.push_back({ "decorator", "TimeoutNoop", 0 });
   return cases;
 }
 
