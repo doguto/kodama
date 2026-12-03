@@ -11,10 +11,10 @@ namespace kodama {
 
 // XML のツリー定義ファイル。読み込み時に全ツリーを SubTree 展開・検証・解析する。
 //
-//   <kodama main="Main">
+//   <Kodama main="Main">
 //     <Tree id="Main"> <Sequence> ... <SubTree id="Pick" target="{box}"/> </Sequence> </Tree>
 //     <Tree id="Pick"> ... </Tree>
-//   </kodama>
+//   </Kodama>
 class TreeFile {
  public:
   static TreeFile parse(std::string_view text, const std::string& filename = "<string>");

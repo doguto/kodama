@@ -17,11 +17,11 @@ static bool has(const std::string& text, const std::string& part) { return text.
 int main() {
   // 1. 基本: 制御ノード・パラメータ・リーフ属性
   {
-    auto file = TreeFile::parse(R"(<kodama><Tree id="A">
+    auto file = TreeFile::parse(R"(<Kodama><Tree id="A">
       <ReactiveSequence>
         <IsPositive x="{v}"/>
         <Timeout milliseconds="3000"><Repeat cycles="-1"><S name="act"/></Repeat></Timeout>
-      </ReactiveSequence></Tree></kodama>)");
+      </ReactiveSequence></Tree></Kodama>)");
     CHECK(file.main_id() == "A");
     auto definition = file.main();
     CHECK(definition->size() == 5);
@@ -69,43 +69,43 @@ int main() {
 
   // 3. ネストした SubTree: 引数は呼び出し側のスコープで解決する
   {
-    auto file = TreeFile::parse(R"(<kodama main="M">
+    auto file = TreeFile::parse(R"(<Kodama main="M">
       <Tree id="M"><SubTree id="A" p="{x}"/></Tree>
       <Tree id="A"><SubTree id="B" q="{p}"/></Tree>
-      <Tree id="B"><Sequence><Copy in="{q}" out="{r}"/></Sequence></Tree></kodama>)");
+      <Tree id="B"><Sequence><Copy in="{q}" out="{r}"/></Sequence></Tree></Kodama>)");
     auto definition = file.main();
     CHECK(definition->leaves[0].attributes == Attributes({{"in", "{x}"}, {"out", "{A#1/B#1/r}"}}));
     CHECK(definition->names[1] == "A/B/Copy");
   }
 
   // 4. エラーは位置付き
-  CHECK(has(error_of("<kodama><Tree id=\"A\">\n  <Sequence>\n</Tree></kodama>"), "t.xml:3:1: mismatched closing tag"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><Inverter/></Tree></kodama>"), "t.xml:1:22: <Inverter> must have exactly one child"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><Sequence/></Tree></kodama>"), "at least one child"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><Timeout><S/></Timeout></Tree></kodama>"), "requires 'milliseconds'"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><Timeout milliseconds=\"1s\"><S/></Timeout></Tree></kodama>"), "not an integer"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><Sequence foo=\"1\"><S/></Sequence></Tree></kodama>"), "no attribute 'foo'"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><SubTree id=\"B\"/></Tree></kodama>"), "unknown tree 'B'"));
-  CHECK(has(error_of("<kodama main=\"A\"><Tree id=\"A\"><SubTree id=\"B\"/></Tree><Tree id=\"B\"><SubTree id=\"A\"/></Tree></kodama>"), "recursive SubTree"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><S/></Tree><Tree id=\"B\"><S/></Tree></kodama>"), "requires 'main'"));
-  CHECK(has(error_of("<kodama main=\"Z\"><Tree id=\"A\"><S/></Tree></kodama>"), "unknown tree 'Z'"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><S/></Tree><Tree id=\"A\"><S/></Tree></kodama>"), "duplicate tree 'A'"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><S/><S/></Tree></kodama>"), "exactly one child"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><S a=\"1\" a=\"2\"/></Tree></kodama>"), "t.xml:1:31: duplicate attribute"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\"><S/></Tree>"), "unclosed element <kodama>"));
-  CHECK(has(error_of("<kodama><Tree id=\"A\">hello<S/></Tree></kodama>"), "unexpected text"));
-  CHECK(has(error_of("<root/>"), "root element must be <kodama>"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\">\n  <Sequence>\n</Tree></Kodama>"), "t.xml:3:1: mismatched closing tag"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><Inverter/></Tree></Kodama>"), "t.xml:1:22: <Inverter> must have exactly one child"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><Sequence/></Tree></Kodama>"), "at least one child"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><Timeout><S/></Timeout></Tree></Kodama>"), "requires 'milliseconds'"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><Timeout milliseconds=\"1s\"><S/></Timeout></Tree></Kodama>"), "not an integer"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><Sequence foo=\"1\"><S/></Sequence></Tree></Kodama>"), "no attribute 'foo'"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><SubTree id=\"B\"/></Tree></Kodama>"), "unknown tree 'B'"));
+  CHECK(has(error_of("<Kodama main=\"A\"><Tree id=\"A\"><SubTree id=\"B\"/></Tree><Tree id=\"B\"><SubTree id=\"A\"/></Tree></Kodama>"), "recursive SubTree"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><S/></Tree><Tree id=\"B\"><S/></Tree></Kodama>"), "requires 'main'"));
+  CHECK(has(error_of("<Kodama main=\"Z\"><Tree id=\"A\"><S/></Tree></Kodama>"), "unknown tree 'Z'"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><S/></Tree><Tree id=\"A\"><S/></Tree></Kodama>"), "duplicate tree 'A'"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><S/><S/></Tree></Kodama>"), "exactly one child"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><S a=\"1\" a=\"2\"/></Tree></Kodama>"), "t.xml:1:31: duplicate attribute"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\"><S/></Tree>"), "unclosed element <Kodama>"));
+  CHECK(has(error_of("<Kodama><Tree id=\"A\">hello<S/></Tree></Kodama>"), "unexpected text"));
+  CHECK(has(error_of("<root/>"), "root element must be <Kodama>"));
 
   // 5. エンティティとコメント
   {
-    auto file = TreeFile::parse("<kodama><!-- c --><Tree id='A'><S v='a&lt;b &amp; &quot;c&quot;'/></Tree></kodama>");
+    auto file = TreeFile::parse("<Kodama><!-- c --><Tree id='A'><S v='a&lt;b &amp; &quot;c&quot;'/></Tree></Kodama>");
     CHECK(file.main()->leaves[0].attributes == Attributes({{"v", "a<b & \"c\""}}));
   }
 
   // 6. 未登録のリーフは Tree 生成時にノード名付きで失敗
   {
     Fixture fixture;
-    auto definition = TreeFile::parse("<kodama><Tree id='A'><Sequence><Nope name='x'/></Sequence></Tree></kodama>").main();
+    auto definition = TreeFile::parse("<Kodama><Tree id='A'><Sequence><Nope name='x'/></Sequence></Tree></Kodama>").main();
     bool ok = false;
     try { Tree tree(definition, fixture.registry); } catch (const Error& error) { ok = has(error.what(), "x: unknown node type 'Nope'"); }
     CHECK(ok);

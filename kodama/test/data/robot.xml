@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!-- テスト用: SubTree・キーの付け替え・パラメータ付き制御ノード -->
-<kodama main="Main">
+<Kodama main="Main">
   <Tree id="Main">
     <ReactiveSequence name="root">
       <IsPositive x="{battery}"/>
@@ -22,4 +22,4 @@
       </Sequence>
     </Timeout>
   </Tree>
-</kodama>
+</Kodama>

@@ -136,7 +136,7 @@ Converted convert(const Scenario& scenario, const Model& model) {
   };
   for (auto& file : scenario.files) load(file);
 
-  converter.out << "<kodama main=\"" << escape(scenario.main) << "\">\n";
+  converter.out << "<Kodama main=\"" << escape(scenario.main) << "\">\n";
   for (auto& [name, specification] : scenario.variables) {
     std::string type = specification, initial_value;
     auto equal_position = specification.find('=');
@@ -163,7 +163,7 @@ Converted convert(const Scenario& scenario, const Model& model) {
     for (auto& child : element->children) converter.node(child, 2);
     converter.out << "  </Tree>\n";
   }
-  converter.out << "</kodama>\n";
+  converter.out << "</Kodama>\n";
   Converted converted;
   converted.kodama_xml = converter.out.str();
 

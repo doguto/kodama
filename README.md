@@ -97,7 +97,7 @@ int main() {
 ツリーは XML で書ける。1ファイルに複数のツリーを置き、`SubTree` で名前で呼ぶ。
 
 ```xml
-<kodama main="Main">
+<Kodama main="Main">
   <Tree id="Main">
     <ReactiveSequence>
       <IsTargetVisible visible="{target_visible}"/>
@@ -109,7 +109,7 @@ int main() {
       <Approach speed="{speed}"/>
     </Timeout>
   </Tree>
-</kodama>
+</Kodama>
 ```
 
 - 要素名は制御ノード（`Sequence`・`Timeout milliseconds`・`Repeat cycles`・`Retry attempts`・`Parallel success_count failure_count` など）か、`Registry` に登録した葉の種別名。属性は葉のポートになる。`name` はノード名
@@ -162,7 +162,7 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 条件と代入を小さな式言語で書ける。
 
 ```xml
-<kodama main="Main">
+<Kodama main="Main">
   <Variable name="detected_count" type="int"/>   <!-- ツリーの外（ROS のコールバックなど）から入る変数だけ宣言する -->
   <Tree id="Main">
     <Sequence>
@@ -174,7 +174,7 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
       <Condition if="caught &gt; 0"/>
     </Sequence>
   </Tree>
-</kodama>
+</Kodama>
 ```
 
 | ノード | 動き |

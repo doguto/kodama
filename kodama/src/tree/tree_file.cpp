@@ -374,7 +374,7 @@ class Loader {
       return;
     }
 
-    if (element.name == "Tree" || element.name == "kodama" || element.name == "Variable") fail(element, "<" + element.name + "> is not allowed here");
+    if (element.name == "Tree" || element.name == "Kodama" || element.name == "Variable") fail(element, "<" + element.name + "> is not allowed here");
     Attributes attributes;
     for (auto& [attribute_name, attribute_value] : element.attributes)
       if (attribute_name != "name") attributes.emplace_back(attribute_name, scope.value(attribute_value));
@@ -406,7 +406,7 @@ class Loader {
 TreeFile TreeFile::parse(std::string_view text, const std::string& filename) {
   Element root = xml::parse(text, filename);
   Loader loader(root, filename);
-  if (root.name != "kodama") loader.fail(root, "root element must be <kodama>");
+  if (root.name != "Kodama") loader.fail(root, "root element must be <Kodama>");
   for (auto& tree : root.children) {
     if (tree.name == "Variable") {
       loader.add_variable(tree);
@@ -425,10 +425,10 @@ TreeFile TreeFile::parse(std::string_view text, const std::string& filename) {
   TreeFile file;
   for (auto& [attribute_name, attribute_value] : root.attributes) {
     if (attribute_name == "main") file.main_ = attribute_value;
-    else loader.fail(root, "<kodama> has no attribute '" + attribute_name + "'");
+    else loader.fail(root, "<Kodama> has no attribute '" + attribute_name + "'");
   }
   if (file.main_.empty()) {
-    if (loader.tree_count() > 1) loader.fail(root, "<kodama> requires 'main' when it has several trees");
+    if (loader.tree_count() > 1) loader.fail(root, "<Kodama> requires 'main' when it has several trees");
     for (auto& tree : root.children)
       if (tree.name == "Tree") file.main_ = *tree.attribute("id");
   }

@@ -18,7 +18,7 @@ static bool has(const std::string& text, const std::string& part) {
   return false;
 }
 static std::string xml(const std::string& body, const std::string& variables = "") {
-  return "<kodama>" + variables + "<Tree id='A'>" + body + "</Tree></kodama>";
+  return "<Kodama>" + variables + "<Tree id='A'>" + body + "</Tree></Kodama>";
 }
 static std::shared_ptr<const TreeDefinition> definition(const std::string& body, const std::string& variables = "") {
   return TreeFile::parse(xml(body, variables), "t.xml").main();
@@ -144,17 +144,17 @@ int main() {
   // 8. SubTree の引数: キーは付け替え、リテラルは定数になる
   {
     auto blackboard = std::make_shared<Blackboard>();
-    auto parsed_definition = TreeFile::parse(R"(<kodama main="M">
+    auto parsed_definition = TreeFile::parse(R"(<Kodama main="M">
       <Variable name="count" type="int" initial_value="0"/>
       <Tree id="M"><Sequence><SubTree id="Inc" c="{count}" step="2"/><SubTree id="Inc" c="{count}" step="3"/></Sequence></Tree>
       <Tree id="Inc"><Sequence><Script code="tmp := c; c += step"/><Condition if="tmp &gt;= 0"/></Sequence></Tree>
-    </kodama>)", "t.xml").main();
+    </Kodama>)", "t.xml").main();
     Tree tree(parsed_definition, fixture.registry, blackboard);
     CHECK(tree.tick() == Status::Success);
     CHECK(blackboard->get<int64_t>("count") == 5);
     CHECK(blackboard->get<int64_t>("Inc#2/tmp") == 2);
-    CHECK(has(error_of([] { TreeFile::parse(R"(<kodama main="M"><Tree id="M"><SubTree id="B" c="1"/></Tree>
-      <Tree id="B"><Script code="c := 2"/></Tree></kodama>)", "t.xml"); }), "cannot assign to 'c'"));
+    CHECK(has(error_of([] { TreeFile::parse(R"(<Kodama main="M"><Tree id="M"><SubTree id="B" c="1"/></Tree>
+      <Tree id="B"><Script code="c := 2"/></Tree></Kodama>)", "t.xml"); }), "cannot assign to 'c'"));
   }
 
   // 9. <Variable>: 初期値、事前に set された値は上書きしない、型の不一致

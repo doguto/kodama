@@ -20,7 +20,7 @@ static bool has(const std::string& text, const std::string& part) {
   return false;
 }
 static std::shared_ptr<const TreeDefinition> definition(const std::string& body, const std::string& variables = "") {
-  return TreeFile::parse("<kodama>" + variables + "<Tree id='A'>" + body + "</Tree></kodama>", "t.xml").main();
+  return TreeFile::parse("<Kodama>" + variables + "<Tree id='A'>" + body + "</Tree></Kodama>", "t.xml").main();
 }
 
 // 条件が成り立ち、しかもトリガーが新しく来たら子を最初からやり直す

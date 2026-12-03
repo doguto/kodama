@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<kodama main="Main">
+<Kodama main="Main">
   <Variable name="battery" type="double" initial_value="1.0"/>
   <Variable name="item_visible" type="bool" initial_value="false"/>
   <Variable name="holding" type="bool" initial_value="false"/>
@@ -44,4 +44,4 @@
       <Charge battery="{battery}" target="0.9"/>
     </Sequence>
   </Tree>
-</kodama>
+</Kodama>
