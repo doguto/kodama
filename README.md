@@ -46,39 +46,39 @@ using namespace kodama;
 
 struct IsTargetVisible : Leaf {
   In<bool> visible;
-  IsTargetVisible(Binder& b) : visible(b.in<bool>("visible")) { b.set_pure(); }
-  Status tick(Ctx&) override { return *visible ? Status::Success : Status::Failure; }
+  IsTargetVisible(Binder& binder) : visible(binder.in<bool>("visible")) { binder.set_pure(); }
+  Status tick(Context&) override { return *visible ? Status::Success : Status::Failure; }
 };
 
 struct Approach : Leaf {
   In<double> speed;
-  Approach(Binder& b) : speed(b.in<double>("speed", 0.5)) {}
-  Status tick(Ctx&) override { /* 指令を出す */ return Status::Running; }
+  Approach(Binder& binder) : speed(binder.in<double>("speed", 0.5)) {}
+  Status tick(Context&) override { /* 指令を出す */ return Status::Running; }
   void halt() override { /* 停止 */ }
 };
 
 int main() {
-  Registry reg;
-  reg.add<IsTargetVisible>("IsTargetVisible");
-  reg.add<Approach>("Approach");
+  Registry registry;
+  registry.add<IsTargetVisible>("IsTargetVisible");
+  registry.add<Approach>("Approach");
 
   // 1. ツリーの定義を組み立てる（構造の検査と解析はここで終わる）
-  TreeBuilder b;
-  b.begin(Kind::ReactiveSequence);
-    b.leaf("IsTargetVisible", {{"visible", "{target_visible}"}});
-    b.begin(Kind::Timeout, 3000);
-      b.leaf("Approach", {{"speed", "0.8"}});
-    b.end();
-  b.end();
-  auto def = b.build();
+  TreeBuilder builder;
+  builder.begin(Kind::ReactiveSequence);
+    builder.leaf("IsTargetVisible", {{"visible", "{target_visible}"}});
+    builder.begin(Kind::Timeout, 3000);
+      builder.leaf("Approach", {{"speed", "0.8"}});
+    builder.end();
+  builder.end();
+  auto definition = builder.build();
 
   // 2. 定義から実行インスタンスを作る（葉の生成とポートの解決はここで終わる）
-  auto bb = std::make_shared<Blackboard>();
-  bb->set("target_visible", false);
-  Tree tree(def, reg, bb);
+  auto blackboard = std::make_shared<Blackboard>();
+  blackboard->set("target_visible", false);
+  Tree tree(definition, registry, blackboard);
 
   // センサのコールバック（別スレッド）から
-  //   tree.post([](Blackboard& bb) { bb.set("target_visible", true); });
+  //   tree.post([](Blackboard& blackboard) { blackboard.set("target_visible", true); });
   //   tree.wake();
 
   while (true) {
@@ -88,14 +88,16 @@ int main() {
 }
 ```
 
-1つの `TreeDef` から、別々の Blackboard を持つ `Tree` を何個でも作れる。
+1つの `TreeDefinition` から、別々の Blackboard を持つ `Tree` を何個でも作れる。
+
+動かせる例は [example/](example/README.md) にある。
 
 ## ツリー定義ファイル
 
 ツリーは XML で書ける。1ファイルに複数のツリーを置き、`SubTree` で名前で呼ぶ。
 
 ```xml
-<kodama main="Main">
+<Kodama main="Main">
   <Tree id="Main">
     <ReactiveSequence>
       <IsTargetVisible visible="{target_visible}"/>
@@ -103,27 +105,27 @@ int main() {
     </ReactiveSequence>
   </Tree>
   <Tree id="Approach">
-    <Timeout msec="3000">
+    <Timeout milliseconds="3000">
       <Approach speed="{speed}"/>
     </Timeout>
   </Tree>
-</kodama>
+</Kodama>
 ```
 
-- 要素名は制御ノード（`Sequence`・`Timeout msec`・`Repeat num_cycles`・`Retry num_attempts`・`Parallel success_count failure_count` など）か、`Registry` に登録した葉の種別名。属性は葉のポートになる。`name` はノード名
+- 要素名は制御ノード（`Sequence`・`Timeout milliseconds`・`Repeat cycles`・`Retry attempts`・`Parallel success_count failure_count` など）か、`Registry` に登録した葉の種別名。属性は葉のポートになる。`name` はノード名
 - `SubTree` は構築時に展開するので、実行時のコストはない。属性は引数で、`{key}` は呼び出し側のキーにつなぎ、それ以外はリテラルとして渡す。引数にないキーは呼び出しごとの非公開キー（`Approach#1/key`）になる。`_autoremap="true"` で呼び出し側と共有、`{@key}` で根のキーを直接指す
-- エラーは `trees.xml:12:7: <Timeout> requires 'msec'` のように位置付き
+- エラーは `trees.xml:12:7: <Timeout> requires 'milliseconds'` のように位置付き
 
 実行時に読んで `Tree` を作る。読み込みと解析は起動時の十数 µs で、tick の速さは `TreeBuilder` で組んだ場合と変わらない。
 
 ```cpp
-Tree tree(TreeFile::load("trees.xml").get("Main"), reg, bb);
+Tree tree(TreeFile::load("trees.xml").get("Main"), registry, blackboard);
 ```
 
 定義を読み直したいときは、新しい `Tree` を作って差し替える（いつ読み直すかはアプリ側で決める）。
 
 ```cpp
-auto next = std::make_unique<Tree>(TreeFile::load("trees.xml").get("Main"), reg, bb);  // 失敗したら例外。古い方はそのまま
+auto next = std::make_unique<Tree>(TreeFile::load("trees.xml").get("Main"), registry, blackboard);  // 失敗したら例外。古い方はそのまま
 tree->halt();
 tree = std::move(next);  // Blackboard は同じものを渡したので引き継がれる
 ```
@@ -136,32 +138,32 @@ tree = std::move(next);  // Blackboard は同じものを渡したので引き�
 
 ```cpp
 struct Cooldown : Decorator {
-  In<int> msec;
+  In<int> milliseconds;
   Clock::time_point next{};
-  Cooldown(Binder& b) : msec(b.in<int>("msec")) {}
-  Status tick(Ctx& ctx, Child& child) override {
-    if (!child.running() && ctx.now() < next) return Status::Failure;
-    Status s = child.tick();               // Running 中なら続きから（深い子でも安い）
-    if (s != Status::Running) next = ctx.now() + std::chrono::milliseconds(*msec);
-    return s;
+  Cooldown(Binder& binder) : milliseconds(binder.in<int>("milliseconds")) {}
+  Status tick(Context& context, Child& child) override {
+    if (!child.running() && context.now() < next) return Status::Failure;
+    Status status = child.tick();          // Running 中なら続きから（深い子でも安い）
+    if (status != Status::Running) next = context.now() + std::chrono::milliseconds(*milliseconds);
+    return status;
   }
 };
-reg.add<Cooldown>("Cooldown");
+registry.add<Cooldown>("Cooldown");
 ```
 
 - `tick` は子が Running の間も毎 tick 呼ばれる。`child.halt()` で止め、次の `child.tick()` は最初からになる
 - Running 以外を返したときに子が実行中なら、自動で止める
-- 省略できるポートは `if (b.has("name")) ...` で確かめてから取る
+- 省略できるポートは `if (binder.has("name")) ...` で確かめてから取る
 
-BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部の子の終了を待つ）、`RetryUntilSuccessful`、`Delay delay_msec`、`Switch2`〜（`Switch variable case_1 ...`、値が変わると実行中の子を止めて切り替える）、`AlwaysSuccess`・`AlwaysFailure`・`Sleep msec`（登録不要の葉）。
+BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部の子の終了を待つ）、`RetryUntilSuccessful`、`Timeout msec`・`Delay delay_msec`・`Repeat num_cycles`・`Retry num_attempts`（kodama の属性名は `milliseconds`・`cycles`・`attempts`）、`Switch2`〜（`Switch variable case_1 ...`、値が変わると実行中の子を止めて切り替える）、`AlwaysSuccess`・`AlwaysFailure`・`Sleep milliseconds`（登録不要の葉。`msec` も可）。
 
 ## スクリプト
 
 条件と代入を小さな式言語で書ける。
 
 ```xml
-<kodama main="Main">
-  <Var name="detected_count" type="int"/>   <!-- ツリーの外（ROS のコールバックなど）から入る変数だけ宣言する -->
+<Kodama main="Main">
+  <Variable name="detected_count" type="int"/>   <!-- ツリーの外（ROS のコールバックなど）から入る変数だけ宣言する -->
   <Tree id="Main">
     <Sequence>
       <Script code="caught := detected_count; retry := 0"/>
@@ -172,7 +174,7 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
       <Condition if="caught &gt; 0"/>
     </Sequence>
   </Tree>
-</kodama>
+</Kodama>
 ```
 
 | ノード | 動き |
@@ -182,7 +184,7 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 | `Precondition if="..." else="Failure"` | 子を始めるときに評価し、偽なら子を実行せず `else` を返す。子が Running の間は評価し直さない |
 
 - 型は `int`・`double`・`bool`・`string`。演算子は `|| && ! == != < <= > >= + - * / % ?:`、代入は `:= = += -= *= /=`、文の区切りは `;`
-- 変数は Blackboard のキー。型は代入から推論する（int に double を代入すると double に広がる）。葉のポートにつながるキーはポートの型、外から入るキーは `<Var>` の型を使う
+- 変数は Blackboard のキー。型は代入から推論する（int に double を代入すると double に広がる）。葉のポートにつながるキーはポートの型、外から入るキーは `<Variable>` の型を使う
 - 型の誤りや未定義の変数は、最初の tick より前（定義ファイルの読み込み時か `Tree` の生成時）に `trees.xml:12:30: cannot compare int with bool` のように位置付きで出る
 - 評価は型ごとに分けた命令列で、変数はスロットのポインタに解決済み。`Condition` は純粋な葉になるので、入力が変わらなければ評価自体を飛ばす
 
@@ -199,8 +201,8 @@ kodama/                 コア（ROS 非依存）
   include/kodama/
     core/               Status・Error、文字列から値への変換
     blackboard/         スロット、Blackboard、ポート（In / Out）
-    node/               葉ノードの API（Leaf・Ctx・Binder・Registry）
-    tree/               ツリーの定義（TreeDef）、TreeBuilder、構築時の解析、定義ファイル（TreeFile）
+    node/               葉ノードの API（Leaf・Context・Binder・Registry）
+    tree/               ツリーの定義（TreeDefinition）、TreeBuilder、構築時の解析、定義ファイル（TreeFile）
     xml/                定義ファイル用の小さな XML パーサ
     script/             式言語（パーサ・意味解析・命令列）
     runtime/            実行（Executor・Strand）、キャッシュ、Reactive の印、post / wake
@@ -213,6 +215,7 @@ kodama/                 コア（ROS 非依存）
   test/                 モジュールごとのテストと、参照実装との差分テスト
 bench/                  BehaviorTree.CPP との比較ベンチ（マイクロベンチ）
 benchmarker/            kodama-bench: シナリオで実際のツリーを動かして BT.CPP と比べるツール
+example/                例のプロジェクト（配達ロボット）
 docs/                   設計メモ
 ```
 

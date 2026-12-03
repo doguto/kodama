@@ -9,32 +9,32 @@ using namespace test;
 int main() {
   // 7. 他スレッドからの post() + wake()
   {
-    Fixture f; TestTree t(f.R);
-    t.blackboard().set("x", 0);
-    t.leaf("IsPositive", { { "x", "{x}" } }); t.finalize();
-    CHECK(t.tick() == Status::Failure);
-    std::thread th([&] {
+    Fixture fixture; TestTree tree(fixture.registry);
+    tree.blackboard().set("x", 0);
+    tree.leaf("IsPositive", { { "x", "{x}" } }); tree.finalize();
+    CHECK(tree.tick() == Status::Failure);
+    std::thread thread([&] {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
-      t->post([](Blackboard& bb) { bb.set("x", 3); });
-      t->wake();
+      tree->post([](Blackboard& blackboard) { blackboard.set("x", 3); });
+      tree->wake();
     });
-    auto t0 = Clock::now();
-    bool woke = t->sleep(std::chrono::milliseconds(1000));
-    auto dt = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
-    th.join();
-    CHECK(woke); CHECK(dt < 100);
-    CHECK(t.tick() == Status::Success);
+    auto started_at = Clock::now();
+    bool woke = tree->sleep(std::chrono::milliseconds(1000));
+    auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - started_at).count();
+    thread.join();
+    CHECK(woke); CHECK(elapsed < 100);
+    CHECK(tree.tick() == Status::Success);
   }
   // sleep() 前の wake() は失われず、次の sleep は即座に戻る
   {
-    Fixture f; TestTree t(f.R);
-    t.leaf("S"); t.finalize();
-    t->wake();
-    auto t0 = Clock::now();
-    CHECK(t->sleep(std::chrono::milliseconds(1000)));
-    const double waited_ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
-    CHECK(waited_ms < 100);
-    CHECK(!t->sleep(std::chrono::milliseconds(5)));  // そして消費される
+    Fixture fixture; TestTree tree(fixture.registry);
+    tree.leaf("S"); tree.finalize();
+    tree->wake();
+    auto started_at = Clock::now();
+    CHECK(tree->sleep(std::chrono::milliseconds(1000)));
+    const double waited_milliseconds = std::chrono::duration<double, std::milli>(Clock::now() - started_at).count();
+    CHECK(waited_milliseconds < 100);
+    CHECK(!tree->sleep(std::chrono::milliseconds(5)));  // そして消費される
   }
   return report();
 }

@@ -3,17 +3,17 @@
 
 #include <cstdio>
 
-int main(int argc, char** argv) {
-  if (argc < 2) {
+int main(int argument_count, char** arguments) {
+  if (argument_count < 2) {
     std::fprintf(stderr, "usage: kodama_check <trees.xml>...\n");
     return 2;
   }
   int bad = 0;
-  for (int i = 1; i < argc; i++) {
+  for (int index = 1; index < argument_count; index++) {
     try {
-      kodama::TreeFile::load(argv[i]);
-    } catch (const std::exception& e) {
-      std::fprintf(stderr, "%s\n", e.what());
+      kodama::TreeFile::load(arguments[index]);
+    } catch (const std::exception& error) {
+      std::fprintf(stderr, "%s\n", error.what());
       bad++;
     }
   }

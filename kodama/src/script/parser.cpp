@@ -7,12 +7,12 @@
 
 namespace kodama::script {
 
-const char* type_name(Type t) {
-  switch (t) {
+const char* type_name(Type type) {
+  switch (type) {
     case Type::Unknown: return "unknown";
-    case Type::Int: return "int";
+    case Type::Integer: return "int";
     case Type::Double: return "double";
-    case Type::Bool: return "bool";
+    case Type::Boolean: return "bool";
     case Type::String: return "string";
   }
   return "?";
@@ -20,255 +20,255 @@ const char* type_name(Type t) {
 
 namespace {
 
-enum class T : uint8_t { End, Ident, Int, Double, Str, True, False, Punct };
+enum class TokenKind : uint8_t { End, Identifier, Integer, Double, String, True, False, Punctuation };
 
-struct Tok {
-  T t = T::End;
+struct Token {
+  TokenKind kind = TokenKind::End;
   std::string text;  // Ident / Str / Punct
-  int64_t i = 0;
-  double d = 0;
+  int64_t integer = 0;
+  double number = 0;
   size_t at = 0;
 };
 
 class Parser {
  public:
-  Parser(std::string_view s, const std::string& file, const std::vector<Loc>& locs) : s_(s), file_(file), locs_(locs) {
+  Parser(std::string_view text, const std::string& file, const std::vector<Location>& locations) : text_(text), file_(file), locations_(locations) {
     next();
   }
 
   std::shared_ptr<Code> condition() {
-    auto c = std::make_shared<Code>();
-    c->file = file_;
-    c->condition = true;
-    c->cond = expr();
-    if (tok_.t != T::End) fail(tok_.at, "unexpected '" + tok_.text + "'");
-    return c;
+    auto code = std::make_shared<Code>();
+    code->file = file_;
+    code->is_condition = true;
+    code->condition = expression();
+    if (token_.kind != TokenKind::End) fail(token_.at, "unexpected '" + token_.text + "'");
+    return code;
   }
 
   std::shared_ptr<Code> script() {
-    auto c = std::make_shared<Code>();
-    c->file = file_;
-    while (tok_.t != T::End) {
+    auto code = std::make_shared<Code>();
+    code->file = file_;
+    while (token_.kind != TokenKind::End) {
       if (is(";")) {
         next();
         continue;
       }
-      c->stmts.push_back(stmt());
-      if (tok_.t != T::End && !is(";")) fail(tok_.at, "expected ';'");
+      code->statements.push_back(statement());
+      if (token_.kind != TokenKind::End && !is(";")) fail(token_.at, "expected ';'");
     }
-    if (c->stmts.empty()) fail(0, "empty script");
-    return c;
+    if (code->statements.empty()) fail(0, "empty script");
+    return code;
   }
 
  private:
-  Loc loc(size_t at) const {
-    if (at < locs_.size()) return locs_[at];
-    if (!locs_.empty()) {
-      Loc l = locs_.back();
-      l.col += static_cast<int>(at - locs_.size() + 1);
-      return l;
+  Location location(size_t at) const {
+    if (at < locations_.size()) return locations_[at];
+    if (!locations_.empty()) {
+      Location result = locations_.back();
+      result.column += static_cast<int>(at - locations_.size() + 1);
+      return result;
     }
     return {1, static_cast<int>(at) + 1};
   }
-  [[noreturn]] void fail(size_t at, const std::string& msg) const {
-    Loc l = loc(at);
-    throw Error(file_ + ":" + std::to_string(l.line) + ":" + std::to_string(l.col) + ": " + msg);
+  [[noreturn]] void fail(size_t at, const std::string& message) const {
+    Location where = location(at);
+    throw Error(file_ + ":" + std::to_string(where.line) + ":" + std::to_string(where.column) + ": " + message);
   }
 
-  bool is(std::string_view p) const { return tok_.t == T::Punct && tok_.text == p; }
+  bool is(std::string_view text) const { return token_.kind == TokenKind::Punctuation && token_.text == text; }
 
-  static bool ident_start(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '@'; }
-  static bool ident_char(char c) { return ident_start(c) || (c >= '0' && c <= '9'); }
+  static bool is_identifier_start(char character) { return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || character == '_' || character == '@'; }
+  static bool is_identifier_character(char character) { return is_identifier_start(character) || (character >= '0' && character <= '9'); }
 
   void next() {
-    while (p_ < s_.size() && (s_[p_] == ' ' || s_[p_] == '\t' || s_[p_] == '\n' || s_[p_] == '\r')) p_++;
-    tok_ = Tok{};
-    tok_.at = p_;
-    if (p_ >= s_.size()) return;
-    char c = s_[p_];
-    if (ident_start(c) && !(c == '@' && (p_ + 1 >= s_.size() || !ident_char(s_[p_ + 1]) || s_[p_ + 1] == '@'))) {
-      size_t b = p_;
-      while (p_ < s_.size() && ident_char(s_[p_])) p_++;
-      tok_.text = std::string(s_.substr(b, p_ - b));
-      tok_.t = tok_.text == "true" ? T::True : tok_.text == "false" ? T::False : T::Ident;
+    while (position_ < text_.size() && (text_[position_] == ' ' || text_[position_] == '\t' || text_[position_] == '\n' || text_[position_] == '\r')) position_++;
+    token_ = Token{};
+    token_.at = position_;
+    if (position_ >= text_.size()) return;
+    char character = text_[position_];
+    if (is_identifier_start(character) && !(character == '@' && (position_ + 1 >= text_.size() || !is_identifier_character(text_[position_ + 1]) || text_[position_ + 1] == '@'))) {
+      size_t begin = position_;
+      while (position_ < text_.size() && is_identifier_character(text_[position_])) position_++;
+      token_.text = std::string(text_.substr(begin, position_ - begin));
+      token_.kind = token_.text == "true" ? TokenKind::True : token_.text == "false" ? TokenKind::False : TokenKind::Identifier;
       return;
     }
-    if ((c >= '0' && c <= '9') || (c == '.' && p_ + 1 < s_.size() && s_[p_ + 1] >= '0' && s_[p_ + 1] <= '9')) {
-      size_t b = p_;
+    if ((character >= '0' && character <= '9') || (character == '.' && position_ + 1 < text_.size() && text_[position_ + 1] >= '0' && text_[position_ + 1] <= '9')) {
+      size_t begin = position_;
       bool real = false;
-      while (p_ < s_.size() && s_[p_] >= '0' && s_[p_] <= '9') p_++;
-      if (p_ < s_.size() && s_[p_] == '.') {
+      while (position_ < text_.size() && text_[position_] >= '0' && text_[position_] <= '9') position_++;
+      if (position_ < text_.size() && text_[position_] == '.') {
         real = true;
-        p_++;
-        while (p_ < s_.size() && s_[p_] >= '0' && s_[p_] <= '9') p_++;
+        position_++;
+        while (position_ < text_.size() && text_[position_] >= '0' && text_[position_] <= '9') position_++;
       }
-      if (p_ < s_.size() && (s_[p_] == 'e' || s_[p_] == 'E')) {
+      if (position_ < text_.size() && (text_[position_] == 'e' || text_[position_] == 'E')) {
         real = true;
-        p_++;
-        if (p_ < s_.size() && (s_[p_] == '+' || s_[p_] == '-')) p_++;
-        size_t e = p_;
-        while (p_ < s_.size() && s_[p_] >= '0' && s_[p_] <= '9') p_++;
-        if (e == p_) fail(b, "bad number");
+        position_++;
+        if (position_ < text_.size() && (text_[position_] == '+' || text_[position_] == '-')) position_++;
+        size_t exponent_begin = position_;
+        while (position_ < text_.size() && text_[position_] >= '0' && text_[position_] <= '9') position_++;
+        if (exponent_begin == position_) fail(begin, "bad number");
       }
-      std::string num(s_.substr(b, p_ - b));
-      if (p_ < s_.size() && ident_char(s_[p_])) fail(b, "bad number");
+      std::string number_text(text_.substr(begin, position_ - begin));
+      if (position_ < text_.size() && is_identifier_character(text_[position_])) fail(begin, "bad number");
       if (real) {
-        tok_.t = T::Double;
-        tok_.d = std::strtod(num.c_str(), nullptr);
+        token_.kind = TokenKind::Double;
+        token_.number = std::strtod(number_text.c_str(), nullptr);
       } else {
-        tok_.t = T::Int;
-        auto [q, ec] = std::from_chars(num.data(), num.data() + num.size(), tok_.i);
-        if (ec != std::errc()) fail(b, "integer out of range");
+        token_.kind = TokenKind::Integer;
+        auto [parsed_end, error_code] = std::from_chars(number_text.data(), number_text.data() + number_text.size(), token_.integer);
+        if (error_code != std::errc()) fail(begin, "integer out of range");
       }
-      tok_.text = num;
+      token_.text = number_text;
       return;
     }
-    if (c == '\'' || c == '"') {
-      size_t b = p_++;
+    if (character == '\'' || character == '"') {
+      size_t begin = position_++;
       std::string out;
-      while (p_ < s_.size() && s_[p_] != c) out += s_[p_++];
-      if (p_ >= s_.size()) fail(b, "unterminated string");
-      p_++;
-      tok_.t = T::Str;
-      tok_.text = std::move(out);
+      while (position_ < text_.size() && text_[position_] != character) out += text_[position_++];
+      if (position_ >= text_.size()) fail(begin, "unterminated string");
+      position_++;
+      token_.kind = TokenKind::String;
+      token_.text = std::move(out);
       return;
     }
-    static const char* ops[] = {":=", "+=", "-=", "*=", "/=", "==", "!=", "<=", ">=", "&&", "||",
+    static const char* operators[] = {":=", "+=", "-=", "*=", "/=", "==", "!=", "<=", ">=", "&&", "||",
                                 "=",  "+",  "-",  "*",  "/",  "%",  "<",  ">",  "!",  "?",  ":",
                                 "(",  ")",  ";"};
-    for (const char* o : ops) {
-      std::string_view ov(o);
-      if (s_.substr(p_, ov.size()) == ov) {
-        tok_.t = T::Punct;
-        tok_.text = std::string(ov);
-        p_ += ov.size();
+    for (const char* candidate : operators) {
+      std::string_view operator_text(candidate);
+      if (text_.substr(position_, operator_text.size()) == operator_text) {
+        token_.kind = TokenKind::Punctuation;
+        token_.text = std::string(operator_text);
+        position_ += operator_text.size();
         return;
       }
     }
-    fail(p_, std::string("unexpected character '") + c + "'");
+    fail(position_, std::string("unexpected character '") + character + "'");
   }
 
-  Stmt stmt() {
-    if (tok_.t != T::Ident) fail(tok_.at, "expected a variable to assign");
-    Stmt st;
-    st.var = tok_.text;
-    st.loc = loc(tok_.at);
+  Statement statement() {
+    if (token_.kind != TokenKind::Identifier) fail(token_.at, "expected a variable to assign");
+    Statement statement;
+    statement.variable = token_.text;
+    statement.location = location(token_.at);
     next();
-    if (is(":=") || is("=")) st.op = Assign::Set;
-    else if (is("+=")) st.op = Assign::Add;
-    else if (is("-=")) st.op = Assign::Sub;
-    else if (is("*=")) st.op = Assign::Mul;
-    else if (is("/=")) st.op = Assign::Div;
-    else fail(tok_.at, "expected an assignment (:=, =, +=, -=, *=, /=)");
+    if (is(":=") || is("=")) statement.operation = Assign::Set;
+    else if (is("+=")) statement.operation = Assign::Add;
+    else if (is("-=")) statement.operation = Assign::Subtract;
+    else if (is("*=")) statement.operation = Assign::Multiply;
+    else if (is("/=")) statement.operation = Assign::Divide;
+    else fail(token_.at, "expected an assignment (:=, =, +=, -=, *=, /=)");
     next();
-    st.value = expr();
-    return st;
+    statement.value = expression();
+    return statement;
   }
 
-  Expr node(Op op, size_t at, std::vector<Expr> kids) {
-    Expr e;
-    e.op = op;
-    e.loc = loc(at);
-    e.kids = std::move(kids);
-    return e;
+  Expression node(Operation operation, size_t at, std::vector<Expression> children) {
+    Expression expression;
+    expression.operation = operation;
+    expression.location = location(at);
+    expression.children = std::move(children);
+    return expression;
   }
 
-  Expr expr() {
-    size_t at = tok_.at;
-    Expr c = binary(0);
-    if (!is("?")) return c;
+  Expression expression() {
+    size_t at = token_.at;
+    Expression condition = binary(0);
+    if (!is("?")) return condition;
     next();
-    Expr a = expr();
-    if (!is(":")) fail(tok_.at, "expected ':'");
+    Expression when_true = expression();
+    if (!is(":")) fail(token_.at, "expected ':'");
     next();
-    Expr b = expr();
-    return node(Op::Cond, at, {std::move(c), std::move(a), std::move(b)});
+    Expression when_false = expression();
+    return node(Operation::Conditional, at, {std::move(condition), std::move(when_true), std::move(when_false)});
   }
 
   // 優先順位: || < && < == != < 比較 < + - < * / %
-  static int prec(const Tok& t, Op& op) {
-    if (t.t != T::Punct) return -1;
-    const std::string& p = t.text;
-    if (p == "||") { op = Op::Or; return 0; }
-    if (p == "&&") { op = Op::And; return 1; }
-    if (p == "==") { op = Op::Eq; return 2; }
-    if (p == "!=") { op = Op::Ne; return 2; }
-    if (p == "<") { op = Op::Lt; return 3; }
-    if (p == "<=") { op = Op::Le; return 3; }
-    if (p == ">") { op = Op::Gt; return 3; }
-    if (p == ">=") { op = Op::Ge; return 3; }
-    if (p == "+") { op = Op::Add; return 4; }
-    if (p == "-") { op = Op::Sub; return 4; }
-    if (p == "*") { op = Op::Mul; return 5; }
-    if (p == "/") { op = Op::Div; return 5; }
-    if (p == "%") { op = Op::Mod; return 5; }
+  static int precedence(const Token& token, Operation& operation) {
+    if (token.kind != TokenKind::Punctuation) return -1;
+    const std::string& text = token.text;
+    if (text == "||") { operation = Operation::Or; return 0; }
+    if (text == "&&") { operation = Operation::And; return 1; }
+    if (text == "==") { operation = Operation::Equal; return 2; }
+    if (text == "!=") { operation = Operation::NotEqual; return 2; }
+    if (text == "<") { operation = Operation::Less; return 3; }
+    if (text == "<=") { operation = Operation::LessEqual; return 3; }
+    if (text == ">") { operation = Operation::Greater; return 3; }
+    if (text == ">=") { operation = Operation::GreaterEqual; return 3; }
+    if (text == "+") { operation = Operation::Add; return 4; }
+    if (text == "-") { operation = Operation::Subtract; return 4; }
+    if (text == "*") { operation = Operation::Multiply; return 5; }
+    if (text == "/") { operation = Operation::Divide; return 5; }
+    if (text == "%") { operation = Operation::Modulo; return 5; }
     return -1;
   }
 
-  Expr binary(int min) {
-    Expr l = unary();
+  Expression binary(int min) {
+    Expression left = unary();
     for (;;) {
-      Op op = Op::Lit;
-      int p = prec(tok_, op);
-      if (p < min) return l;
-      size_t at = tok_.at;
+      Operation operation = Operation::Literal;
+      int level = precedence(token_, operation);
+      if (level < min) return left;
+      size_t at = token_.at;
       next();
-      Expr r = binary(p + 1);
-      l = node(op, at, {std::move(l), std::move(r)});
+      Expression right = binary(level + 1);
+      left = node(operation, at, {std::move(left), std::move(right)});
     }
   }
 
-  Expr unary() {
-    size_t at = tok_.at;
+  Expression unary() {
+    size_t at = token_.at;
     if (is("-")) {
       next();
-      return node(Op::Neg, at, {unary()});
+      return node(Operation::Negate, at, {unary()});
     }
     if (is("!")) {
       next();
-      return node(Op::Not, at, {unary()});
+      return node(Operation::Not, at, {unary()});
     }
     return primary();
   }
 
-  Expr primary() {
-    Expr e;
-    e.loc = loc(tok_.at);
-    switch (tok_.t) {
-      case T::Int: e.lit = Type::Int; e.i = tok_.i; break;
-      case T::Double: e.lit = Type::Double; e.d = tok_.d; break;
-      case T::True: case T::False: e.lit = Type::Bool; e.b = tok_.t == T::True; break;
-      case T::Str: e.lit = Type::String; e.s = tok_.text; break;
-      case T::Ident: e.op = Op::Var; e.s = tok_.text; break;
-      case T::Punct:
+  Expression primary() {
+    Expression result;
+    result.location = location(token_.at);
+    switch (token_.kind) {
+      case TokenKind::Integer: result.literal_type = Type::Integer; result.integer = token_.integer; break;
+      case TokenKind::Double: result.literal_type = Type::Double; result.number = token_.number; break;
+      case TokenKind::True: case TokenKind::False: result.literal_type = Type::Boolean; result.boolean = token_.kind == TokenKind::True; break;
+      case TokenKind::String: result.literal_type = Type::String; result.text = token_.text; break;
+      case TokenKind::Identifier: result.operation = Operation::Variable; result.text = token_.text; break;
+      case TokenKind::Punctuation:
         if (is("(")) {
           next();
-          Expr in = expr();
-          if (!is(")")) fail(tok_.at, "expected ')'");
+          Expression inner = expression();
+          if (!is(")")) fail(token_.at, "expected ')'");
           next();
-          return in;
+          return inner;
         }
-        fail(tok_.at, "unexpected '" + tok_.text + "'");
-      case T::End: fail(tok_.at, "unexpected end of expression");
+        fail(token_.at, "unexpected '" + token_.text + "'");
+      case TokenKind::End: fail(token_.at, "unexpected end of expression");
     }
     next();
-    return e;
+    return result;
   }
 
-  std::string_view s_;
+  std::string_view text_;
   const std::string& file_;
-  const std::vector<Loc>& locs_;
-  size_t p_ = 0;
-  Tok tok_;
+  const std::vector<Location>& locations_;
+  size_t position_ = 0;
+  Token token_;
 };
 
 }  // namespace
 
-std::shared_ptr<Code> parse_condition(std::string_view text, const std::string& file, const std::vector<Loc>& locs) {
-  return Parser(text, file, locs).condition();
+std::shared_ptr<Code> parse_condition(std::string_view text, const std::string& file, const std::vector<Location>& locations) {
+  return Parser(text, file, locations).condition();
 }
-std::shared_ptr<Code> parse_script(std::string_view text, const std::string& file, const std::vector<Loc>& locs) {
-  return Parser(text, file, locs).script();
+std::shared_ptr<Code> parse_script(std::string_view text, const std::string& file, const std::vector<Location>& locations) {
+  return Parser(text, file, locations).script();
 }
 
 }  // namespace kodama::script

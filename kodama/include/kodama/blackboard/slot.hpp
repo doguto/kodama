@@ -12,7 +12,7 @@ struct SlotBase {
   std::vector<uint8_t*> watchers;  // このスロットに依存する reactive ノードの dirty フラグ
   void bump() {
     ++version;
-    for (auto* w : watchers) *w = 1;
+    for (auto* watcher : watchers) *watcher = 1;
   }
   virtual ~SlotBase() = default;
 };

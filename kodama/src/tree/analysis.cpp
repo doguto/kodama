@@ -4,45 +4,45 @@
 
 namespace kodama {
 
-void analyze(TreeDef& def) {
-  const uint32_t N = (uint32_t)def.size();
+void analyze(TreeDefinition& definition) {
+  const uint32_t node_count = (uint32_t)definition.size();
 
   // 根からリーフまでの最長チェーンが、どの strand の長さの上限にもなる
-  std::vector<uint32_t> depth(N, 1);
-  def.max_depth = 0;
-  for (uint32_t i = 0; i < N; i++) {
-    for (uint32_t c = def.first_child(i); c < def.nodes[i].end; c = def.next_sibling(c)) depth[c] = depth[i] + 1;
-    def.max_depth = std::max(def.max_depth, depth[i]);
+  std::vector<uint32_t> depth(node_count, 1);
+  definition.max_depth = 0;
+  for (uint32_t index = 0; index < node_count; index++) {
+    for (uint32_t child = definition.first_child(index); child < definition.nodes[index].end; child = definition.next_sibling(child)) depth[child] = depth[index] + 1;
+    definition.max_depth = std::max(definition.max_depth, depth[index]);
   }
 
   // Parallel の閾値と strand の配置: [0] メイン, Reactive* ごとに作業用1本,
   // Parallel の子ごとに1本
-  def.par_need_s.assign(N, 0);
-  def.par_need_f.assign(N, 0);
-  def.reactive_scratch.assign(N, 0);
-  def.parallel_strands.assign(N, 0);
+  definition.parallel_success_threshold.assign(node_count, 0);
+  definition.parallel_failure_threshold.assign(node_count, 0);
+  definition.reactive_scratch.assign(node_count, 0);
+  definition.parallel_strands.assign(node_count, 0);
   uint32_t strands = 1;
-  for (uint32_t i = 0; i < N; i++) {
-    const Node& n = def.nodes[i];
-    if (is_reactive(n.kind)) def.reactive_scratch[i] = strands++;
-    if (n.kind == Kind::Decorator) def.parallel_strands[i] = strands++;
-    if (n.kind == Kind::ParallelAll) {
-      const int total = (int)def.child_count(i);
-      def.par_need_s[i] = total;  // 全部終わるまで待つ
-      def.par_need_f[i] = n.param > 0 ? n.param : (n.param < 0 ? total + n.param + 1 : 1);
-      def.parallel_strands[i] = strands;
+  for (uint32_t index = 0; index < node_count; index++) {
+    const Node& node = definition.nodes[index];
+    if (is_reactive(node.kind)) definition.reactive_scratch[index] = strands++;
+    if (node.kind == Kind::Decorator) definition.parallel_strands[index] = strands++;
+    if (node.kind == Kind::ParallelAll) {
+      const int total = (int)definition.child_count(index);
+      definition.parallel_success_threshold[index] = total;  // 全部終わるまで待つ
+      definition.parallel_failure_threshold[index] = node.parameter > 0 ? node.parameter : (node.parameter < 0 ? total + node.parameter + 1 : 1);
+      definition.parallel_strands[index] = strands;
       strands += (uint32_t)total;
     }
-    if (n.kind == Kind::Parallel) {
-      const int total = (int)def.child_count(i);
-      // >0: 絶対値, <0: total + p + 1 (-1 == 全部), 0: 全部 (成功) / 1 (失敗)
-      def.par_need_s[i] = n.param > 0 ? n.param : (n.param < 0 ? total + n.param + 1 : total);
-      def.par_need_f[i] = n.param2 > 0 ? n.param2 : (n.param2 < 0 ? total + n.param2 + 1 : 1);
-      def.parallel_strands[i] = strands;
+    if (node.kind == Kind::Parallel) {
+      const int total = (int)definition.child_count(index);
+      // >0: 絶対値, <0: total + 値 + 1 (-1 == 全部), 0: 全部 (成功) / 1 (失敗)
+      definition.parallel_success_threshold[index] = node.parameter > 0 ? node.parameter : (node.parameter < 0 ? total + node.parameter + 1 : total);
+      definition.parallel_failure_threshold[index] = node.second_parameter > 0 ? node.second_parameter : (node.second_parameter < 0 ? total + node.second_parameter + 1 : 1);
+      definition.parallel_strands[index] = strands;
       strands += (uint32_t)total;
     }
   }
-  def.strand_count = strands;
+  definition.strand_count = strands;
 }
 
 }  // namespace kodama

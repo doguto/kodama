@@ -4,13 +4,13 @@
 
 namespace kodama {
 
-// 記録された実行中パス。v[0] が根側で、v.back() が次に tick される。
+// 記録された実行中パス。path[0] が根側で、path.back() が次に tick される。
 struct Strand {
-  std::vector<uint32_t> v;
-  std::vector<uint32_t> seg;  // チェックポイント (Reactive*, Timeout) の v 内の位置
+  std::vector<uint32_t> path;
+  std::vector<uint32_t> checkpoints;  // チェックポイント (Reactive*, Timeout) の path 内の位置
   void clear() {
-    v.clear();
-    seg.clear();
+    path.clear();
+    checkpoints.clear();
   }
 };
 

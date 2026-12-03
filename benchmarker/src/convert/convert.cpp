@@ -9,60 +9,60 @@
 #include <kodama/core/status.hpp>
 #include <kodama/xml/xml.hpp>
 
-namespace kb {
+namespace kodama_bench {
 
 using kodama::Error;
 using kodama::xml::Element;
 
 namespace {
 
-std::string read(const std::string& p) {
-  std::ifstream in(p);
-  if (!in) throw Error(p + ": cannot open");
-  std::stringstream ss;
-  ss << in.rdbuf();
-  return ss.str();
+std::string read(const std::string& path) {
+  std::ifstream in(path);
+  if (!in) throw Error(path + ": cannot open");
+  std::stringstream stream;
+  stream << in.rdbuf();
+  return stream.str();
 }
 
-std::string esc(const std::string& s) {
-  std::string o;
-  for (char c : s) {
-    if (c == '&') o += "&amp;";
-    else if (c == '<') o += "&lt;";
-    else if (c == '>') o += "&gt;";
-    else if (c == '"') o += "&quot;";
-    else o += c;
+std::string escape(const std::string& text) {
+  std::string escaped;
+  for (char character : text) {
+    if (character == '&') escaped += "&amp;";
+    else if (character == '<') escaped += "&lt;";
+    else if (character == '>') escaped += "&gt;";
+    else if (character == '"') escaped += "&quot;";
+    else escaped += character;
   }
-  return o;
+  return escaped;
 }
 
 // 葉1つだけを囲む Repeat num_cycles=-1
-bool sync_infinite_repeat(const Element& e) {
-  if (e.name != "Repeat" || e.children.size() != 1 || !e.children[0].children.empty()) return false;
-  auto* n = e.attr("num_cycles");
-  return n && *n == "-1";
+bool is_synchronous_infinite_repeat(const Element& element) {
+  if (element.name != "Repeat" || element.children.size() != 1 || !element.children[0].children.empty()) return false;
+  auto* count = element.attribute("num_cycles");
+  return count && *count == "-1";
 }
 
-struct Conv {
+struct Converter {
   const Model& model;
   bool fix_repeat = false;
   std::set<std::string> notes;
   std::ostringstream out;
 
-  void node(const Element& e, int depth) {
-    std::string tag = e.name;
-    std::vector<std::pair<std::string, std::string>> attrs = e.attrs;
-    if (fix_repeat && sync_infinite_repeat(e)) {
+  void node(const Element& element, int depth) {
+    std::string tag = element.name;
+    std::vector<std::pair<std::string, std::string>> attributes = element.attributes;
+    if (fix_repeat && is_synchronous_infinite_repeat(element)) {
       tag = "KeepRunningUntilFailure";
-      attrs.clear();
+      attributes.clear();
       notes.insert("rewrite: Repeat -1 around a single leaf -> KeepRunningUntilFailure");
     }
-    auto take = [&](const char* k) {
-      for (size_t i = 0; i < attrs.size(); i++)
-        if (attrs[i].first == k) {
-          std::string v = attrs[i].second;
-          attrs.erase(attrs.begin() + (long)i);
-          return v;
+    auto take = [&](const char* name) {
+      for (size_t index = 0; index < attributes.size(); index++)
+        if (attributes[index].first == name) {
+          std::string text = attributes[index].second;
+          attributes.erase(attributes.begin() + (long)index);
+          return text;
         }
       return std::string();
     };
@@ -72,124 +72,124 @@ struct Conv {
     }
     if (tag == "ScriptCondition") {
       tag = "Condition";
-      for (auto& a : attrs)
-        if (a.first == "code") a.first = "if";
+      for (auto& entry : attributes)
+        if (entry.first == "code") entry.first = "if";
     }
     if (tag == "SubTree" || tag == "SubTreePlus") {
       tag = "SubTree";
-      for (auto& a : attrs)
-        if (a.first == "ID") a.first = "id";
+      for (auto& entry : attributes)
+        if (entry.first == "ID") entry.first = "id";
     }
-    if (const NodeModel* m = model.find(tag)) {
+    if (const NodeModel* node_model = model.find(tag)) {
       std::vector<std::pair<std::string, std::string>> kept;
-      for (auto& [k, v] : attrs) {
-        const PortDef* p = nullptr;
-        for (auto& d : m->ports)
-          if (d.name == k) p = &d;
-        if (p && p->output && !p->input && v.empty()) {  // BT.CPP では「つながっていない」
+      for (auto& [attribute_name, attribute_value] : attributes) {
+        const PortDefinition* port = nullptr;
+        for (auto& port_definition : node_model->ports)
+          if (port_definition.name == attribute_name) port = &port_definition;
+        if (port && port->output && !port->input && attribute_value.empty()) {  // BT.CPP では「つながっていない」
           notes.insert("dropped empty output ports (unconnected in BT.CPP)");
           continue;
         }
-        std::string val = v;
+        std::string value = attribute_value;
         static const std::regex suffix(R"(-?[0-9.]+[uUfFlL])");
-        if (p && p->type.vt != VT::String && std::regex_match(val, suffix)) {
+        if (port && port->type.value_type != ValueType::String && std::regex_match(value, suffix)) {
           notes.insert("stripped C++ literal suffixes like 0u (BT.CPP ignores them)");
-          val.pop_back();
+          value.pop_back();
         }
-        kept.emplace_back(k, val);
+        kept.emplace_back(attribute_name, value);
       }
-      attrs = std::move(kept);
+      attributes = std::move(kept);
     }
     out << std::string(depth * 2, ' ') << '<' << tag;
-    for (auto& [k, v] : attrs) out << ' ' << k << "=\"" << esc(v) << '"';
-    if (e.children.empty()) {
+    for (auto& [attribute_name, attribute_value] : attributes) out << ' ' << attribute_name << "=\"" << escape(attribute_value) << '"';
+    if (element.children.empty()) {
       out << "/>\n";
       return;
     }
     out << ">\n";
-    for (auto& c : e.children) node(c, depth + 1);
+    for (auto& child : element.children) node(child, depth + 1);
     out << std::string(depth * 2, ' ') << "</" << tag << ">\n";
   }
 };
 
 }  // namespace
 
-Converted convert(const Scenario& sc, const Model& model) {
-  Conv cv{model, sc.fix_sync_repeat, {}, {}};
+Converted convert(const Scenario& scenario, const Model& model) {
+  Converter converter{model, scenario.fix_synchronous_repeat, {}, {}};
   std::set<std::string> seen;
   std::vector<std::pair<std::string, Element>> trees;
-  std::function<void(const std::string&)> load = [&](const std::string& p0) {
-    std::string p = std::filesystem::weakly_canonical(p0).string();
-    if (!seen.insert(p).second) return;
-    Element root = kodama::xml::parse(read(p), p);
-    for (auto& c : root.children) {
-      if (c.name == "include") {
-        auto* ip = c.attr("path");
-        if (!ip) throw Error(p + ":" + std::to_string(c.line) + ": <include> without path");
-        load((std::filesystem::path(p).parent_path() / *ip).string());
-      } else if (c.name == "BehaviorTree") {
-        auto* id = c.attr("ID");
-        if (!id) throw Error(p + ":" + std::to_string(c.line) + ": <BehaviorTree> without ID");
-        trees.emplace_back(*id, c);
+  std::function<void(const std::string&)> load = [&](const std::string& raw_path) {
+    std::string path = std::filesystem::weakly_canonical(raw_path).string();
+    if (!seen.insert(path).second) return;
+    Element root = kodama::xml::parse(read(path), path);
+    for (auto& child : root.children) {
+      if (child.name == "include") {
+        auto* include_path = child.attribute("path");
+        if (!include_path) throw Error(path + ":" + std::to_string(child.line) + ": <include> without path");
+        load((std::filesystem::path(path).parent_path() / *include_path).string());
+      } else if (child.name == "BehaviorTree") {
+        auto* id = child.attribute("ID");
+        if (!id) throw Error(path + ":" + std::to_string(child.line) + ": <BehaviorTree> without ID");
+        trees.emplace_back(*id, child);
       }
     }
   };
-  for (auto& f : sc.files) load(f);
+  for (auto& file : scenario.files) load(file);
 
-  cv.out << "<kodama main=\"" << esc(sc.main) << "\">\n";
-  for (auto& [name, spec] : sc.vars) {
-    std::string type = spec, init;
-    auto eq = spec.find('=');
-    if (eq != std::string::npos) {
-      type = spec.substr(0, eq);
-      init = spec.substr(eq + 1);
-      while (!init.empty() && init.front() == ' ') init.erase(0, 1);
+  converter.out << "<Kodama main=\"" << escape(scenario.main) << "\">\n";
+  for (auto& [name, specification] : scenario.variables) {
+    std::string type = specification, initial_value;
+    auto equal_position = specification.find('=');
+    if (equal_position != std::string::npos) {
+      type = specification.substr(0, equal_position);
+      initial_value = specification.substr(equal_position + 1);
+      while (!initial_value.empty() && initial_value.front() == ' ') initial_value.erase(0, 1);
     }
     while (!type.empty() && type.back() == ' ') type.pop_back();
-    cv.out << "  <Var name=\"" << esc(name) << "\" type=\"" << esc(type) << '"';
-    if (eq != std::string::npos) cv.out << " init=\"" << esc(init) << '"';
-    cv.out << "/>\n";
+    converter.out << "  <Variable name=\"" << escape(name) << "\" type=\"" << escape(type) << '"';
+    if (equal_position != std::string::npos) converter.out << " initial_value=\"" << escape(initial_value) << '"';
+    converter.out << "/>\n";
   }
   // 同じ ID が複数ファイルにある場合は、BT.CPP と同じく後のものが勝つ
-  std::vector<std::pair<std::string, const Element*>> uniq;
-  for (auto& [id, e] : trees) {
-    bool dup = false;
-    for (auto& u : uniq)
-      if (u.first == id) u.second = &e, dup = true;
-    if (!dup) uniq.emplace_back(id, &e);
+  std::vector<std::pair<std::string, const Element*>> unique_trees;
+  for (auto& [id, element] : trees) {
+    bool duplicated = false;
+    for (auto& unique_entry : unique_trees)
+      if (unique_entry.first == id) unique_entry.second = &element, duplicated = true;
+    if (!duplicated) unique_trees.emplace_back(id, &element);
   }
-  for (auto& [id, e] : uniq) {
-    cv.out << "  <Tree id=\"" << esc(id) << "\">\n";
-    for (auto& c : e->children) cv.node(c, 2);
-    cv.out << "  </Tree>\n";
+  for (auto& [id, element] : unique_trees) {
+    converter.out << "  <Tree id=\"" << escape(id) << "\">\n";
+    for (auto& child : element->children) converter.node(child, 2);
+    converter.out << "  </Tree>\n";
   }
-  cv.out << "</kodama>\n";
-  Converted r;
-  r.kodama_xml = cv.out.str();
+  converter.out << "</Kodama>\n";
+  Converted converted;
+  converted.kodama_xml = converter.out.str();
 
   // BT.CPP 用: そのまま書き出す。仮想時計ではタイマースレッドを使う組み込みを差し替え版の名前にする
-  std::ostringstream bt;
-  std::function<void(const Element&, int)> put = [&](const Element& e, int d) {
-    std::string tag = e.name;
-    auto attrs = e.attrs;
-    if (sc.fix_sync_repeat && sync_infinite_repeat(e)) tag = "KeepRunningUntilFailure", attrs.clear();
-    if (sc.virtual_clock && (tag == "Delay" || tag == "Timeout" || tag == "Sleep")) tag = "Kb" + tag;
-    bt << std::string(d * 2, ' ') << '<' << tag;
-    for (auto& [k, v] : attrs) bt << ' ' << k << "=\"" << esc(v) << '"';
-    if (e.children.empty()) {
-      bt << "/>\n";
+  std::ostringstream output;
+  std::function<void(const Element&, int)> put = [&](const Element& element, int depth) {
+    std::string tag = element.name;
+    auto attributes = element.attributes;
+    if (scenario.fix_synchronous_repeat && is_synchronous_infinite_repeat(element)) tag = "KeepRunningUntilFailure", attributes.clear();
+    if (scenario.virtual_clock && (tag == "Delay" || tag == "Timeout" || tag == "Sleep")) tag = "KodamaBench" + tag;
+    output << std::string(depth * 2, ' ') << '<' << tag;
+    for (auto& [attribute_name, attribute_value] : attributes) output << ' ' << attribute_name << "=\"" << escape(attribute_value) << '"';
+    if (element.children.empty()) {
+      output << "/>\n";
       return;
     }
-    bt << ">\n";
-    for (auto& c : e.children) put(c, d + 1);
-    bt << std::string(d * 2, ' ') << "</" << tag << ">\n";
+    output << ">\n";
+    for (auto& child : element.children) put(child, depth + 1);
+    output << std::string(depth * 2, ' ') << "</" << tag << ">\n";
   };
-  bt << "<root BTCPP_format=\"4\">\n";
-  for (auto& [id, e] : uniq) put(*e, 1);
-  bt << "</root>\n";
-  r.btcpp_xml = bt.str();
-  r.notes.assign(cv.notes.begin(), cv.notes.end());
-  return r;
+  output << "<root BTCPP_format=\"4\">\n";
+  for (auto& [id, element] : unique_trees) put(*element, 1);
+  output << "</root>\n";
+  converted.btcpp_xml = output.str();
+  converted.notes.assign(converter.notes.begin(), converter.notes.end());
+  return converted;
 }
 
-}  // namespace kb
+}  // namespace kodama_bench

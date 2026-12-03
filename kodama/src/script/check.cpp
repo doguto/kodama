@@ -9,186 +9,186 @@ namespace kodama::script {
 
 namespace {
 
-bool parses_as(const std::string& s, Type t) {
-  if (t == Type::String) return true;
-  if (t == Type::Bool) return s == "true" || s == "false";
-  if (t == Type::Int) {
-    int64_t v;
-    auto [p, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
-    return ec == std::errc() && p == s.data() + s.size();
+bool parses_as(const std::string& text, Type type) {
+  if (type == Type::String) return true;
+  if (type == Type::Boolean) return text == "true" || text == "false";
+  if (type == Type::Integer) {
+    int64_t value;
+    auto [parsed_end, error_code] = std::from_chars(text.data(), text.data() + text.size(), value);
+    return error_code == std::errc() && parsed_end == text.data() + text.size();
   }
-  if (t == Type::Double) {
+  if (type == Type::Double) {
     char* end = nullptr;
-    std::strtod(s.c_str(), &end);
-    return !s.empty() && end == s.c_str() + s.size();
+    std::strtod(text.c_str(), &end);
+    return !text.empty() && end == text.c_str() + text.size();
   }
   return false;
 }
 
 struct Checker {
-  const Env& env;
+  const Environment& environment;
   const Code& code;
   bool strict;  // 型の誤りで例外を投げる
   bool final;   // 未定義の変数で例外を投げる
 
-  [[noreturn]] void fail(Loc l, const std::string& msg) const {
-    throw Error(code.file + ":" + std::to_string(l.line) + ":" + std::to_string(l.col) + ": " + msg);
+  [[noreturn]] void fail(Location location, const std::string& message) const {
+    throw Error(code.file + ":" + std::to_string(location.line) + ":" + std::to_string(location.column) + ": " + message);
   }
-  Type bad(Loc l, const std::string& msg) const {
-    if (strict) fail(l, msg);
+  Type bad(Location location, const std::string& message) const {
+    if (strict) fail(location, message);
     return Type::Unknown;
   }
 
-  Type var(const std::string& name, Loc l) const {
-    auto it = env.find(name);
-    if (it != env.end() && it->second.type != Type::Unknown) return it->second.type;
-    if (final) fail(l, "nothing defines '" + name + "' (declare it with <Var> if it is set from outside the tree)");
+  Type variable(const std::string& name, Location location) const {
+    auto found = environment.find(name);
+    if (found != environment.end() && found->second.type != Type::Unknown) return found->second.type;
+    if (final) fail(location, "nothing defines '" + name + "' (declare it with <Variable> if it is set from outside the tree)");
     return Type::Unknown;
   }
 
-  Type of(const Expr& e) const {
-    switch (e.op) {
-      case Op::Lit: return e.lit;
-      case Op::Var: return var(e.s, e.loc);
-      case Op::Neg: {
-        Type t = of(e.kids[0]);
-        if (t == Type::Unknown || is_numeric(t)) return t;
-        return bad(e.loc, std::string("cannot negate ") + type_name(t));
+  Type of(const Expression& expression) const {
+    switch (expression.operation) {
+      case Operation::Literal: return expression.literal_type;
+      case Operation::Variable: return variable(expression.text, expression.location);
+      case Operation::Negate: {
+        Type type = of(expression.children[0]);
+        if (type == Type::Unknown || is_numeric(type)) return type;
+        return bad(expression.location, std::string("cannot negate ") + type_name(type));
       }
-      case Op::Not: {
-        Type t = of(e.kids[0]);
-        if (t != Type::Unknown && t != Type::Bool) return bad(e.loc, std::string("'!' needs bool, got ") + type_name(t));
-        return Type::Bool;
+      case Operation::Not: {
+        Type type = of(expression.children[0]);
+        if (type != Type::Unknown && type != Type::Boolean) return bad(expression.location, std::string("'!' needs bool, got ") + type_name(type));
+        return Type::Boolean;
       }
-      case Op::Add: case Op::Sub: case Op::Mul: case Op::Div: case Op::Mod: {
-        Type a = of(e.kids[0]), b = of(e.kids[1]);
-        if ((a != Type::Unknown && !is_numeric(a)) || (b != Type::Unknown && !is_numeric(b)))
-          return bad(e.loc, std::string("arithmetic on ") + type_name(a) + " and " + type_name(b));
-        if (e.op == Op::Mod && (a == Type::Double || b == Type::Double)) return bad(e.loc, "'%' needs int operands");
-        if (a == Type::Unknown || b == Type::Unknown) return Type::Unknown;
-        return (a == Type::Double || b == Type::Double) ? Type::Double : Type::Int;
+      case Operation::Add: case Operation::Subtract: case Operation::Multiply: case Operation::Divide: case Operation::Modulo: {
+        Type left = of(expression.children[0]), right = of(expression.children[1]);
+        if ((left != Type::Unknown && !is_numeric(left)) || (right != Type::Unknown && !is_numeric(right)))
+          return bad(expression.location, std::string("arithmetic on ") + type_name(left) + " and " + type_name(right));
+        if (expression.operation == Operation::Modulo && (left == Type::Double || right == Type::Double)) return bad(expression.location, "'%' needs int operands");
+        if (left == Type::Unknown || right == Type::Unknown) return Type::Unknown;
+        return (left == Type::Double || right == Type::Double) ? Type::Double : Type::Integer;
       }
-      case Op::Lt: case Op::Le: case Op::Gt: case Op::Ge: {
-        Type a = of(e.kids[0]), b = of(e.kids[1]);
-        if ((a != Type::Unknown && !is_numeric(a)) || (b != Type::Unknown && !is_numeric(b)))
-          bad(e.loc, std::string("cannot order ") + type_name(a) + " and " + type_name(b));
-        return Type::Bool;
+      case Operation::Less: case Operation::LessEqual: case Operation::Greater: case Operation::GreaterEqual: {
+        Type left = of(expression.children[0]), right = of(expression.children[1]);
+        if ((left != Type::Unknown && !is_numeric(left)) || (right != Type::Unknown && !is_numeric(right)))
+          bad(expression.location, std::string("cannot order ") + type_name(left) + " and " + type_name(right));
+        return Type::Boolean;
       }
-      case Op::Eq: case Op::Ne: {
-        if (e.kids[1].flex) {
-          Type a = of(e.kids[0]);
-          if (a != Type::Unknown && !parses_as(e.kids[1].s, a))
-            bad(e.kids[1].loc, "case '" + e.kids[1].s + "' is not a " + type_name(a));
-          return Type::Bool;
+      case Operation::Equal: case Operation::NotEqual: {
+        if (expression.children[1].flexible) {
+          Type left = of(expression.children[0]);
+          if (left != Type::Unknown && !parses_as(expression.children[1].text, left))
+            bad(expression.children[1].location, "case '" + expression.children[1].text + "' is not a " + type_name(left));
+          return Type::Boolean;
         }
-        Type a = of(e.kids[0]), b = of(e.kids[1]);
-        if (a != Type::Unknown && b != Type::Unknown && a != b && !(is_numeric(a) && is_numeric(b)))
-          bad(e.loc, std::string("cannot compare ") + type_name(a) + " with " + type_name(b));
-        return Type::Bool;
+        Type left = of(expression.children[0]), right = of(expression.children[1]);
+        if (left != Type::Unknown && right != Type::Unknown && left != right && !(is_numeric(left) && is_numeric(right)))
+          bad(expression.location, std::string("cannot compare ") + type_name(left) + " with " + type_name(right));
+        return Type::Boolean;
       }
-      case Op::And: case Op::Or: {
-        for (auto& k : e.kids) {
-          Type t = of(k);
-          if (t != Type::Unknown && t != Type::Bool)
-            bad(k.loc, std::string(e.op == Op::And ? "'&&'" : "'||'") + " needs bool, got " + type_name(t));
+      case Operation::And: case Operation::Or: {
+        for (auto& child : expression.children) {
+          Type type = of(child);
+          if (type != Type::Unknown && type != Type::Boolean)
+            bad(child.location, std::string(expression.operation == Operation::And ? "'&&'" : "'||'") + " needs bool, got " + type_name(type));
         }
-        return Type::Bool;
+        return Type::Boolean;
       }
-      case Op::Cond: {
-        Type c = of(e.kids[0]), a = of(e.kids[1]), b = of(e.kids[2]);
-        if (c != Type::Unknown && c != Type::Bool) bad(e.kids[0].loc, std::string("condition must be bool, got ") + type_name(c));
-        if (a == Type::Unknown || b == Type::Unknown) return Type::Unknown;
-        if (a == b) return a;
-        if (is_numeric(a) && is_numeric(b)) return Type::Double;
-        return bad(e.loc, std::string("branches have different types: ") + type_name(a) + " and " + type_name(b));
+      case Operation::Conditional: {
+        Type condition = of(expression.children[0]), left = of(expression.children[1]), right = of(expression.children[2]);
+        if (condition != Type::Unknown && condition != Type::Boolean) bad(expression.children[0].location, std::string("condition must be bool, got ") + type_name(condition));
+        if (left == Type::Unknown || right == Type::Unknown) return Type::Unknown;
+        if (left == right) return left;
+        if (is_numeric(left) && is_numeric(right)) return Type::Double;
+        return bad(expression.location, std::string("branches have different types: ") + type_name(left) + " and " + type_name(right));
       }
     }
     return Type::Unknown;
   }
 
-  // 代入 st の検査。値の型を返す
-  void assign(const Stmt& st) const {
-    Type v = of(st.value);
-    auto it = env.find(st.var);
-    Type t = it == env.end() ? Type::Unknown : it->second.type;
-    if (st.op == Assign::Set) {
-      if (t == Type::Unknown) {
-        if (final) var(st.var, st.loc);
+  // 代入 statement の検査。値の型を返す
+  void assign(const Statement& statement) const {
+    Type value_type = of(statement.value);
+    auto found = environment.find(statement.variable);
+    Type variable_type = found == environment.end() ? Type::Unknown : found->second.type;
+    if (statement.operation == Assign::Set) {
+      if (variable_type == Type::Unknown) {
+        if (final) variable(statement.variable, statement.location);
         return;
       }
-      if (v == Type::Unknown || v == t || (t == Type::Double && v == Type::Int)) return;
-      bad(st.value.loc, std::string("cannot assign ") + type_name(v) + " to '" + st.var + "' (" + type_name(t) + ")");
+      if (value_type == Type::Unknown || value_type == variable_type || (variable_type == Type::Double && value_type == Type::Integer)) return;
+      bad(statement.value.location, std::string("cannot assign ") + type_name(value_type) + " to '" + statement.variable + "' (" + type_name(variable_type) + ")");
       return;
     }
-    if (t == Type::Unknown) {
-      if (strict || final) var(st.var, st.loc);
+    if (variable_type == Type::Unknown) {
+      if (strict || final) variable(statement.variable, statement.location);
       return;
     }
-    if (!is_numeric(t)) {
-      bad(st.loc, "'" + st.var + "' is " + type_name(t) + ", not a number");
+    if (!is_numeric(variable_type)) {
+      bad(statement.location, "'" + statement.variable + "' is " + type_name(variable_type) + ", not a number");
       return;
     }
-    if (v == Type::Unknown) return;
-    if (!is_numeric(v) || (t == Type::Int && v == Type::Double))
-      bad(st.value.loc, std::string("cannot apply ") + type_name(v) + " to '" + st.var + "' (" + type_name(t) + ")");
+    if (value_type == Type::Unknown) return;
+    if (!is_numeric(value_type) || (variable_type == Type::Integer && value_type == Type::Double))
+      bad(statement.value.location, std::string("cannot apply ") + type_name(value_type) + " to '" + statement.variable + "' (" + type_name(variable_type) + ")");
   }
 };
 
 }  // namespace
 
-Type type_of(const Expr& e, const Env& env) {
+Type type_of(const Expression& expression, const Environment& environment) {
   static const Code dummy;
-  return Checker{env, dummy, false, false}.of(e);
+  return Checker{environment, dummy, false, false}.of(expression);
 }
 
-void collect_vars(const Code& c, const std::function<void(const std::string&)>& f) {
-  std::function<void(const Expr&)> walk = [&](const Expr& e) {
-    if (e.op == Op::Var) f(e.s);
-    for (auto& k : e.kids) walk(k);
+void collect_variables(const Code& code, const std::function<void(const std::string&)>& visit) {
+  std::function<void(const Expression&)> walk = [&](const Expression& expression) {
+    if (expression.operation == Operation::Variable) visit(expression.text);
+    for (auto& child : expression.children) walk(child);
   };
-  if (c.condition) walk(c.cond);
-  for (auto& st : c.stmts) {
-    f(st.var);
-    walk(st.value);
+  if (code.is_condition) walk(code.condition);
+  for (auto& statement : code.statements) {
+    visit(statement.variable);
+    walk(statement.value);
   }
 }
 
-void infer(const std::vector<const Code*>& codes, Env& env, bool final) {
+void infer(const std::vector<const Code*>& codes, Environment& environment, bool final) {
   // 推論: 代入の右辺の型で左辺の型を決める。int <- double は double に広げる
   for (bool changed = true; changed;) {
     changed = false;
-    for (const Code* c : codes) {
-      Checker ck{env, *c, false, false};
-      for (auto& st : c->stmts) {
-        Type v = ck.of(st.value);
-        if (v == Type::Unknown) continue;
-        if (st.op != Assign::Set) {
+    for (const Code* code : codes) {
+      Checker checker{environment, *code, false, false};
+      for (auto& statement : code->statements) {
+        Type value_type = checker.of(statement.value);
+        if (value_type == Type::Unknown) continue;
+        if (statement.operation != Assign::Set) {
           // x += 0.5 も int の x を double に広げる
-          auto it = env.find(st.var);
-          if (it != env.end() && !it->second.fixed && it->second.type == Type::Int && v == Type::Double) {
-            it->second.type = Type::Double;
+          auto found = environment.find(statement.variable);
+          if (found != environment.end() && !found->second.fixed && found->second.type == Type::Integer && value_type == Type::Double) {
+            found->second.type = Type::Double;
             changed = true;
           }
           continue;
         }
-        VarInfo& vi = env[st.var];
-        if (vi.fixed) continue;
-        if (vi.type == Type::Unknown || (vi.type == Type::Int && v == Type::Double)) {
-          vi.type = v;
+        VariableType& variable = environment[statement.variable];
+        if (variable.fixed) continue;
+        if (variable.type == Type::Unknown || (variable.type == Type::Integer && value_type == Type::Double)) {
+          variable.type = value_type;
           changed = true;
         }
       }
     }
   }
   // 検査
-  for (const Code* c : codes) {
-    Checker ck{env, *c, true, final};
-    if (c->condition) {
-      Type t = ck.of(c->cond);
-      if (t != Type::Unknown && t != Type::Bool)
-        ck.fail(c->cond.loc, std::string("condition must be bool, got ") + type_name(t));
+  for (const Code* code : codes) {
+    Checker checker{environment, *code, true, final};
+    if (code->is_condition) {
+      Type type = checker.of(code->condition);
+      if (type != Type::Unknown && type != Type::Boolean)
+        checker.fail(code->condition.location, std::string("condition must be bool, got ") + type_name(type));
     }
-    for (auto& st : c->stmts) ck.assign(st);
+    for (auto& statement : code->statements) checker.assign(statement);
   }
 }
 

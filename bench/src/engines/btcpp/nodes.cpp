@@ -7,7 +7,7 @@
 
 #include "common/alloc_counter.hpp"
 
-namespace bt {
+namespace btcpp_engine {
 namespace {
 
 using BT::NodeStatus;
@@ -17,7 +17,7 @@ struct Noop : BT::SyncActionNode {
   using SyncActionNode::SyncActionNode;
   static PortsList providedPorts() { return {}; }
   NodeStatus tick() override {
-    g_sink = g_sink + 1;
+    global_sink = global_sink + 1;
     return NodeStatus::SUCCESS;
   }
 };
@@ -36,11 +36,11 @@ struct IsPositive : BT::ConditionNode {
   NodeStatus tick() override { return getInput<int>("x").value() > 0 ? NodeStatus::SUCCESS : NodeStatus::FAILURE; }
 };
 
-struct ReadInt : BT::SyncActionNode {
+struct ReadInteger : BT::SyncActionNode {
   using SyncActionNode::SyncActionNode;
   static PortsList providedPorts() { return { BT::InputPort<int>("in") }; }
   NodeStatus tick() override {
-    g_sink += getInput<int>("in").value();
+    global_sink += getInput<int>("in").value();
     return NodeStatus::SUCCESS;
   }
 };
@@ -48,18 +48,18 @@ struct ReadInt : BT::SyncActionNode {
 }  // namespace
 
 BT::BehaviorTreeFactory& factory() {
-  static BT::BehaviorTreeFactory f;
+  static BT::BehaviorTreeFactory factory_instance;
   static const bool registered = [] {
-    f.registerNodeType<Noop>("Noop");
-    f.registerNodeType<Running>("Running");
-    f.registerNodeType<IsPositive>("IsPositive");
+    factory_instance.registerNodeType<Noop>("Noop");
+    factory_instance.registerNodeType<Running>("Running");
+    factory_instance.registerNodeType<IsPositive>("IsPositive");
     // BT.CPP には純粋性の区別がないので、同じノードを別名で登録する
-    f.registerNodeType<IsPositive>("IsPositiveImpure");
-    f.registerNodeType<ReadInt>("ReadInt");
+    factory_instance.registerNodeType<IsPositive>("IsPositiveImpure");
+    factory_instance.registerNodeType<ReadInteger>("ReadInteger");
     return true;
   }();
   (void)registered;
-  return f;
+  return factory_instance;
 }
 
-}  // namespace bt
+}  // namespace btcpp_engine

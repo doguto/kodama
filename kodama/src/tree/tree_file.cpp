@@ -17,17 +17,17 @@ namespace {
 
 using xml::Element;
 
-struct ControlSpec {
+struct ControlSpecification {
   Kind kind;
-  const char* p1;  // 整数パラメータの属性名（無ければ nullptr）
-  const char* p2;
-  bool p1_required;
-  int32_t p1_default, p2_default;
-  const char* p1_alt = nullptr;  // BT.CPP での属性名
+  const char* first_parameter;  // 整数パラメータの属性名（無ければ nullptr）
+  const char* second_parameter;
+  bool first_required;
+  int32_t first_default, second_default;
+  const char* first_alternative = nullptr;  // BT.CPP での属性名
 };
 
-const ControlSpec* control(std::string_view tag) {
-  static const std::pair<std::string_view, ControlSpec> table[] = {
+const ControlSpecification* control(std::string_view tag) {
+  static const std::pair<std::string_view, ControlSpecification> table[] = {
       {"Sequence", {Kind::Sequence, nullptr, nullptr, false, 0, 0}},
       {"SequenceWithMemory", {Kind::SequenceWithMemory, nullptr, nullptr, false, 0, 0}},
       {"ReactiveSequence", {Kind::ReactiveSequence, nullptr, nullptr, false, 0, 0}},
@@ -38,15 +38,15 @@ const ControlSpec* control(std::string_view tag) {
       {"Inverter", {Kind::Inverter, nullptr, nullptr, false, 0, 0}},
       {"ForceSuccess", {Kind::ForceSuccess, nullptr, nullptr, false, 0, 0}},
       {"ForceFailure", {Kind::ForceFailure, nullptr, nullptr, false, 0, 0}},
-      {"Repeat", {Kind::Repeat, "num_cycles", nullptr, true, 0, 0}},
-      {"Retry", {Kind::Retry, "num_attempts", nullptr, true, 0, 0}},
-      {"RetryUntilSuccessful", {Kind::Retry, "num_attempts", nullptr, true, 0, 0}},
-      {"Timeout", {Kind::Timeout, "msec", nullptr, true, 0, 0}},
-      {"Delay", {Kind::Delay, "msec", nullptr, true, 0, 0, "delay_msec"}},
+      {"Repeat", {Kind::Repeat, "cycles", nullptr, true, 0, 0, "num_cycles"}},
+      {"Retry", {Kind::Retry, "attempts", nullptr, true, 0, 0, "num_attempts"}},
+      {"RetryUntilSuccessful", {Kind::Retry, "attempts", nullptr, true, 0, 0, "num_attempts"}},
+      {"Timeout", {Kind::Timeout, "milliseconds", nullptr, true, 0, 0, "msec"}},
+      {"Delay", {Kind::Delay, "milliseconds", nullptr, true, 0, 0, "delay_msec"}},
       {"KeepRunningUntilFailure", {Kind::KeepRunningUntilFailure, nullptr, nullptr, false, 0, 0}},
   };
-  for (auto& [n, s] : table)
-    if (n == tag) return &s;
+  for (auto& [tag_name, specification] : table)
+    if (tag_name == tag) return &specification;
   return nullptr;
 }
 
@@ -54,20 +54,20 @@ const ControlSpec* control(std::string_view tag) {
 struct Scope {
   const Scope* parent = nullptr;
   std::string prefix;                                         // 非公開キーの接頭辞（根は空）
-  std::vector<std::pair<std::string, std::string>> args;      // 内側のキー -> 解決済みの値
+  std::vector<std::pair<std::string, std::string>> arguments;      // 内側のキー -> 解決済みの値
   bool autoremap = false;
 
   std::string resolve(const std::string& key) const {
     if (!key.empty() && key[0] == '@') return "{" + key.substr(1) + "}";
-    for (auto& [k, v] : args)
-      if (k == key) return v;
+    for (auto& [argument_key, argument_value] : arguments)
+      if (argument_key == key) return argument_value;
     if (autoremap && parent) return parent->resolve(key);
     return "{" + prefix + key + "}";
   }
   // "{key}" ならキーを解決、それ以外はリテラルのまま
-  std::string value(const std::string& v) const {
-    if (v.size() >= 2 && v.front() == '{' && v.back() == '}') return resolve(v.substr(1, v.size() - 2));
-    return v;
+  std::string value(const std::string& raw) const {
+    if (raw.size() >= 2 && raw.front() == '{' && raw.back() == '}') return resolve(raw.substr(1, raw.size() - 2));
+    return raw;
   }
 };
 
@@ -75,329 +75,329 @@ class Loader {
  public:
   Loader(const Element& root, const std::string& file) : root_(root), file_(file) {}
 
-  [[noreturn]] void fail(const Element& e, const std::string& msg) const {
-    throw Error(file_ + ":" + std::to_string(e.line) + ":" + std::to_string(e.col) + ": " + msg);
+  [[noreturn]] void fail(const Element& element, const std::string& message) const {
+    throw Error(file_ + ":" + std::to_string(element.line) + ":" + std::to_string(element.column) + ": " + message);
   }
 
   const Element& tree(std::string_view id, const Element& at) const {
-    for (auto& t : root_.children)
-      if (t.name == "Tree" && *t.attr("id") == id) return t;
+    for (auto& tree : root_.children)
+      if (tree.name == "Tree" && *tree.attribute("id") == id) return tree;
     fail(at, "unknown tree '" + std::string(id) + "'");
   }
 
-  std::shared_ptr<const TreeDef> build(const Element& t) {
-    TreeBuilder b;
+  std::shared_ptr<const TreeDefinition> build(const Element& tree) {
+    TreeBuilder builder;
     Scope root;
     stack_.clear();
-    expand(b, t, root, "");
-    for (auto& v : vars_) b.add_var(v);
-    std::shared_ptr<const TreeDef> def;
+    expand(builder, tree, root, "");
+    for (auto& variable : variables_) builder.add_variable(variable);
+    std::shared_ptr<const TreeDefinition> definition;
     try {
-      def = b.build();
-    } catch (const Error& e) {
-      fail(t, e.what());
+      definition = builder.build();
+    } catch (const Error& error) {
+      fail(tree, error.what());
     }
     // 読み込み時の意味解析。葉のポート由来の変数は型が未定のまま残し、Tree 生成時に確定させる
-    script::Env env;
-    for (auto& v : vars_) env[v.name] = {v.type, true};
+    script::Environment environment;
+    for (auto& variable : variables_) environment[variable.name] = {variable.type, true};
     std::vector<const script::Code*> codes;
-    for (auto& l : def->leaves)
-      if (l.code) codes.push_back(l.code.get());
-    script::infer(codes, env, false);
-    return def;
+    for (auto& leaf : definition->leaves)
+      if (leaf.code) codes.push_back(leaf.code.get());
+    script::infer(codes, environment, false);
+    return definition;
   }
 
-  void add_var(const Element& e) {
-    VarDecl v;
-    for (auto& [k, x] : e.attrs) {
-      if (k == "name") v.name = x;
-      else if (k == "type") {
-        if (x == "int") v.type = script::Type::Int;
-        else if (x == "double") v.type = script::Type::Double;
-        else if (x == "bool") v.type = script::Type::Bool;
-        else if (x == "string") v.type = script::Type::String;
-        else fail(e, "<Var> type must be int, double, bool or string");
-      } else if (k == "init") {
-        v.init = x;
-        v.has_init = true;
+  void add_variable(const Element& element) {
+    VariableDeclaration variable;
+    for (auto& [attribute_name, attribute_value] : element.attributes) {
+      if (attribute_name == "name") variable.name = attribute_value;
+      else if (attribute_name == "type") {
+        if (attribute_value == "int") variable.type = script::Type::Integer;
+        else if (attribute_value == "double") variable.type = script::Type::Double;
+        else if (attribute_value == "bool") variable.type = script::Type::Boolean;
+        else if (attribute_value == "string") variable.type = script::Type::String;
+        else fail(element, "<Variable> type must be int, double, bool or string");
+      } else if (attribute_name == "initial_value") {
+        variable.initial_value = attribute_value;
+        variable.has_initial_value = true;
       } else {
-        fail(e, "<Var> has no attribute '" + k + "'");
+        fail(element, "<Variable> has no attribute '" + attribute_name + "'");
       }
     }
-    if (v.name.empty()) fail(e, "<Var> requires 'name'");
-    if (v.type == script::Type::Unknown) fail(e, "<Var> requires 'type'");
-    if (!e.children.empty()) fail(e, "<Var> must not have children");
-    for (auto& w : vars_)
-      if (w.name == v.name) fail(e, "duplicate <Var " + v.name + ">");
-    if (v.has_init) {
+    if (variable.name.empty()) fail(element, "<Variable> requires 'name'");
+    if (variable.type == script::Type::Unknown) fail(element, "<Variable> requires 'type'");
+    if (!element.children.empty()) fail(element, "<Variable> must not have children");
+    for (auto& other : variables_)
+      if (other.name == variable.name) fail(element, "duplicate <Variable " + variable.name + ">");
+    if (variable.has_initial_value) {
       bool ok = true;
-      const std::string& x = v.init;
-      if (v.type == script::Type::Int) {
-        int64_t n;
-        auto [q, ec] = std::from_chars(x.data(), x.data() + x.size(), n);
-        ok = ec == std::errc() && q == x.data() + x.size();
-      } else if (v.type == script::Type::Double) {
+      const std::string& initial_text = variable.initial_value;
+      if (variable.type == script::Type::Integer) {
+        int64_t parsed;
+        auto [parsed_end, error_code] = std::from_chars(initial_text.data(), initial_text.data() + initial_text.size(), parsed);
+        ok = error_code == std::errc() && parsed_end == initial_text.data() + initial_text.size();
+      } else if (variable.type == script::Type::Double) {
         char* end = nullptr;
-        std::strtod(x.c_str(), &end);
-        ok = !x.empty() && end == x.c_str() + x.size();
-      } else if (v.type == script::Type::Bool) {
-        ok = x == "true" || x == "false";
+        std::strtod(initial_text.c_str(), &end);
+        ok = !initial_text.empty() && end == initial_text.c_str() + initial_text.size();
+      } else if (variable.type == script::Type::Boolean) {
+        ok = initial_text == "true" || initial_text == "false";
       }
-      if (!ok) fail(e, "<Var " + v.name + "> init '" + x + "' is not a " + script::type_name(v.type));
+      if (!ok) fail(element, "<Variable " + variable.name + "> initial_value '" + initial_text + "' is not a " + script::type_name(variable.type));
     }
-    vars_.push_back(std::move(v));
+    variables_.push_back(std::move(variable));
   }
 
  private:
-  std::vector<script::Loc> locs(const Element& e, std::string_view key) const {
-    std::vector<script::Loc> out;
-    if (auto* p = e.pos_of(key))
-      for (auto& x : *p) out.push_back({x.line, x.col});
+  std::vector<script::Location> locations(const Element& element, std::string_view key) const {
+    std::vector<script::Location> out;
+    if (auto* positions = element.positions_of(key))
+      for (auto& position : *positions) out.push_back({position.line, position.column});
     return out;
   }
 
   // SubTree の引数に合わせて変数名を付け替える。リテラルが渡された変数は定数になる
-  void remap(script::Expr& x, const Scope& scope) const {
-    for (auto& k : x.kids) remap(k, scope);
-    if (x.op != script::Op::Var) return;
-    std::string r = scope.value("{" + x.s + "}");
-    if (r.size() >= 2 && r.front() == '{' && r.back() == '}') {
-      x.s = r.substr(1, r.size() - 2);
+  void remap(script::Expression& expression, const Scope& scope) const {
+    for (auto& child : expression.children) remap(child, scope);
+    if (expression.operation != script::Operation::Variable) return;
+    std::string resolved = scope.value("{" + expression.text + "}");
+    if (resolved.size() >= 2 && resolved.front() == '{' && resolved.back() == '}') {
+      expression.text = resolved.substr(1, resolved.size() - 2);
       return;
     }
-    x.op = script::Op::Lit;
-    x.s.clear();
-    int64_t n;
-    auto [q, ec] = std::from_chars(r.data(), r.data() + r.size(), n);
+    expression.operation = script::Operation::Literal;
+    expression.text.clear();
+    int64_t integer_value;
+    auto [parsed_end, error_code] = std::from_chars(resolved.data(), resolved.data() + resolved.size(), integer_value);
     char* end = nullptr;
-    double d = std::strtod(r.c_str(), &end);
-    if (r == "true" || r == "false") {
-      x.lit = script::Type::Bool;
-      x.b = r == "true";
-    } else if (!r.empty() && ec == std::errc() && q == r.data() + r.size()) {
-      x.lit = script::Type::Int;
-      x.i = n;
-    } else if (!r.empty() && end == r.c_str() + r.size()) {
-      x.lit = script::Type::Double;
-      x.d = d;
+    double double_value = std::strtod(resolved.c_str(), &end);
+    if (resolved == "true" || resolved == "false") {
+      expression.literal_type = script::Type::Boolean;
+      expression.boolean = resolved == "true";
+    } else if (!resolved.empty() && error_code == std::errc() && parsed_end == resolved.data() + resolved.size()) {
+      expression.literal_type = script::Type::Integer;
+      expression.integer = integer_value;
+    } else if (!resolved.empty() && end == resolved.c_str() + resolved.size()) {
+      expression.literal_type = script::Type::Double;
+      expression.number = double_value;
     } else {
-      x.lit = script::Type::String;
-      x.s = r;
+      expression.literal_type = script::Type::String;
+      expression.text = resolved;
     }
   }
 
-  std::shared_ptr<const script::Code> code(const Element& e, const char* key, bool condition, const Scope& scope) const {
-    const std::string* src = e.attr(key);
-    if (!src) fail(e, "<" + e.name + "> requires '" + key + "'");
-    auto c = condition ? script::parse_condition(*src, file_, locs(e, key)) : script::parse_script(*src, file_, locs(e, key));
-    if (condition) remap(c->cond, scope);
-    for (auto& st : c->stmts) {
-      remap(st.value, scope);
-      std::string r = scope.value("{" + st.var + "}");
-      if (r.size() < 2 || r.front() != '{' || r.back() != '}')
-        throw Error(file_ + ":" + std::to_string(st.loc.line) + ":" + std::to_string(st.loc.col) + ": cannot assign to '" +
-                    st.var + "': the SubTree argument is the literal '" + r + "'");
-      st.var = r.substr(1, r.size() - 2);
+  std::shared_ptr<const script::Code> code(const Element& element, const char* key, bool condition, const Scope& scope) const {
+    const std::string* source = element.attribute(key);
+    if (!source) fail(element, "<" + element.name + "> requires '" + key + "'");
+    auto code = condition ? script::parse_condition(*source, file_, locations(element, key)) : script::parse_script(*source, file_, locations(element, key));
+    if (condition) remap(code->condition, scope);
+    for (auto& statement : code->statements) {
+      remap(statement.value, scope);
+      std::string resolved = scope.value("{" + statement.variable + "}");
+      if (resolved.size() < 2 || resolved.front() != '{' || resolved.back() != '}')
+        throw Error(file_ + ":" + std::to_string(statement.location.line) + ":" + std::to_string(statement.location.column) + ": cannot assign to '" +
+                    statement.variable + "': the SubTree argument is the literal '" + resolved + "'");
+      statement.variable = resolved.substr(1, resolved.size() - 2);
     }
-    return c;
+    return code;
   }
 
   // "{key}" なら変数、それ以外はリテラルの式（SubTree の付け替え込み）
-  script::Expr operand(const std::string& raw, const Scope& scope, script::Loc loc) const {
-    script::Expr x;
-    x.loc = loc;
+  script::Expression operand(const std::string& raw, const Scope& scope, script::Location location) const {
+    script::Expression expression;
+    expression.location = location;
     if (raw.size() >= 2 && raw.front() == '{' && raw.back() == '}') {
-      x.op = script::Op::Var;
-      x.s = raw.substr(1, raw.size() - 2);
+      expression.operation = script::Operation::Variable;
+      expression.text = raw.substr(1, raw.size() - 2);
     } else {
-      x.op = script::Op::Var;
-      x.s = "\x01";  // remap でリテラルにする
+      expression.operation = script::Operation::Variable;
+      expression.text = "\x01";  // remap でリテラルにする
     }
-    Scope lit;
-    if (x.s == "\x01") {
-      lit.args.emplace_back(x.s, raw);
-      remap(x, lit);
+    Scope literal_scope;
+    if (expression.text == "\x01") {
+      literal_scope.arguments.emplace_back(expression.text, raw);
+      remap(expression, literal_scope);
     } else {
-      remap(x, scope);
+      remap(expression, scope);
     }
-    return x;
+    return expression;
   }
 
   // <Switch variable="{x}" case_1="a" case_2="b"> 子は case の数 + default。SwitchN も受け付ける
-  void switch_node(TreeBuilder& b, const Element& e, const Scope& scope, const std::string& path, const std::string& name) {
+  void switch_node(TreeBuilder& builder, const Element& element, const Scope& scope, const std::string& path, const std::string& name) {
     int expect = -1;
-    if (e.name != "Switch") {
-      std::string n = e.name.substr(6);
-      auto [q, ec] = std::from_chars(n.data(), n.data() + n.size(), expect);
-      if (ec != std::errc() || q != n.data() + n.size() || expect < 1) fail(e, "unknown element <" + e.name + ">");
+    if (element.name != "Switch") {
+      std::string suffix = element.name.substr(6);
+      auto [parsed_end, error_code] = std::from_chars(suffix.data(), suffix.data() + suffix.size(), expect);
+      if (error_code != std::errc() || parsed_end != suffix.data() + suffix.size() || expect < 1) fail(element, "unknown element <" + element.name + ">");
     }
-    const std::string* var = e.attr("variable");
-    if (!var) fail(e, "<" + e.name + "> requires 'variable'");
+    const std::string* variable = element.attribute("variable");
+    if (!variable) fail(element, "<" + element.name + "> requires 'variable'");
     std::vector<const std::string*> cases;
-    for (int k = 1;; k++) {
-      const std::string* c = e.attr("case_" + std::to_string(k));
-      if (!c) break;
-      cases.push_back(c);
+    for (int case_number = 1;; case_number++) {
+      const std::string* case_value = element.attribute("case_" + std::to_string(case_number));
+      if (!case_value) break;
+      cases.push_back(case_value);
     }
-    for (auto& [k, v] : e.attrs) {
-      bool ok = k == "name" || k == "variable";
-      for (size_t j = 0; j < cases.size(); j++) ok |= k == "case_" + std::to_string(j + 1);
-      if (!ok) fail(e, "<" + e.name + "> has no attribute '" + k + "'");
+    for (auto& [attribute_name, attribute_value] : element.attributes) {
+      bool ok = attribute_name == "name" || attribute_name == "variable";
+      for (size_t case_index = 0; case_index < cases.size(); case_index++) ok |= attribute_name == "case_" + std::to_string(case_index + 1);
+      if (!ok) fail(element, "<" + element.name + "> has no attribute '" + attribute_name + "'");
     }
-    if (cases.empty()) fail(e, "<" + e.name + "> requires case_1");
+    if (cases.empty()) fail(element, "<" + element.name + "> requires case_1");
     if (expect > 0 && (int)cases.size() != expect)
-      fail(e, "<" + e.name + "> requires case_1 .. case_" + std::to_string(expect));
-    if (e.children.size() != cases.size() + 1)
-      fail(e, "<" + e.name + "> needs " + std::to_string(cases.size() + 1) + " children (one per case and a default)");
-    std::vector<LeafSpec> conds;
-    script::Loc loc{e.line, e.col};
-    for (auto* c : cases) {
+      fail(element, "<" + element.name + "> requires case_1 .. case_" + std::to_string(expect));
+    if (element.children.size() != cases.size() + 1)
+      fail(element, "<" + element.name + "> needs " + std::to_string(cases.size() + 1) + " children (one per case and a default)");
+    std::vector<LeafSpecification> conditions;
+    script::Location location{element.line, element.column};
+    for (auto* case_value : cases) {
       auto code = std::make_shared<script::Code>();
       code->file = file_;
-      code->condition = true;
-      code->cond.op = script::Op::Eq;
-      code->cond.loc = loc;
-      code->cond.kids.push_back(operand(*var, scope, loc));
-      script::Expr cv = operand(*c, scope, loc);
-      if (cv.op == script::Op::Lit) {  // 変数の型に合わせて読む（BT.CPP と同じく "1" は string とも int とも比べられる）
-        cv.flex = true;
-        cv.lit = script::Type::String;
-        cv.s = *c;
+      code->is_condition = true;
+      code->condition.operation = script::Operation::Equal;
+      code->condition.location = location;
+      code->condition.children.push_back(operand(*variable, scope, location));
+      script::Expression case_expression = operand(*case_value, scope, location);
+      if (case_expression.operation == script::Operation::Literal) {  // 変数の型に合わせて読む（BT.CPP と同じく "1" は string とも int とも比べられる）
+        case_expression.flexible = true;
+        case_expression.literal_type = script::Type::String;
+        case_expression.text = *case_value;
       }
-      code->cond.kids.push_back(std::move(cv));
-      conds.push_back(LeafSpec{"Condition", {}, std::move(code)});
+      code->condition.children.push_back(std::move(case_expression));
+      conditions.push_back(LeafSpecification{"Condition", {}, std::move(code)});
     }
-    b.begin_with_leaves(Kind::Switch, std::move(conds), (int32_t)cases.size(), 0, name);
-    for (auto& ch : e.children) node(b, ch, scope, path);
-    b.end();
+    builder.begin_with_leaves(Kind::Switch, std::move(conditions), (int32_t)cases.size(), 0, name);
+    for (auto& child : element.children) node(builder, child, scope, path);
+    builder.end();
   }
 
-  void only(const Element& e, std::initializer_list<std::string_view> keys) const {
-    for (auto& [k, v] : e.attrs) {
-      bool ok = k == "name";
-      for (auto x : keys) ok |= k == x;
-      if (!ok) fail(e, "<" + e.name + "> has no attribute '" + k + "'");
+  void only(const Element& element, std::initializer_list<std::string_view> keys) const {
+    for (auto& [attribute_name, attribute_value] : element.attributes) {
+      bool ok = attribute_name == "name";
+      for (auto allowed : keys) ok |= attribute_name == allowed;
+      if (!ok) fail(element, "<" + element.name + "> has no attribute '" + attribute_name + "'");
     }
   }
 
-  int32_t integer(const Element& e, const std::string& key, const std::string& v) const {
+  int32_t integer(const Element& element, const std::string& key, const std::string& text) const {
     int32_t out = 0;
-    auto [p, ec] = std::from_chars(v.data(), v.data() + v.size(), out);
-    if (ec != std::errc() || p != v.data() + v.size())
-      fail(e, "<" + e.name + "> " + key + "=\"" + v + "\" is not an integer");
+    auto [parsed_end, error_code] = std::from_chars(text.data(), text.data() + text.size(), out);
+    if (error_code != std::errc() || parsed_end != text.data() + text.size())
+      fail(element, "<" + element.name + "> " + key + "=\"" + text + "\" is not an integer");
     return out;
   }
 
   // Tree 要素の中身（ちょうど1つの子）を展開する
-  void expand(TreeBuilder& b, const Element& t, const Scope& scope, const std::string& path) {
-    const std::string& id = *t.attr("id");
-    for (auto& s : stack_)
-      if (s == id) fail(t, "recursive SubTree '" + id + "'");
-    if (t.children.size() != 1) fail(t, "<Tree id=\"" + id + "\"> must have exactly one child");
+  void expand(TreeBuilder& builder, const Element& tree, const Scope& scope, const std::string& path) {
+    const std::string& id = *tree.attribute("id");
+    for (auto& active : stack_)
+      if (active == id) fail(tree, "recursive SubTree '" + id + "'");
+    if (tree.children.size() != 1) fail(tree, "<Tree id=\"" + id + "\"> must have exactly one child");
     stack_.push_back(id);
-    node(b, t.children[0], scope, path);
+    node(builder, tree.children[0], scope, path);
     stack_.pop_back();
   }
 
-  void node(TreeBuilder& b, const Element& e, const Scope& scope, const std::string& path) {
-    const std::string* nm = e.attr("name");
-    std::string name = path + (nm ? *nm : e.name);
+  void node(TreeBuilder& builder, const Element& element, const Scope& scope, const std::string& path) {
+    const std::string* given_name = element.attribute("name");
+    std::string name = path + (given_name ? *given_name : element.name);
 
-    if (e.name == "SubTree") {
-      const std::string* id = e.attr("id");
-      if (!id) fail(e, "<SubTree> requires 'id'");
-      if (!e.children.empty()) fail(e, "<SubTree> must not have children");
+    if (element.name == "SubTree") {
+      const std::string* id = element.attribute("id");
+      if (!id) fail(element, "<SubTree> requires 'id'");
+      if (!element.children.empty()) fail(element, "<SubTree> must not have children");
       Scope inner;
       inner.parent = &scope;
-      inner.prefix = scope.prefix + (nm ? *nm : *id) + "#" + std::to_string(++calls_[*id]) + "/";
-      for (auto& [k, v] : e.attrs) {
-        if (k == "id" || k == "name") continue;
-        if (k == "_autoremap") {
-          if (v != "true" && v != "false") fail(e, "_autoremap must be true or false");
-          inner.autoremap = v == "true";
+      inner.prefix = scope.prefix + (given_name ? *given_name : *id) + "#" + std::to_string(++calls_[*id]) + "/";
+      for (auto& [attribute_name, attribute_value] : element.attributes) {
+        if (attribute_name == "id" || attribute_name == "name") continue;
+        if (attribute_name == "_autoremap") {
+          if (attribute_value != "true" && attribute_value != "false") fail(element, "_autoremap must be true or false");
+          inner.autoremap = attribute_value == "true";
           continue;
         }
-        inner.args.emplace_back(k, scope.value(v));
+        inner.arguments.emplace_back(attribute_name, scope.value(attribute_value));
       }
-      expand(b, tree(*id, e), inner, path + (nm ? *nm : *id) + "/");
+      expand(builder, tree(*id, element), inner, path + (given_name ? *given_name : *id) + "/");
       return;
     }
 
-    if (const ControlSpec* c = control(e.name)) {
-      int32_t p1 = c->p1_default, p2 = c->p2_default;
-      bool has_p1 = false;
-      for (auto& [k, v] : e.attrs) {
-        if (k == "name") continue;
-        if (c->p1 && (k == c->p1 || (c->p1_alt && k == c->p1_alt))) {
-          p1 = integer(e, k, v);
-          has_p1 = true;
-        } else if (c->p2 && k == c->p2) {
-          p2 = integer(e, k, v);
+    if (const ControlSpecification* control_specification = control(element.name)) {
+      int32_t first_parameter = control_specification->first_default, second_parameter = control_specification->second_default;
+      bool has_first = false;
+      for (auto& [attribute_name, attribute_value] : element.attributes) {
+        if (attribute_name == "name") continue;
+        if (control_specification->first_parameter && (attribute_name == control_specification->first_parameter || (control_specification->first_alternative && attribute_name == control_specification->first_alternative))) {
+          first_parameter = integer(element, attribute_name, attribute_value);
+          has_first = true;
+        } else if (control_specification->second_parameter && attribute_name == control_specification->second_parameter) {
+          second_parameter = integer(element, attribute_name, attribute_value);
         } else {
-          fail(e, "<" + e.name + "> has no attribute '" + k + "'");
+          fail(element, "<" + element.name + "> has no attribute '" + attribute_name + "'");
         }
       }
-      if (c->p1_required && !has_p1) fail(e, "<" + e.name + "> requires '" + c->p1 + "'");
-      size_t n = e.children.size();
-      if (is_decorator(c->kind) && n != 1) fail(e, "<" + e.name + "> must have exactly one child");
-      if (!is_decorator(c->kind) && n == 0) fail(e, "<" + e.name + "> must have at least one child");
-      b.begin(c->kind, p1, p2, name);
-      for (auto& ch : e.children) node(b, ch, scope, path);
-      b.end();
+      if (control_specification->first_required && !has_first) fail(element, "<" + element.name + "> requires '" + control_specification->first_parameter + "'");
+      size_t child_count = element.children.size();
+      if (is_decorator(control_specification->kind) && child_count != 1) fail(element, "<" + element.name + "> must have exactly one child");
+      if (!is_decorator(control_specification->kind) && child_count == 0) fail(element, "<" + element.name + "> must have at least one child");
+      builder.begin(control_specification->kind, first_parameter, second_parameter, name);
+      for (auto& child : element.children) node(builder, child, scope, path);
+      builder.end();
       return;
     }
 
-    if (e.name.rfind("Switch", 0) == 0) {
-      switch_node(b, e, scope, path, name);
+    if (element.name.rfind("Switch", 0) == 0) {
+      switch_node(builder, element, scope, path, name);
       return;
     }
 
-    if (e.name == "Script" || e.name == "Condition") {
-      const bool cond = e.name == "Condition";
-      only(e, {cond ? "if" : "code"});
-      if (!e.children.empty()) fail(e, "<" + e.name + "> must not have children");
-      b.leaf(LeafSpec{e.name, {}, code(e, cond ? "if" : "code", cond, scope)}, name);
+    if (element.name == "Script" || element.name == "Condition") {
+      const bool is_condition = element.name == "Condition";
+      only(element, {is_condition ? "if" : "code"});
+      if (!element.children.empty()) fail(element, "<" + element.name + "> must not have children");
+      builder.leaf(LeafSpecification{element.name, {}, code(element, is_condition ? "if" : "code", is_condition, scope)}, name);
       return;
     }
-    if (e.name == "Precondition") {
-      only(e, {"if", "else"});
-      if (e.children.size() != 1) fail(e, "<Precondition> must have exactly one child");
+    if (element.name == "Precondition") {
+      only(element, {"if", "else"});
+      if (element.children.size() != 1) fail(element, "<Precondition> must have exactly one child");
       Status otherwise = Status::Failure;
-      if (const std::string* x = e.attr("else")) {
-        if (*x == "Failure" || *x == "FAILURE") otherwise = Status::Failure;
-        else if (*x == "Success" || *x == "SUCCESS") otherwise = Status::Success;
-        else fail(e, "<Precondition> else must be Success or Failure");
+      if (const std::string* else_value = element.attribute("else")) {
+        if (*else_value == "Failure" || *else_value == "FAILURE") otherwise = Status::Failure;
+        else if (*else_value == "Success" || *else_value == "SUCCESS") otherwise = Status::Success;
+        else fail(element, "<Precondition> else must be Success or Failure");
       }
-      b.begin_precondition(LeafSpec{"Condition", {}, code(e, "if", true, scope)}, otherwise, name);
-      node(b, e.children[0], scope, path);
-      b.end();
+      builder.begin_precondition(LeafSpecification{"Condition", {}, code(element, "if", true, scope)}, otherwise, name);
+      node(builder, element.children[0], scope, path);
+      builder.end();
       return;
     }
 
-    if (e.name == "Tree" || e.name == "kodama" || e.name == "Var") fail(e, "<" + e.name + "> is not allowed here");
-    Attrs attrs;
-    for (auto& [k, v] : e.attrs)
-      if (k != "name") attrs.emplace_back(k, scope.value(v));
-    if (!e.children.empty()) {  // 子を持つ未知の要素は、登録された独自デコレータ
-      if (e.children.size() != 1) fail(e, "<" + e.name + "> (a custom decorator) must have exactly one child");
-      b.begin_with_leaves(Kind::Decorator, {LeafSpec{e.name, std::move(attrs), nullptr}}, 0, 0, name);
-      node(b, e.children[0], scope, path);
-      b.end();
+    if (element.name == "Tree" || element.name == "Kodama" || element.name == "Variable") fail(element, "<" + element.name + "> is not allowed here");
+    Attributes attributes;
+    for (auto& [attribute_name, attribute_value] : element.attributes)
+      if (attribute_name != "name") attributes.emplace_back(attribute_name, scope.value(attribute_value));
+    if (!element.children.empty()) {  // 子を持つ未知の要素は、登録された独自デコレータ
+      if (element.children.size() != 1) fail(element, "<" + element.name + "> (a custom decorator) must have exactly one child");
+      builder.begin_with_leaves(Kind::Decorator, {LeafSpecification{element.name, std::move(attributes), nullptr}}, 0, 0, name);
+      node(builder, element.children[0], scope, path);
+      builder.end();
       return;
     }
-    b.leaf(e.name, std::move(attrs), name);
+    builder.leaf(element.name, std::move(attributes), name);
   }
 
   const Element& root_;
   const std::string& file_;
   std::vector<std::string> stack_;
   std::map<std::string, int> calls_;
-  std::vector<VarDecl> vars_;
+  std::vector<VariableDeclaration> variables_;
  public:
   size_t tree_count() const {
-    size_t n = 0;
-    for (auto& t : root_.children) n += t.name == "Tree";
-    return n;
+    size_t count = 0;
+    for (auto& tree : root_.children) count += tree.name == "Tree";
+    return count;
   }
 };
 
@@ -405,56 +405,56 @@ class Loader {
 
 TreeFile TreeFile::parse(std::string_view text, const std::string& filename) {
   Element root = xml::parse(text, filename);
-  Loader ld(root, filename);
-  if (root.name != "kodama") ld.fail(root, "root element must be <kodama>");
-  for (auto& t : root.children) {
-    if (t.name == "Var") {
-      ld.add_var(t);
+  Loader loader(root, filename);
+  if (root.name != "Kodama") loader.fail(root, "root element must be <Kodama>");
+  for (auto& tree : root.children) {
+    if (tree.name == "Variable") {
+      loader.add_variable(tree);
       continue;
     }
-    if (t.name != "Tree") ld.fail(t, "expected <Tree> or <Var>, got <" + t.name + ">");
-    const std::string* id = t.attr("id");
-    if (!id || id->empty()) ld.fail(t, "<Tree> requires 'id'");
-    for (auto& [k, v] : t.attrs)
-      if (k != "id") ld.fail(t, "<Tree> has no attribute '" + k + "'");
-    for (auto& u : root.children)
-      if (&u != &t && u.name == "Tree" && u.attr("id") && *u.attr("id") == *id && &u < &t) ld.fail(t, "duplicate tree '" + *id + "'");
+    if (tree.name != "Tree") loader.fail(tree, "expected <Tree> or <Variable>, got <" + tree.name + ">");
+    const std::string* id = tree.attribute("id");
+    if (!id || id->empty()) loader.fail(tree, "<Tree> requires 'id'");
+    for (auto& [attribute_name, attribute_value] : tree.attributes)
+      if (attribute_name != "id") loader.fail(tree, "<Tree> has no attribute '" + attribute_name + "'");
+    for (auto& other : root.children)
+      if (&other != &tree && other.name == "Tree" && other.attribute("id") && *other.attribute("id") == *id && &other < &tree) loader.fail(tree, "duplicate tree '" + *id + "'");
   }
-  if (ld.tree_count() == 0) ld.fail(root, "no <Tree> defined");
+  if (loader.tree_count() == 0) loader.fail(root, "no <Tree> defined");
 
-  TreeFile f;
-  for (auto& [k, v] : root.attrs) {
-    if (k == "main") f.main_ = v;
-    else ld.fail(root, "<kodama> has no attribute '" + k + "'");
+  TreeFile file;
+  for (auto& [attribute_name, attribute_value] : root.attributes) {
+    if (attribute_name == "main") file.main_ = attribute_value;
+    else loader.fail(root, "<Kodama> has no attribute '" + attribute_name + "'");
   }
-  if (f.main_.empty()) {
-    if (ld.tree_count() > 1) ld.fail(root, "<kodama> requires 'main' when it has several trees");
-    for (auto& t : root.children)
-      if (t.name == "Tree") f.main_ = *t.attr("id");
+  if (file.main_.empty()) {
+    if (loader.tree_count() > 1) loader.fail(root, "<Kodama> requires 'main' when it has several trees");
+    for (auto& tree : root.children)
+      if (tree.name == "Tree") file.main_ = *tree.attribute("id");
   }
-  ld.tree(f.main_, root);
-  for (auto& t : root.children)
-    if (t.name == "Tree") f.trees_.emplace(*t.attr("id"), ld.build(t));
-  return f;
+  loader.tree(file.main_, root);
+  for (auto& tree : root.children)
+    if (tree.name == "Tree") file.trees_.emplace(*tree.attribute("id"), loader.build(tree));
+  return file;
 }
 
 TreeFile TreeFile::load(const std::string& path) {
   std::ifstream in(path, std::ios::binary);
   if (!in) throw Error(path + ": cannot open");
-  std::stringstream ss;
-  ss << in.rdbuf();
-  return parse(ss.str(), path);
+  std::stringstream stream;
+  stream << in.rdbuf();
+  return parse(stream.str(), path);
 }
 
-std::shared_ptr<const TreeDef> TreeFile::get(std::string_view id) const {
-  auto it = trees_.find(id);
-  if (it == trees_.end()) throw Error("unknown tree '" + std::string(id) + "'");
-  return it->second;
+std::shared_ptr<const TreeDefinition> TreeFile::get(std::string_view id) const {
+  auto found = trees_.find(id);
+  if (found == trees_.end()) throw Error("unknown tree '" + std::string(id) + "'");
+  return found->second;
 }
 
 std::vector<std::string> TreeFile::ids() const {
   std::vector<std::string> out;
-  for (auto& [k, v] : trees_) out.push_back(k);
+  for (auto& [id, tree] : trees_) out.push_back(id);
   return out;
 }
 

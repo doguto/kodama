@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<Kodama main="Main">
+  <Variable name="battery" type="double" initial_value="1.0"/>
+  <Variable name="item_visible" type="bool" initial_value="false"/>
+  <Variable name="holding" type="bool" initial_value="false"/>
+  <Variable name="delivered" type="int" initial_value="0"/>
+
+  <Tree id="Main">
+    <ReactiveFallback>
+      <!-- 充電が済んだら Failure にして、続けて配達へ進む -->
+      <ForceFailure>
+        <Sequence>
+          <IsBatteryLow battery="{battery}" threshold="0.3"/>
+          <SubTree id="Recharge" battery="{battery}"/>
+        </Sequence>
+      </ForceFailure>
+      <Sequence>
+        <!-- 運んでいる途中で充電に割り込まれたら、拾い直さない -->
+        <Fallback>
+          <Condition if="holding"/>
+          <SubTree id="PickUp" item_visible="{item_visible}" holding="{holding}"/>
+        </Fallback>
+        <MoveTo goal="shelf" duration_milliseconds="400"/>
+        <Script code="holding := false; delivered += 1"/>
+      </Sequence>
+    </ReactiveFallback>
+  </Tree>
+
+  <Tree id="PickUp">
+    <Sequence>
+      <MoveTo goal="conveyor" duration_milliseconds="400"/>
+      <Timeout milliseconds="3000">
+        <WaitForItem visible="{item_visible}"/>
+      </Timeout>
+      <Retry attempts="3">
+        <Grasp holding="{holding}"/>
+      </Retry>
+    </Sequence>
+  </Tree>
+
+  <Tree id="Recharge">
+    <Sequence>
+      <MoveTo goal="dock" duration_milliseconds="300"/>
+      <Charge battery="{battery}" target="0.9"/>
+    </Sequence>
+  </Tree>
+</Kodama>

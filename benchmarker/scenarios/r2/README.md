@@ -19,10 +19,10 @@ cd benchmarker/scenarios/r2
 ## 分かっていること
 
 - **同期ノードだけのループで、1 回の tick が返らない箇所が 2 つある**（kodama も BT.CPP も同じ。kodama-bench は runaway として止める）
-  - `all_weapon_area.xml`：`Repeat num_cycles="-1"` が `CmdVelPublisher` だけを囲む。`match.yaml` は `rewrite: [sync_infinite_repeat]` で `KeepRunningUntilFailure` に直して読む
+  - `all_weapon_area.xml`：`Repeat num_cycles="-1"` が `CmdVelPublisher` だけを囲む。`match.yaml` は `rewrite: [synchronous_infinite_repeat]` で `KeepRunningUntilFailure` に直して読む
   - `CatchKfs`：`Timeout { RetryUntilSuccessful -1 { CalculateKfsDetectionSlideVy → ForceFailure{CmdVelPublisher} } }`。`flipped` が true になるまで tick の中で回り続けるので、その間は `Timeout` も効かず、並列の他の枝も止まる。実機では別スレッドがセンサ値を書き換えたときに抜けているはず。`match.yaml` では 3 回目で `flipped: true` を返す
 - `Parallel { Check… / WaitFor…, Delay N { AlwaysFailure } }` は「N ms 以内に確認できなければ失敗」というタイムアウトの書き方で、仮想時計で正しく動く
-- arena を単体で動かすと `catched_kfs_count` を定義する場所がない（kodama は実行前に検出する）。`arena.yaml` では `vars` で与えている
+- arena を単体で動かすと `catched_kfs_count` を定義する場所がない（kodama は実行前に検出する）。`arena.yaml` では `variables` で与えている
 - アリーナの `Repeat -1` には終わる条件がなく、ブックが無くなっても上段への受け渡しを繰り返す
 - **BT.CPP 4.6 系は `next_block_id != -99` をパースできない**（`!=` の直後のマイナス）。新しい BT.CPP（4.11 で確認）は読める
 - R2 の runner は `tickOnce()` を使っている

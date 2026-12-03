@@ -6,43 +6,43 @@
 
 namespace kodama::script {
 
-enum class Type : uint8_t { Unknown, Int, Double, Bool, String };
-const char* type_name(Type t);
-constexpr bool is_numeric(Type t) { return t == Type::Int || t == Type::Double; }
+enum class Type : uint8_t { Unknown, Integer, Double, Boolean, String };
+const char* type_name(Type type);
+constexpr bool is_numeric(Type type) { return type == Type::Integer || type == Type::Double; }
 
-struct Loc {
-  int line = 0, col = 0;
+struct Location {
+  int line = 0, column = 0;
 };
 
-enum class Op : uint8_t { Lit, Var, Neg, Not, Mul, Div, Mod, Add, Sub, Lt, Le, Gt, Ge, Eq, Ne, And, Or, Cond };
+enum class Operation : uint8_t { Literal, Variable, Negate, Not, Multiply, Divide, Modulo, Add, Subtract, Less, LessEqual, Greater, GreaterEqual, Equal, NotEqual, And, Or, Conditional };
 
-struct Expr {
-  Op op = Op::Lit;
-  Loc loc;
-  Type lit = Type::Unknown;  // Op::Lit の型
-  int64_t i = 0;
-  double d = 0;
-  bool b = false;
-  std::string s;  // 文字列リテラル、または変数名（Blackboard のキー）
-  bool flex = false;  // Switch の case: 比較相手の型に合わせて s を読む
-  std::vector<Expr> kids;
+struct Expression {
+  Operation operation = Operation::Literal;
+  Location location;
+  Type literal_type = Type::Unknown;  // Operation::Lit の型
+  int64_t integer = 0;
+  double number = 0;
+  bool boolean = false;
+  std::string text;  // 文字列リテラル、または変数名（Blackboard のキー）
+  bool flexible = false;  // Switch の case: 比較相手の型に合わせて s を読む
+  std::vector<Expression> children;
 };
 
-enum class Assign : uint8_t { Set, Add, Sub, Mul, Div };
+enum class Assign : uint8_t { Set, Add, Subtract, Multiply, Divide };
 
-struct Stmt {
-  std::string var;
-  Loc loc;
-  Assign op = Assign::Set;
-  Expr value;
+struct Statement {
+  std::string variable;
+  Location location;
+  Assign operation = Assign::Set;
+  Expression value;
 };
 
 // Condition / Precondition は式1つ、Script は文の列
 struct Code {
   std::string file;
-  bool condition = false;
-  Expr cond;
-  std::vector<Stmt> stmts;
+  bool is_condition = false;
+  Expression condition;
+  std::vector<Statement> statements;
 };
 
 }  // namespace kodama::script

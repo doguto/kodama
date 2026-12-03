@@ -14,30 +14,30 @@ namespace {
 
 // ReactiveFallback
 //   ReactiveSequence: [IsPositive{e0}..{e9}] -> Running        (緊急分岐。e* はすべて <=0 なので先頭で失敗)
-//   ReactiveSequence: [IsPositive{c0}..{c19}] -> Sequence(ReadInt x30, Running)   (メインタスク。条件はすべて true)
+//   ReactiveSequence: [IsPositive{c0}..{c19}] -> Sequence(ReadInteger x30, Running)   (メインタスク。条件はすべて true)
 //   Running                                                     (待機)
-constexpr int kEmergencyConds = 10;
-constexpr int kTaskConds = 20;
+constexpr int kEmergencyConditions = 10;
+constexpr int kTaskConditions = 20;
 constexpr int kTaskSteps = 30;
 
 template <class T>
-void build(T& t) {
-  for (int i = 0; i < kEmergencyConds; i++) t.set("e" + std::to_string(i), 0);
-  for (int i = 0; i < kTaskConds; i++) t.set("c" + std::to_string(i), 1);
-  t.begin(Control::ReactiveFallback);
-  t.begin(Control::ReactiveSequence);
-  for (int i = 0; i < kEmergencyConds; i++) t.leaf("IsPositive", { { "x", "{e" + std::to_string(i) + "}" } });
-  t.leaf("Running");
-  t.end();
-  t.begin(Control::ReactiveSequence);
-  for (int i = 0; i < kTaskConds; i++) t.leaf("IsPositive", { { "x", "{c" + std::to_string(i) + "}" } });
-  t.begin(Control::Sequence);
-  for (int i = 0; i < kTaskSteps; i++) t.leaf("ReadInt", { { "in", "{c" + std::to_string(i % kTaskConds) + "}" } });
-  t.leaf("Running");
-  t.end();
-  t.end();
-  t.leaf("Running");
-  t.end();
+void build(T& tree) {
+  for (int index = 0; index < kEmergencyConditions; index++) tree.set("e" + std::to_string(index), 0);
+  for (int index = 0; index < kTaskConditions; index++) tree.set("c" + std::to_string(index), 1);
+  tree.begin(Control::ReactiveFallback);
+  tree.begin(Control::ReactiveSequence);
+  for (int index = 0; index < kEmergencyConditions; index++) tree.leaf("IsPositive", { { "x", "{e" + std::to_string(index) + "}" } });
+  tree.leaf("Running");
+  tree.end();
+  tree.begin(Control::ReactiveSequence);
+  for (int index = 0; index < kTaskConditions; index++) tree.leaf("IsPositive", { { "x", "{c" + std::to_string(index) + "}" } });
+  tree.begin(Control::Sequence);
+  for (int index = 0; index < kTaskSteps; index++) tree.leaf("ReadInteger", { { "in", "{c" + std::to_string(index % kTaskConditions) + "}" } });
+  tree.leaf("Running");
+  tree.end();
+  tree.end();
+  tree.leaf("Running");
+  tree.end();
 }
 
 }  // namespace
@@ -46,34 +46,34 @@ void bench_robot_tree() {
   const int ticks = 200000;
   const int sensor_period = 10;
 
-  bt::Tree a;
-  kd::Tree b;
-  build(a);
-  build(b);
-  a.finalize();
-  b.finalize();
+  btcpp_engine::Tree btcpp_tree;
+  kodama_engine::Tree kodama_tree;
+  build(btcpp_tree);
+  build(kodama_tree);
+  btcpp_tree.finalize();
+  kodama_tree.finalize();
 
   // センサ値の変化: 条件 c0..c19 のどれか1つの値を 1 と 2 で切り替える（条件はずっと true のまま）
   std::vector<std::string> keys;
-  for (int i = 0; i < kTaskConds; i++) keys.push_back("c" + std::to_string(i));
+  for (int index = 0; index < kTaskConditions; index++) keys.push_back("c" + std::to_string(index));
   std::vector<kodama::Slot<int>*> slots;
-  for (const auto& k : keys) slots.push_back(b.blackboard().slot<int>(k));
+  for (const auto& key : keys) slots.push_back(kodama_tree.blackboard().slot<int>(key));
 
-  Latency la = latency(ticks, sensor_period, [&] { a.tick(); },
-                       [&](int e) { a.blackboard().set(keys[e % kTaskConds], 1 + e % 2); });
-  Latency lb = latency(ticks, sensor_period, [&] { b.tick(); }, [&](int e) {
-    auto* s = slots[e % kTaskConds];
-    s->value = 1 + e % 2;
-    s->bump();
+  Latency first_latency = latency(ticks, sensor_period, [&] { btcpp_tree.tick(); },
+                       [&](int emergency) { btcpp_tree.blackboard().set(keys[emergency % kTaskConditions], 1 + emergency % 2); });
+  Latency second_latency = latency(ticks, sensor_period, [&] { kodama_tree.tick(); }, [&](int emergency) {
+    auto* slot = slots[emergency % kTaskConditions];
+    slot->value = 1 + emergency % 2;
+    slot->bump();
   });
 
-  const int n = int(b.size());
+  const int size = int(kodama_tree.size());
   auto row = [&](const char* label, double Latency::*field) {
-    print_row("tree_latency", label, n, { la.*field, la.allocs }, { lb.*field, lb.allocs });
+    print_row("tree_latency", label, size, { first_latency.*field, first_latency.allocations }, { second_latency.*field, second_latency.allocations });
   };
   row("mean", &Latency::mean);
-  row("p50", &Latency::p50);
-  row("p99", &Latency::p99);
-  row("p99.9", &Latency::p999);
+  row("p50", &Latency::percentile_50);
+  row("p99", &Latency::percentile_99);
+  row("p99.9", &Latency::percentile_999);
   row("max", &Latency::max);
 }

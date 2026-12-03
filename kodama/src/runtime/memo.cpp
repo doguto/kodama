@@ -2,18 +2,18 @@
 
 namespace kodama {
 
-void LeafMemo::init(const std::vector<std::unique_ptr<Leaf>>& leaves) {
-  const size_t n = leaves.size();
-  valid_.assign(n, 0);
-  status_.assign(n, Status::Idle);
-  off_.assign(n + 1, 0);
-  uint32_t off = 0;
-  for (size_t l = 0; l < n; l++) {
-    off_[l] = off;
-    off += leaves[l]->pure ? (uint32_t)leaves[l]->deps.size() : 0;
+void LeafMemo::initialize(const std::vector<std::unique_ptr<Leaf>>& leaves) {
+  const size_t leaf_count = leaves.size();
+  valid_.assign(leaf_count, 0);
+  status_.assign(leaf_count, Status::Idle);
+  offsets_.assign(leaf_count + 1, 0);
+  uint32_t offset = 0;
+  for (size_t leaf_index = 0; leaf_index < leaf_count; leaf_index++) {
+    offsets_[leaf_index] = offset;
+    offset += leaves[leaf_index]->pure ? (uint32_t)leaves[leaf_index]->dependencies.size() : 0;
   }
-  off_[n] = off;
-  seen_.assign(off, 0);
+  offsets_[leaf_count] = offset;
+  seen_.assign(offset, 0);
 }
 
 }  // namespace kodama

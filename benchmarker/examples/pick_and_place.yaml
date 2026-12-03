@@ -4,7 +4,7 @@ tree:
   files: [pick_and_place.xml]
   main: Main
 models: models.xml          # BT.CPP の writeTreeNodesModelXML() で出力できる
-vars:                       # ツリーの外（センサ・指令）から入る値
+variables:                       # ツリーの外（センサ・指令）から入る値
   emergency: bool
   grip_ok: bool = false
 rate: 1000Hz
