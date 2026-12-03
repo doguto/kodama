@@ -48,7 +48,7 @@
         <IsPositive x="{e9}"/>
         <Running/>
       </ReactiveSequence>
-      <!-- メインの作業: c* はすべて正なので、条件は通り続ける -->
+      <!-- メインの作業: c* はすべて正なので、条件は通り続ける。30 ステップをそれぞれ 10 tick かけて終え、終わったら最初からやり直す -->
       <ReactiveSequence>
         <IsPositive x="{c0}"/>
         <IsPositive x="{c1}"/>
@@ -71,37 +71,36 @@
         <IsPositive x="{c18}"/>
         <IsPositive x="{c19}"/>
         <Sequence>
-          <ReadInteger in="{c0}"/>
-          <ReadInteger in="{c1}"/>
-          <ReadInteger in="{c2}"/>
-          <ReadInteger in="{c3}"/>
-          <ReadInteger in="{c4}"/>
-          <ReadInteger in="{c5}"/>
-          <ReadInteger in="{c6}"/>
-          <ReadInteger in="{c7}"/>
-          <ReadInteger in="{c8}"/>
-          <ReadInteger in="{c9}"/>
-          <ReadInteger in="{c10}"/>
-          <ReadInteger in="{c11}"/>
-          <ReadInteger in="{c12}"/>
-          <ReadInteger in="{c13}"/>
-          <ReadInteger in="{c14}"/>
-          <ReadInteger in="{c15}"/>
-          <ReadInteger in="{c16}"/>
-          <ReadInteger in="{c17}"/>
-          <ReadInteger in="{c18}"/>
-          <ReadInteger in="{c19}"/>
-          <ReadInteger in="{c0}"/>
-          <ReadInteger in="{c1}"/>
-          <ReadInteger in="{c2}"/>
-          <ReadInteger in="{c3}"/>
-          <ReadInteger in="{c4}"/>
-          <ReadInteger in="{c5}"/>
-          <ReadInteger in="{c6}"/>
-          <ReadInteger in="{c7}"/>
-          <ReadInteger in="{c8}"/>
-          <ReadInteger in="{c9}"/>
-          <Running/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
+          <Counter limit="10"/>
         </Sequence>
       </ReactiveSequence>
       <!-- 待機 -->

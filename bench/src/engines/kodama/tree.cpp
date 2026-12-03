@@ -7,9 +7,30 @@
 #include <memory>
 #include <string>
 
-#include "engines/kodama/nodes.hpp"
+#include "engines/kodama/nodes/counter.hpp"
+#include "engines/kodama/nodes/is_positive.hpp"
+#include "engines/kodama/nodes/noop.hpp"
+#include "engines/kodama/nodes/read_integer.hpp"
+#include "engines/kodama/nodes/running.hpp"
 
 namespace kodama_engine {
+namespace {
+
+const kodama::Registry& registry() {
+  static const kodama::Registry registry = [] {
+    kodama::Registry registry;
+    registry.add<Noop>("Noop");
+    registry.add<Running>("Running");
+    registry.add<Counter>("Counter");
+    registry.add<ReadInteger>("ReadInteger");
+    registry.add("IsPositive", [](Binder& binder) { return std::make_unique<IsPositive>(binder, true); });
+    registry.add("IsPositiveImpure", [](Binder& binder) { return std::make_unique<IsPositive>(binder, false); });
+    return registry;
+  }();
+  return registry;
+}
+
+}  // namespace
 
 Tree::Tree(const std::string& file, const std::string& id) {
   kodama::TreeFile tree_file = kodama::TreeFile::load(std::string(BENCH_TREE_DIRECTORY) + "/kodama/" + file + ".xml");

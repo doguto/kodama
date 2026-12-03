@@ -6,7 +6,7 @@ kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの
 
 ## 典型的なロボットのツリー
 
-67ノード（Reactive の条件30個、30ステップの作業、待機）を20万 tick 回したときの、tick 時間のパーセンタイル。センサ値が10 tick に1回変わる。
+66ノード（Reactive の条件30個、30ステップの作業、待機）を20万 tick 回したときの、tick 時間のパーセンタイル。作業の各ステップは10 tick で終わり、30ステップ終えると最初からやり直す。センサ値が10 tick に1回変わる。
 
 ![tree latency](results/charts/tree_latency.svg)
 
@@ -58,12 +58,13 @@ kodama は、入力が変わっていないガードを丸ごと飛ばす。
 | `single_nodes.xml` | 単体のノード |
 | `robot.xml` | 典型的なロボットのツリー |
 
-葉ノードは両エンジンに同じ名前で登録してある（`src/engines/*/nodes.cpp`）。
+葉ノードは両エンジンに同じ名前で登録してある（1ファイル1ノードで `src/engines/*/nodes/`）。
 
 | ノード | 動き |
 | --- | --- |
 | `Noop` | 毎回 Success |
 | `Running` | 毎回 Running |
+| `Counter` | 入ってから `limit` 回目の tick で Success、それまでは Running |
 | `IsPositive` | 入力 `x` > 0 なら Success（kodama では純粋） |
 | `IsPositiveImpure` | `IsPositive` と同じだが、kodama では非純粋 |
 | `ReadInteger` | 入力 `in` を読んで Success |

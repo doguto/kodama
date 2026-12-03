@@ -14,9 +14,7 @@ add_executable(bench_compare
   src/main.cpp
   src/common/alloc_counter.cpp
   src/common/report.cpp
-  src/engines/btcpp/nodes.cpp
   src/engines/btcpp/tree.cpp
-  src/engines/kodama/nodes.cpp
   src/engines/kodama/tree.cpp
   src/scenarios/micro.cpp
   src/scenarios/robot_tree.cpp
