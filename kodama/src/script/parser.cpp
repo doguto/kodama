@@ -11,7 +11,7 @@ const char* type_name(Type type) {
   switch (type) {
     case Type::Unknown: return "unknown";
     case Type::Integer: return "int";
-    case Type::Double: return "double";
+    case Type::Float: return "float";
     case Type::Boolean: return "bool";
     case Type::String: return "string";
   }
@@ -20,7 +20,7 @@ const char* type_name(Type type) {
 
 namespace {
 
-enum class TokenKind : uint8_t { End, Identifier, Integer, Double, String, True, False, Punctuation };
+enum class TokenKind : uint8_t { End, Identifier, Integer, Float, String, True, False, Punctuation };
 
 struct Token {
   TokenKind kind = TokenKind::End;
@@ -193,7 +193,7 @@ class Parser {
     if (has(position_) && is_identifier_character(text_[position_])) fail(begin, "bad number");
 
     if (real) {
-      token_.kind = TokenKind::Double;
+      token_.kind = TokenKind::Float;
       token_.number = std::strtod(number_text.c_str(), nullptr);
     } else {
       token_.kind = TokenKind::Integer;
@@ -334,8 +334,8 @@ class Parser {
         result.integer = token_.integer;
         break;
 
-      case TokenKind::Double:
-        result.literal_type = Type::Double;
+      case TokenKind::Float:
+        result.literal_type = Type::Float;
         result.number = token_.number;
         break;
 

@@ -32,7 +32,7 @@ Type type_of(SlotKind kind) {
 
     case SlotKind::Double:
     case SlotKind::Float:
-      return Type::Double;
+      return Type::Float;
 
     case SlotKind::String:
       return Type::String;
@@ -88,7 +88,7 @@ enum Comparison : uint8_t { CompareLess, CompareLessEqual, CompareGreater, Compa
 uint8_t constant_operation(Type type) {
   switch (type) {
     case Type::Integer: return ConstantInteger;
-    case Type::Double: return ConstantDouble;
+    case Type::Float: return ConstantDouble;
     case Type::Boolean: return ConstantBoolean;
     default: return ConstantString;
   }
@@ -113,7 +113,7 @@ struct Compiler {
   SlotBase* slot(const std::string& name) { return blackboard.find(name); }
 
   void convert(Type from, Type to) {
-    if (from == Type::Integer && to == Type::Double) emit(IntegerToDouble);
+    if (from == Type::Integer && to == Type::Float) emit(IntegerToDouble);
   }
 
   Type expression(const Expression& node) {
@@ -123,7 +123,7 @@ struct Compiler {
 
         if (node.literal_type == Type::Integer) {
           instruction.integer = node.integer;
-        } else if (node.literal_type == Type::Double) {
+        } else if (node.literal_type == Type::Float) {
           instruction.number = node.number;
         } else if (node.literal_type == Type::Boolean) {
           instruction.integer = node.boolean;
@@ -196,7 +196,7 @@ struct Compiler {
           literal.literal_type = right = left;
 
           if (left == Type::Integer) literal.integer = std::strtoll(literal.text.c_str(), nullptr, 10);
-          else if (left == Type::Double) literal.number = std::strtod(literal.text.c_str(), nullptr);
+          else if (left == Type::Float) literal.number = std::strtod(literal.text.c_str(), nullptr);
           else if (left == Type::Boolean) literal.boolean = literal.text == "true";
 
           Expression comparison = node;
@@ -206,7 +206,7 @@ struct Compiler {
 
         Type comparison_type = left;
         if (is_numeric(left) && is_numeric(right)) {
-          comparison_type = (left == Type::Double || right == Type::Double) ? Type::Double : Type::Integer;
+          comparison_type = (left == Type::Float || right == Type::Float) ? Type::Float : Type::Integer;
         }
 
         convert(expression(node.children[0]), comparison_type);
@@ -217,7 +217,7 @@ struct Compiler {
         uint8_t comparison_kind = comparisons[static_cast<int>(node.operation) - static_cast<int>(Operation::Less)];
 
         if (comparison_type == Type::Integer) emit(CompareInteger).kind = comparison_kind;
-        else if (comparison_type == Type::Double) emit(CompareDouble).kind = comparison_kind;
+        else if (comparison_type == Type::Float) emit(CompareDouble).kind = comparison_kind;
         else if (comparison_type == Type::Boolean) emit(comparison_kind == CompareEqual ? EqualBoolean : NotEqualBoolean);
         else emit(comparison_kind == CompareEqual ? EqualString : NotEqualString);
 

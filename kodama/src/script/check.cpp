@@ -21,7 +21,7 @@ bool parses_as(const std::string& text, Type type) {
     return error_code == std::errc() && parsed_end == text_end;
   }
 
-  if (type == Type::Double) {
+  if (type == Type::Float) {
     char* end = nullptr;
     std::strtod(text.c_str(), &end);
     return !text.empty() && end == text_end;
@@ -93,12 +93,12 @@ struct Checker {
         if ((left != Type::Unknown && !is_numeric(left)) || (right != Type::Unknown && !is_numeric(right))) {
           return bad(expression.location, std::string("arithmetic on ") + type_name(left) + " and " + type_name(right));
         }
-        if (expression.operation == Operation::Modulo && (left == Type::Double || right == Type::Double)) {
+        if (expression.operation == Operation::Modulo && (left == Type::Float || right == Type::Float)) {
           return bad(expression.location, "'%' needs int operands");
         }
 
         if (left == Type::Unknown || right == Type::Unknown) return Type::Unknown;
-        return (left == Type::Double || right == Type::Double) ? Type::Double : Type::Integer;
+        return (left == Type::Float || right == Type::Float) ? Type::Float : Type::Integer;
       }
 
       case Operation::Less:
@@ -163,7 +163,7 @@ struct Checker {
 
         if (left == Type::Unknown || right == Type::Unknown) return Type::Unknown;
         if (left == right) return left;
-        if (is_numeric(left) && is_numeric(right)) return Type::Double;
+        if (is_numeric(left) && is_numeric(right)) return Type::Float;
 
         return bad(expression.location, std::string("branches have different types: ") + type_name(left) + " and " + type_name(right));
       }
@@ -183,7 +183,7 @@ struct Checker {
         return;
       }
 
-      const bool widens = variable_type == Type::Double && value_type == Type::Integer;
+      const bool widens = variable_type == Type::Float && value_type == Type::Integer;
       if (value_type == Type::Unknown || value_type == variable_type || widens) return;
 
       bad(statement.value.location, std::string("cannot assign ") + type_name(value_type) + " to '" + statement.variable + "' (" +
@@ -203,7 +203,7 @@ struct Checker {
 
     if (value_type == Type::Unknown) return;
 
-    if (!is_numeric(value_type) || (variable_type == Type::Integer && value_type == Type::Double)) {
+    if (!is_numeric(value_type) || (variable_type == Type::Integer && value_type == Type::Float)) {
       bad(statement.value.location, std::string("cannot apply ") + type_name(value_type) + " to '" + statement.variable + "' (" +
                                         type_name(variable_type) + ")");
     }
@@ -232,7 +232,7 @@ void collect_variables(const Code& code, const std::function<void(const std::str
 }
 
 void infer(const std::vector<const Code*>& codes, Environment& environment, bool final) {
-  // 代入の右辺の型で左辺の型を決める。int <- double は double に広げる
+  // 代入の右辺の型で左辺の型を決める。int <- float は float に広げる
   for (bool changed = true; changed;) {
     changed = false;
 
@@ -244,10 +244,10 @@ void infer(const std::vector<const Code*>& codes, Environment& environment, bool
         if (value_type == Type::Unknown) continue;
 
         if (statement.operation != Assign::Set) {
-          // x += 0.5 も int の x を double に広げる
+          // x += 0.5 も int の x を float に広げる
           auto found = environment.find(statement.variable);
-          if (found != environment.end() && !found->second.fixed && found->second.type == Type::Integer && value_type == Type::Double) {
-            found->second.type = Type::Double;
+          if (found != environment.end() && !found->second.fixed && found->second.type == Type::Integer && value_type == Type::Float) {
+            found->second.type = Type::Float;
             changed = true;
           }
           continue;
@@ -256,7 +256,7 @@ void infer(const std::vector<const Code*>& codes, Environment& environment, bool
         VariableType& variable = environment[statement.variable];
         if (variable.fixed) continue;
 
-        if (variable.type == Type::Unknown || (variable.type == Type::Integer && value_type == Type::Double)) {
+        if (variable.type == Type::Unknown || (variable.type == Type::Integer && value_type == Type::Float)) {
           variable.type = value_type;
           changed = true;
         }

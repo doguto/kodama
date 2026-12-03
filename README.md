@@ -184,8 +184,8 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 | `Condition if="..."` | 真なら Success、偽なら Failure |
 | `Precondition if="..." else="Failure"` | 子を始めるときに評価し、偽なら子を実行せず `else` を返す。子が Running の間は評価し直さない |
 
-- 型は `int`・`double`・`bool`・`string`。演算子は `|| && ! == != < <= > >= + - * / % ?:`、代入は `:= = += -= *= /=`、文の区切りは `;`
-- 変数は Blackboard のキー。型は代入から推論する（int に double を代入すると double に広がる）。葉のポートにつながるキーはポートの型、外から入るキーは `<Variable>` の型を使う
+- 型は `int`（64bit 整数）・`float`（倍精度）・`bool`・`string`。演算子は `|| && ! == != < <= > >= + - * / % ?:`、代入は `:= = += -= *= /=`、文の区切りは `;`
+- 変数は Blackboard のキー。型は代入から推論する（int に float を代入すると float に広がる）。葉のポートにつながるキーはポートの型、外から入るキーは `<Variable>` の型を使う
 - 型の誤りや未定義の変数は、最初の tick より前（定義ファイルの読み込み時か `Tree` の生成時）に `trees.xml:12:30: cannot compare int with bool` のように位置付きで出る
 - 評価は型ごとに分けた命令列で、変数はスロットのポインタに解決済み。`Condition` は純粋な葉になるので、入力が変わらなければ評価自体を飛ばす
 

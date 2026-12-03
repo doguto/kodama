@@ -53,6 +53,13 @@ const ControlSpecification* control(std::string_view tag) {
   return nullptr;
 }
 
+const std::map<std::string_view, script::Type, std::less<>> variable_types = {
+    {"int", script::Type::Integer},
+    {"float", script::Type::Float},
+    {"bool", script::Type::Boolean},
+    {"string", script::Type::String},
+};
+
 bool is_key(const std::string& raw) { return raw.size() >= 2 && raw.front() == '{' && raw.back() == '}'; }
 
 std::string strip_braces(const std::string& raw) { return raw.substr(1, raw.size() - 2); }
@@ -120,11 +127,10 @@ void Loader::add_variable(const Element& element) {
     if (attribute_name == "name") {
       variable.name = attribute_value;
     } else if (attribute_name == "type") {
-      if (attribute_value == "int") variable.type = script::Type::Integer;
-      else if (attribute_value == "double") variable.type = script::Type::Double;
-      else if (attribute_value == "bool") variable.type = script::Type::Boolean;
-      else if (attribute_value == "string") variable.type = script::Type::String;
-      else fail(element, "<Variable> type must be int, double, bool or string");
+      auto type = variable_types.find(attribute_value);
+      if (type == variable_types.end()) fail(element, "<Variable> type must be int, float, bool or string");
+
+      variable.type = type->second;
     } else if (attribute_name == "initial_value") {
       variable.initial_value = attribute_value;
       variable.has_initial_value = true;
@@ -133,12 +139,14 @@ void Loader::add_variable(const Element& element) {
     }
   }
 
+  // 各要素の解析で Error メッセージが出る可能性があるので、ここら辺は後に実行している
   if (variable.name.empty()) fail(element, "<Variable> requires 'name'");
   if (variable.type == script::Type::Unknown) fail(element, "<Variable> requires 'type'");
   if (!element.children.empty()) fail(element, "<Variable> must not have children");
 
-  for (auto& other : variables_)
+  for (auto& other : variables_) {
     if (other.name == variable.name) fail(element, "duplicate <Variable " + variable.name + ">");
+  }
 
   if (variable.has_initial_value) {
     const std::string& initial_text = variable.initial_value;
@@ -149,7 +157,7 @@ void Loader::add_variable(const Element& element) {
       int64_t parsed;
       auto [parsed_end, error_code] = std::from_chars(initial_text.data(), initial_end, parsed);
       ok = error_code == std::errc() && parsed_end == initial_end;
-    } else if (variable.type == script::Type::Double) {
+    } else if (variable.type == script::Type::Float) {
       char* end = nullptr;
       std::strtod(initial_text.c_str(), &end);
       ok = !initial_text.empty() && end == initial_end;
@@ -158,8 +166,9 @@ void Loader::add_variable(const Element& element) {
     }
 
     if (!ok) {
-      fail(element, "<Variable " + variable.name + "> initial_value '" + initial_text + "' is not a " +
-                        script::type_name(variable.type));
+      fail(
+        element, "<Variable " + variable.name + "> initial_value '" + initial_text + "' is not a " + script::type_name(variable.type)
+      );
     }
   }
 
@@ -205,7 +214,7 @@ void Loader::remap(script::Expression& expression, const Scope& scope) const {
     expression.literal_type = script::Type::Integer;
     expression.integer = integer_value;
   } else if (!resolved.empty() && end == resolved_end) {
-    expression.literal_type = script::Type::Double;
+    expression.literal_type = script::Type::Float;
     expression.number = double_value;
   } else {
     expression.literal_type = script::Type::String;

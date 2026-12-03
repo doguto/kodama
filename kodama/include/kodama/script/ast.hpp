@@ -6,11 +6,11 @@
 
 namespace kodama::script {
 
-enum class Type : uint8_t { Unknown, Integer, Double, Boolean, String };
+enum class Type : uint8_t { Unknown, Integer, Float, Boolean, String };
 
 const char* type_name(Type type);
 
-constexpr bool is_numeric(Type type) { return type == Type::Integer || type == Type::Double; }
+constexpr bool is_numeric(Type type) { return type == Type::Integer || type == Type::Float; }
 
 struct Location {
   int line = 0, column = 0;

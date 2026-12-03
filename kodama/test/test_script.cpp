@@ -60,11 +60,11 @@ int main() {
     CHECK(blackboard->get<int64_t>("e") == 1);
     CHECK(blackboard->get<int64_t>("f") == 3);
     CHECK(blackboard->get<bool>("g") == true);
-    CHECK(blackboard->get<double>("h") == 1.5);  // 枝の型が int と double なので double
+    CHECK(blackboard->get<double>("h") == 1.5);  // 枝の型が int と float なので float
     CHECK(blackboard->get<std::string>("s") == "x");
     CHECK(blackboard->get<int64_t>("z") == 0);
     CHECK(blackboard->get<int64_t>("k") == 14);
-    CHECK(blackboard->get<double>("m") == 1.5);  // m は int と double の代入から double に推論される
+    CHECK(blackboard->get<double>("m") == 1.5);  // m は int と float の代入から float に推論される
   }
 
   // 代入からの推論は順序に依らない（後で代入される変数を先に読む）
@@ -127,7 +127,7 @@ int main() {
     Tree tree(
         definition(
             "<ReactiveSequence><Condition if='speed &lt; 1.0'/><S/></ReactiveSequence>",
-            "<Variable name='speed' type='double' initial_value='0.5'/>"),
+            "<Variable name='speed' type='float' initial_value='0.5'/>"),
         other_fixture.registry,
         blackboard);
     other_fixture.scripts[0]->behavior = [] { return Status::Running; };
@@ -173,7 +173,7 @@ int main() {
     CHECK(has(error_of([&] {
                 Tree other_tree(definition("<Sequence><Script code='x := 2.5'/><TakeInteger x='{x}'/></Sequence>"), fixture.registry);
               }),
-              "t.xml:1:51: cannot assign double to 'x' (int)"));
+              "t.xml:1:51: cannot assign float to 'x' (int)"));
   }
 
   // SubTree の引数: キーは付け替え、リテラルは定数になる

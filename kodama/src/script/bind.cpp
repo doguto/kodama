@@ -34,7 +34,7 @@ struct ConditionLeaf final : Leaf {
 SlotBase* make_slot(Blackboard& blackboard, const std::string& key, Type type) {
   switch (type) {
     case Type::Integer: return blackboard.slot<int64_t>(key);
-    case Type::Double: return blackboard.slot<double>(key);
+    case Type::Float: return blackboard.slot<double>(key);
     case Type::Boolean: return blackboard.slot<bool>(key);
     case Type::String: return blackboard.slot<std::string>(key);
     case Type::Unknown: break;
