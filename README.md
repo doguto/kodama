@@ -53,6 +53,7 @@ struct IsTargetVisible : Leaf {
 struct Approach : Leaf {
   In<double> speed;
   Approach(Binder& binder) : speed(binder.in<double>("speed", 0.5)) {}
+  void start(Context&) override { /* 入ったときに1回: 目標を決める */ }
   Status tick(Context&) override { /* 指令を出す */ return Status::Running; }
   void halt() override { /* 停止 */ }
 };

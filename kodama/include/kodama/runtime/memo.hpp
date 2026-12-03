@@ -15,7 +15,7 @@ class LeafMemo {
   void initialize(const std::vector<std::unique_ptr<Leaf>>& leaves);
 
   Status evaluate(uint32_t leaf_index, Leaf& leaf, Context& context) {
-    if (!leaf.pure) return leaf.tick(context);
+    assert(leaf.pure);
     const uint32_t begin = offsets_[leaf_index], end = offsets_[leaf_index + 1];
     bool hit = valid_[leaf_index];
     for (uint32_t index = begin; hit && index < end; index++)

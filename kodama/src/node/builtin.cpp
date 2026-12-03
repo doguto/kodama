@@ -14,18 +14,9 @@ struct Always final : Leaf {
 struct Sleep final : Leaf {
   In<int> milliseconds;
   Clock::time_point until{};
-  bool waiting = false;
   explicit Sleep(Binder& binder) : milliseconds(binder.in<int>(binder.has("msec") ? "msec" : "milliseconds")) {}
-  Status tick(Context& context) override {
-    if (!waiting) {
-      until = context.now() + std::chrono::milliseconds(*milliseconds);
-      waiting = true;
-    }
-    if (context.now() < until) return Status::Running;
-    waiting = false;
-    return Status::Success;
-  }
-  void halt() override { waiting = false; }
+  void start(Context& context) override { until = context.now() + std::chrono::milliseconds(*milliseconds); }
+  Status tick(Context& context) override { return context.now() < until ? Status::Running : Status::Success; }
 };
 }  // namespace
 

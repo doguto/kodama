@@ -267,5 +267,49 @@ int main() {
     virtual_time += std::chrono::milliseconds(1);
     CHECK(tip.tick() == Status::Failure && fixture.scripts[1]->halts == 1);
   }
+  // start: 入ったときだけ tick の前に呼ばれ、再開では呼ばれない
+  {
+    Fixture fixture; TestTree tip(fixture.registry);
+    tip.begin(Kind::ReactiveSequence); tip.leaf("S", {}); tip.leaf("S", {}); tip.end(); tip.finalize();
+    Script& guard = *fixture.scripts[0];
+    Script& action = *fixture.scripts[1];
+    bool guard_ok = true;
+    guard.behavior = [&] { return guard_ok ? Status::Success : Status::Failure; };
+    action.behavior = [] { return Status::Running; };
+    CHECK(tip.tick() == Status::Running);
+    CHECK(action.starts == 1 && action.ticks == 1 && action.ticks_at_start == 0);
+    CHECK(guard.starts == 1 && guard.ticks == 1);
+    CHECK(tip.tick() == Status::Running);
+    CHECK(action.starts == 1 && action.ticks == 2);  // 再開は tick だけ
+    CHECK(guard.starts == 2 && guard.ticks == 2);    // pure でないガードは毎回入り直す
+    action.behavior = [] { return Status::Success; };
+    CHECK(tip.tick() == Status::Success);
+    CHECK(action.starts == 1 && action.ticks == 3);
+    // 完了後に入り直すと start から
+    action.behavior = [] { return Status::Running; };
+    CHECK(tip.tick() == Status::Running);
+    CHECK(action.starts == 2 && action.ticks_at_start == 3);
+    // halt のあとに入り直しても start から
+    guard_ok = false;
+    CHECK(tip.tick() == Status::Failure && action.halts == 1);
+    guard_ok = true;
+    CHECK(tip.tick() == Status::Running && action.starts == 3);
+  }
+  // 組み込みの Sleep は入るたびに待ち時間を測り直す
+  {
+    Fixture fixture; TestTree tip(fixture.registry);
+    tip.begin(Kind::Sequence); tip.leaf("Sleep", { { "msec", "100" } }); tip.leaf("S", {}); tip.end();
+    tip.finalize();
+    static Clock::time_point virtual_time{};
+    tip->set_clock([](void*) { return virtual_time; }, nullptr);
+    CHECK(tip.tick() == Status::Running);
+    virtual_time += std::chrono::milliseconds(60);
+    tip.halt();
+    CHECK(tip.tick() == Status::Running);
+    virtual_time += std::chrono::milliseconds(60);
+    CHECK(tip.tick() == Status::Running);  // halt 前の 60ms は数えない
+    virtual_time += std::chrono::milliseconds(40);
+    CHECK(tip.tick() == Status::Success && fixture.scripts[0]->ticks == 1);
+  }
   return report();
 }

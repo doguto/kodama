@@ -50,7 +50,12 @@ class Executor : private Child::Operations {
     if (tracer_ && state_.status[index] != status) tracer_->on_status(index, state_.status[index], status, context_);
     state_.status[index] = status;
   }
-  Status execute_leaf(uint32_t leaf_index) { return memo_.evaluate(leaf_index, *leaves_[leaf_index], context_); }
+  Status enter_leaf(uint32_t leaf_index) {
+    Leaf& leaf = *leaves_[leaf_index];
+    if (leaf.pure) return memo_.evaluate(leaf_index, leaf, context_);
+    leaf.start(context_);
+    return leaf.tick(context_);
+  }
 
   // 新規評価（再帰。実行中パスを recording_ に記録する）
   Status enter(uint32_t index);
@@ -72,7 +77,7 @@ class Executor : private Child::Operations {
   Action pass_through_child_done(uint32_t index, uint32_t child, Status status);
   Status tick_parallel(uint32_t index);
   uint32_t switch_pick(uint32_t index);
-  Status tick_decorator(uint32_t index);
+  Status tick_decorator(uint32_t index, bool entering);
   Strand& child_strand(uint32_t index) { return strands_[definition_.parallel_strands[index]]; }
   Status child_tick(uint32_t index) override;
   void child_halt(uint32_t index) override;

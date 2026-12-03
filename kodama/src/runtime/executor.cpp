@@ -38,7 +38,7 @@ Status Executor::enter(uint32_t index) {
 Status Executor::enter_body(uint32_t index) {
   const Node& node = definition_.nodes[index];
   switch (node.kind) {
-    case Kind::Leaf: return execute_leaf(node.leaf);
+    case Kind::Leaf: return enter_leaf(node.leaf);
     case Kind::Sequence: case Kind::SequenceWithMemory: case Kind::Fallback: {
       const Status continue_status = continue_status_of(node.kind), stop = stop_of(node.kind);
       uint32_t child = state_.cursor[index] ? state_.cursor[index] : first_child(index);  // SequenceWithMemory は失敗した子から再開する
@@ -61,7 +61,7 @@ Status Executor::enter_body(uint32_t index) {
       state_.cursor[index] = child;
       return enter(child);
     }
-    case Kind::Decorator: child_strand(index).clear(); return tick_decorator(index);
+    case Kind::Decorator: child_strand(index).clear(); return tick_decorator(index, true);
     case Kind::Inverter: {
       Status status = enter(first_child(index));
       if (status == Status::Success) return Status::Failure;
@@ -91,7 +91,7 @@ Status Executor::enter_body(uint32_t index) {
       return enter(first_child(index));
     }
     case Kind::Precondition:
-      if (execute_leaf(node.leaf) != Status::Success) return static_cast<Status>(node.second_parameter);
+      if (enter_leaf(node.leaf) != Status::Success) return static_cast<Status>(node.second_parameter);
       return enter(first_child(index));
     case Kind::Delay: {
       state_.deadline[index] = context_.now() + std::chrono::milliseconds(node.parameter);
@@ -195,7 +195,7 @@ Status Executor::drive(Strand& strand) {
     for (; child < state_.cursor[checkpoint]; child = next_sibling(child)) {
       Status status;
       if (is_leaf(child)) {  // ガードの場合が大半で、記録は不要
-        status = execute_leaf(definition_.nodes[child].leaf);
+        status = enter_leaf(definition_.nodes[child].leaf);
         set(child, status);
         if (status == Status::Running) {  // 前の子が実行権を奪ったので古いパスを捨てる
           truncate(strand, position + 1);
@@ -231,7 +231,7 @@ Status Executor::drive(Strand& strand) {
     if (is_pass_through(kind(tip))) {
       result = apply(strand, pass_through_resume(tip));
     } else {
-      Status status = is_leaf(tip) ? execute_leaf(definition_.nodes[tip].leaf) : kind(tip) == Kind::Decorator ? tick_decorator(tip) : tick_parallel(tip);
+      Status status = is_leaf(tip) ? leaves_[definition_.nodes[tip].leaf]->tick(context_) : kind(tip) == Kind::Decorator ? tick_decorator(tip, false) : tick_parallel(tip);
       if (status == Status::Running) return status;
       result = apply(strand, done_action(status));
     }
@@ -343,13 +343,15 @@ uint32_t Executor::switch_pick(uint32_t index) {
   const Node& node = definition_.nodes[index];
   uint32_t child = first_child(index);
   for (int32_t case_index = 0; case_index < node.parameter; case_index++, child = next_sibling(child))
-    if (execute_leaf(node.leaf + (uint32_t)case_index) == Status::Success) return child;
+    if (enter_leaf(node.leaf + (uint32_t)case_index) == Status::Success) return child;
   return child;
 }
 
-Status Executor::tick_decorator(uint32_t index) {
+Status Executor::tick_decorator(uint32_t index, bool entering) {
   Child child(this, index);
-  Status status = static_cast<Decorator&>(*leaves_[definition_.nodes[index].leaf]).tick(context_, child);
+  Decorator& decorator = static_cast<Decorator&>(*leaves_[definition_.nodes[index].leaf]);
+  if (entering) decorator.start(context_);
+  Status status = decorator.tick(context_, child);
   if (status != Status::Running && !child_strand(index).path.empty()) truncate(child_strand(index), 0);
   return status;
 }

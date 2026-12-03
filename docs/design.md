@@ -32,7 +32,7 @@ flowchart LR
     inbox[(inbox)]
     tick["Tree::tick()"]
     executor["enter / drive<br/>初回は再帰・以降は経路の先端から"]
-    leaves["Leaf::tick()<br/>ユーザー実装"]
+    leaves["Leaf::start() / tick() / halt()<br/>ユーザー実装"]
     blackboard[(Blackboard<br/>型付きスロット)]
     dirty[["dirty フラグ<br/>Reactive ノードごと"]]
   end
@@ -129,6 +129,22 @@ flowchart LR
 - **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick は同じ `TreeDefinition` を動かすので速さは変わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
 - **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
 - **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文と構造を検査する。葉の種別が登録済みかどうかは `Registry` が実行時にしか分からないので、`Tree` の生成時に検査する
+
+### 葉のライフサイクル
+
+`Leaf` には `start`・`tick`・`halt` の3つがある。`start` と `halt` は空のデフォルト実装を持ち、必要な葉だけが上書きする。
+
+| 呼ばれるとき | 呼ぶもの |
+|---|---|
+| Running でない状態から入ったとき | `start()` → `tick()` |
+| Running 中の再開 | `tick()` |
+| Running 中に外から中断されたとき | `halt()` |
+
+- 初回か再開かは Executor が実行中パスで知っているので、呼び分けは Executor が行う。葉に「開始済み」フラグは要らない。新規の評価（`enter_leaf`）は `start` → `tick`、strand の先端の再開は `tick` だけを呼ぶ。Reactive の再検査でガードを評価し直すのも新規の評価になる
+- pure な葉には `start` を呼ばない。内部状態を持たないので意味がなく、毎 tick 評価されるガードのコストを増やさないため
+- 正常終了（Success / Failure）は `tick` の戻り値で表し、専用のフックは持たない
+- 独自デコレータも同じで、入ったときは `start(Context&)` → `tick(Context&, Child&)`。`start` の時点では子は動いていないので `Child` は渡さない
+- BT.CPP の `StatefulActionNode` は `onStart` が Status を返して初回の tick を兼ねる。kodama では `onStart` の中身を、準備（`start`）と毎回の処理（`tick`）に分けて移す。`onRunning` → `tick`、`onHalted` → `halt` が対応する。BT.CPP のように `SyncActionNode` / `StatefulActionNode` とクラスを分けることはしない
 
 ### 独自デコレータ・ParallelAll・Switch
 

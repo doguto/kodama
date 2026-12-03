@@ -38,8 +38,10 @@ inline int report() {
 struct Script : Leaf {
   std::function<Status()> behavior = [] { return Status::Success; };
   std::function<void()> on_halt;
-  int ticks = 0, halts = 0;
+  int starts = 0, ticks = 0, halts = 0;
+  int ticks_at_start = -1;  // start が tick より先に呼ばれたことを確かめる
   Script(Binder&) {}
+  void start(Context&) override { starts++; ticks_at_start = ticks; }
   Status tick(Context&) override { ticks++; return behavior(); }
   void halt() override { halts++; if (on_halt) on_halt(); }
 };
