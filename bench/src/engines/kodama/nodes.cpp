@@ -7,6 +7,7 @@
 #include <kodama/node/leaf.hpp>
 #include <kodama/node/registry.hpp>
 
+#include <cstdint>
 #include <memory>
 
 #include "common/alloc_counter.hpp"
@@ -32,14 +33,14 @@ struct Running : kodama::Leaf {
 };
 
 struct IsPositive : kodama::Leaf {
-  kodama::In<int> value;
-  IsPositive(Binder& binder, bool pure) : value(binder.in<int>("x")) { binder.set_pure(pure); }
+  kodama::In<int64_t> value;
+  IsPositive(Binder& binder, bool pure) : value(binder.in<int64_t>("x")) { binder.set_pure(pure); }
   Status tick(Context&) override { return *value > 0 ? Status::Success : Status::Failure; }
 };
 
 struct ReadInteger : kodama::Leaf {
-  kodama::In<int> in;
-  ReadInteger(Binder& binder) : in(binder.in<int>("in")) {}
+  kodama::In<int64_t> in;
+  ReadInteger(Binder& binder) : in(binder.in<int64_t>("in")) {}
   Status tick(Context&) override {
     global_sink += *in;
     return Status::Success;

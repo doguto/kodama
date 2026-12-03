@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- 単体のノード -->
+<root BTCPP_format="4" main_tree_to_execute="SingleNoop">
+  <BehaviorTree ID="SingleNoop">
+    <Noop/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="ReadIntegerFromVariable">
+    <ReadInteger in="{k}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="ReadIntegerFromLiteral">
+    <ReadInteger in="42"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TimeoutNoop">
+    <Timeout msec="100000">
+      <Noop/>
+    </Timeout>
+  </BehaviorTree>
+</root>

@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- 単体のノード -->
+<Kodama main="SingleNoop">
+  <Variable name="k" type="int" initial_value="42"/>
+
+  <Tree id="SingleNoop">
+    <Noop/>
+  </Tree>
+
+  <Tree id="ReadIntegerFromVariable">
+    <ReadInteger in="{k}"/>
+  </Tree>
+
+  <Tree id="ReadIntegerFromLiteral">
+    <ReadInteger in="42"/>
+  </Tree>
+
+  <Tree id="TimeoutNoop">
+    <Timeout milliseconds="100000">
+      <Noop/>
+    </Timeout>
+  </Tree>
+</Kodama>
