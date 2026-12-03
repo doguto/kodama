@@ -3,7 +3,7 @@
 
 namespace btcpp_engine {
 
-// common/tree_spec.hpp に挙げた葉ノードを登録済みのファクトリ
-BT::BehaviorTreeFactory& factory();
+// bench/README.md に挙げた葉ノードを登録する
+void register_nodes(BT::BehaviorTreeFactory& factory);
 
 }  // namespace btcpp_engine

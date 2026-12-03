@@ -46,6 +46,28 @@ kodama は、入力が変わっていないガードを丸ごと飛ばす。
 
 ![single nodes](results/charts/single_nodes.svg)
 
+## ツリーの定義
+
+比べるツリーは `trees/` に XML で書いてある。kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は書式が違うだけで、同じ id のツリーは同じ構造。BT.CPP の XML には変数の宣言がないので、初期値は kodama 側の `<Variable>` を読んで BT.CPP のブラックボードに入れる。
+
+| ファイル | 内容 |
+| --- | --- |
+| `width.xml` | Sequence の下に Noop を N 個（`Width<N>`） |
+| `depth.xml` | Sequence の N 段の入れ子。葉が Noop（`Depth<N>`）と Running（`DepthRunning<N>`） |
+| `conditions.xml` | N 個の条件のあとに Running（`Sequence<N>` / `ReactivePure<N>` / `ReactiveImpure<N>`） |
+| `single_nodes.xml` | 単体のノード |
+| `robot.xml` | 典型的なロボットのツリー |
+
+葉ノードは両エンジンに同じ名前で登録してある（`src/engines/*/nodes.cpp`）。
+
+| ノード | 動き |
+| --- | --- |
+| `Noop` | 毎回 Success |
+| `Running` | 毎回 Running |
+| `IsPositive` | 入力 `x` > 0 なら Success（kodama では純粋） |
+| `IsPositiveImpure` | `IsPositive` と同じだが、kodama では非純粋 |
+| `ReadInteger` | 入力 `in` を読んで Success |
+
 ## 計測とグラフの作り直し
 
 ```bash

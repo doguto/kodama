@@ -4,26 +4,21 @@
 
 #include <cstdint>
 #include <string>
-#include <vector>
 
-#include "common/tree_spec.hpp"
+#include "common/variables.hpp"
 
 namespace btcpp_engine {
 
-// シナリオから組み立てた構造を XML に書き出し、BT.CPP のツリーを作る
+// trees/btcpp/<file>.xml から id のツリーを作る。
+// BT.CPP の XML には変数の宣言がないので、初期値は kodama 側の <Variable> から受け取る
 class Tree {
  public:
-  void set(const std::string& key, int value) { blackboard_->set(key, value); }
-  void begin(Control control, int32_t parameter = 0);
-  void end();
-  void leaf(const std::string& type, const Attributes& attributes = {});
-  void finalize();
+  Tree(const std::string& file, const std::string& id, const Variables& variables);
   void tick() { tree_.tickExactlyOnce(); }
-  BT::Blackboard& blackboard() { return *blackboard_; }
+  void set(const std::string& key, int64_t value) { blackboard_->set(key, value); }
 
  private:
-  std::string xml_;
-  std::vector<std::string> open_;
+  BT::BehaviorTreeFactory factory_;
   BT::Blackboard::Ptr blackboard_ = BT::Blackboard::create();
   BT::Tree tree_;
 };

@@ -5,6 +5,8 @@
 #include <behaviortree_cpp/bt_factory.h>
 #include <behaviortree_cpp/condition_node.h>
 
+#include <cstdint>
+
 #include "common/alloc_counter.hpp"
 
 namespace btcpp_engine {
@@ -32,34 +34,28 @@ struct Running : BT::StatefulActionNode {
 
 struct IsPositive : BT::ConditionNode {
   using ConditionNode::ConditionNode;
-  static PortsList providedPorts() { return { BT::InputPort<int>("x") }; }
-  NodeStatus tick() override { return getInput<int>("x").value() > 0 ? NodeStatus::SUCCESS : NodeStatus::FAILURE; }
+  static PortsList providedPorts() { return { BT::InputPort<int64_t>("x") }; }
+  NodeStatus tick() override { return getInput<int64_t>("x").value() > 0 ? NodeStatus::SUCCESS : NodeStatus::FAILURE; }
 };
 
 struct ReadInteger : BT::SyncActionNode {
   using SyncActionNode::SyncActionNode;
-  static PortsList providedPorts() { return { BT::InputPort<int>("in") }; }
+  static PortsList providedPorts() { return { BT::InputPort<int64_t>("in") }; }
   NodeStatus tick() override {
-    global_sink += getInput<int>("in").value();
+    global_sink += getInput<int64_t>("in").value();
     return NodeStatus::SUCCESS;
   }
 };
 
 }  // namespace
 
-BT::BehaviorTreeFactory& factory() {
-  static BT::BehaviorTreeFactory factory_instance;
-  static const bool registered = [] {
-    factory_instance.registerNodeType<Noop>("Noop");
-    factory_instance.registerNodeType<Running>("Running");
-    factory_instance.registerNodeType<IsPositive>("IsPositive");
-    // BT.CPP には純粋性の区別がないので、同じノードを別名で登録する
-    factory_instance.registerNodeType<IsPositive>("IsPositiveImpure");
-    factory_instance.registerNodeType<ReadInteger>("ReadInteger");
-    return true;
-  }();
-  (void)registered;
-  return factory_instance;
+void register_nodes(BT::BehaviorTreeFactory& factory) {
+  factory.registerNodeType<Noop>("Noop");
+  factory.registerNodeType<Running>("Running");
+  factory.registerNodeType<IsPositive>("IsPositive");
+  // BT.CPP には純粋性の区別がないので、同じノードを別名で登録する
+  factory.registerNodeType<IsPositive>("IsPositiveImpure");
+  factory.registerNodeType<ReadInteger>("ReadInteger");
 }
 
 }  // namespace btcpp_engine

@@ -1,31 +1,26 @@
 #include "engines/kodama/tree.hpp"
 
 #include <kodama/tree.hpp>
-#include <kodama/tree/kind.hpp>
+#include <kodama/tree/tree_file.hpp>
 
 #include <cstdint>
 #include <memory>
+#include <string>
 
-#include "common/tree_spec.hpp"
 #include "engines/kodama/nodes.hpp"
 
 namespace kodama_engine {
-namespace {
 
-kodama::Kind kind(Control control) {
-  switch (control) {
-    case Control::Sequence: return kodama::Kind::Sequence;
-    case Control::ReactiveSequence: return kodama::Kind::ReactiveSequence;
-    case Control::ReactiveFallback: return kodama::Kind::ReactiveFallback;
-    case Control::Timeout: return kodama::Kind::Timeout;
-  }
-  return kodama::Kind::Sequence;
+Tree::Tree(const std::string& file, const std::string& id) {
+  kodama::TreeFile tree_file = kodama::TreeFile::load(std::string(BENCH_TREE_DIRECTORY) + "/kodama/" + file + ".xml");
+  tree_ = std::make_unique<kodama::Tree>(tree_file.get(id), registry(), blackboard_);
 }
 
-}  // namespace
-
-void Tree::begin(Control control, int32_t parameter) { builder_.begin(kind(control), parameter); }
-
-void Tree::finalize() { tree_ = std::make_unique<kodama::Tree>(builder_.build(), registry(), blackboard_); }
+Variables Tree::variables() const {
+  Variables variables;
+  for (const auto& declaration : tree_->definition().variables)
+    variables.emplace_back(declaration.name, blackboard_->get<int64_t>(declaration.name));
+  return variables;
+}
 
 }  // namespace kodama_engine

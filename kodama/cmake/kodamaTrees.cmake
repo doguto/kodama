@@ -17,6 +17,8 @@ function(kodama_check_trees target)
     list(APPEND files "${absolute_path}")
   endforeach()
   set(stamp "${CMAKE_CURRENT_BINARY_DIR}/kodama_check/${target}.stamp")
+  # Makefile ジェネレータは OUTPUT のディレクトリを作らない
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/kodama_check")
   add_custom_command(
     OUTPUT "${stamp}"
     COMMAND ${tool} ${files}
