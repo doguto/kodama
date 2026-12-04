@@ -10,9 +10,6 @@
 using namespace kodama;
 using std::chrono::milliseconds;
 
-// 葉は型だけで登録するので、外部オブジェクトはここから渡す。ツリーを作る前に main が設定する
-inline World* world = nullptr;
-
 struct IsBatteryLow : Leaf {
   In<double> battery{this, "battery"};
   In<double> threshold{this, "threshold"};
@@ -59,6 +56,9 @@ struct WaitForItem : Leaf {
 
 // Retry の動きを見せるため、1回おきに失敗する
 struct Grasp : Leaf {
+  explicit Grasp(World& world) : world(world) {}
+
+  World& world;
   Out<bool> holding{this, "holding"};
   int attempts = 0;
 
@@ -69,30 +69,33 @@ struct Grasp : Leaf {
     }
 
     std::printf("[Grasp] ok\n");
-    world->item_present = false;
+    world.item_present = false;
     holding.set(true);
     return Status::Success;
   }
 };
 
 struct Charge : Leaf {
+  explicit Charge(World& world) : world(world) {}
+
+  World& world;
   In<double> battery{this, "battery"};
   In<double> target{this, "target"};
 
   Status tick(Context&) override {
-    if (!world->charging) {
-      world->charging = true;
+    if (!world.charging) {
+      world.charging = true;
       std::printf("[Charge] start (battery %.2f)\n", *battery);
     }
 
     if (*battery < *target) return Status::Running;
 
-    world->charging = false;
+    world.charging = false;
     std::printf("[Charge] done (battery %.2f)\n", *battery);
     return Status::Success;
   }
 
   void halt() override {
-    world->charging = false;
+    world.charging = false;
   }
 };

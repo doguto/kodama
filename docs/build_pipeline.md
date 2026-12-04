@@ -32,7 +32,7 @@ auto tree = builder.build("trees.xml");                           // main のツ
 auto other = builder.build("trees.xml", "Recharge", blackboard);  // id と Blackboard を指定
 ```
 
-- `register_node<T>` は葉と独自デコレータを型だけで登録する。生成関数や追加の引数は受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
+- `register_node<T>(id, arguments...)` は葉と独自デコレータを登録する。`arguments` はコピーして持ち、葉を作るたびにコンストラクタへ渡す。生成関数そのものは受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
 - `build` は XmlParser → Analyzer → Optimizer → Generator を順に実行し、`std::unique_ptr<Tree>` を返す
 - 文字列から作る `build_from_text` も持つ
 - 読み込みは起動時に十数 µs なので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
@@ -222,7 +222,7 @@ struct IsBatteryLow : Leaf {
 - `In` / `Out` は作られるときに、持ち主の葉へ名前・型・デフォルト値・自分の場所を登録する。名前とデフォルト値は葉の側の一覧に置き、`In<T>` / `Out<T>` 自体はスロットへのポインタ 1 つのままにする
 - `TreeBuilder::register_node<T>` は `T` を 1 回だけ作り、登録されたポートの一覧を `NodeSchema` として保存する。作った葉は捨てる
 - Generator は葉を作ったあと、ポートの一覧をたどってスロットへのポインタを入れる
-- コンストラクタに副作用を持たせない（`register_node` で一度作って捨てるため）。外部との接続などの準備は `start()` か準備用のフックで行う
+- コンストラクタに副作用を持たせない（`register_node` で一度作って捨てるため）。受け取った参照を持つだけにし、外部との接続などの準備は `start()` か準備用のフックで行う
 - ポートの有無は条件で変えられない。省略できるポートはデフォルト値で表す
 - 純粋な葉は、コンストラクタでメンバの `pure = true` にする
-- 葉に外部のオブジェクトを渡す仕組みは持たない。必要なら Blackboard のキーかアプリ側の変数を使う
+- 葉に外部のオブジェクトを渡すときは `register_node` の引数でコンストラクタに渡す（参照は `std::ref`）。Blackboard には置かない。Blackboard は tick スレッド専用で、センサスレッドなどと共有するオブジェクトを置けないため

@@ -47,6 +47,25 @@ struct CountSuccess : Decorator {
   }
 };
 
+struct Counter {
+  int made = 0;
+  int64_t total = 0;
+};
+
+// デフォルト構築できず、登録時の引数を受け取る葉
+struct AddTo : Leaf {
+  AddTo(Counter& counter, Status result) : counter(counter), result(result) { counter.made++; }
+
+  Counter& counter;
+  Status result;
+  In<int64_t> step{this, "step", int64_t{1}};
+
+  Status tick(Context&) override {
+    counter.total += *step;
+    return result;
+  }
+};
+
 int main() {
   // 独自デコレータ: 子の続きから再開・やり直し・halt
   {
@@ -118,6 +137,19 @@ int main() {
     CHECK(has(error_of([&] { fixture.build("<S><S/></S>"); }), "is a leaf and cannot have a child"));
     CHECK(has(error_of([&] { fixture.build("<CountSuccess><S/><S/></CountSuccess>"); }), "must have exactly one child"));
     CHECK(has(error_of([&] { fixture.build("<CountSuccess><S/></CountSuccess>"); }), "<CountSuccess> requires port 'n'"));
+  }
+
+  // 登録時の引数: すべてのインスタンスに渡り、std::ref なら同じオブジェクトを共有する
+  {
+    Counter counter;
+    Fixture fixture;
+    fixture.builder.register_node<AddTo>("AddTo", std::ref(counter), Status::Success);
+    CHECK(counter.made == 1);  // ポートを読むための1回
+
+    auto tree_pointer = fixture.build("<Sequence><AddTo/><AddTo step='10'/></Sequence>");
+    CHECK(counter.made == 3);
+    CHECK(tree_pointer->tick() == Status::Success);
+    CHECK(counter.total == 11);
   }
 
   // ParallelAll: 全部の子の終了を待ち、失敗が上限以上なら Failure

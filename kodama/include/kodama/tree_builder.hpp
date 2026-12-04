@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
 #include "kodama/blackboard/blackboard.hpp"
 #include "kodama/node/decorator.hpp"
@@ -27,13 +28,19 @@ class TreeBuilder {
   TreeBuilder(TreeBuilder&&) noexcept;
   TreeBuilder& operator=(TreeBuilder&&) noexcept;
 
-  // 葉と独自デコレータを登録する。T はデフォルト構築でき、ポートを In / Out のメンバで宣言すること。
+  // 葉と独自デコレータを登録する。ポートは In / Out のメンバで宣言すること。
+  // arguments はコピーして持ち、葉を作るたびにコンストラクタへ渡す。参照で渡すなら std::ref で包み、
+  // 参照先は Tree より長く生かす。
   // ポートを読み取るため、登録時に1回だけ作って捨てる（コンストラクタに副作用を持たせない）
-  template <typename T>
-  void register_node(const std::string& id) {
+  //   builder.register_node<Charge>("Charge", std::ref(world));
+  template <typename T, typename... Arguments>
+  void register_node(const std::string& id, Arguments&&... arguments) {
     static_assert(std::is_base_of_v<Leaf, T>, "T must derive from kodama::Leaf");
-    static_assert(std::is_default_constructible_v<T>, "T must be default constructible");
-    register_node(id, [] { return std::unique_ptr<Leaf>(new T()); }, std::is_base_of_v<Decorator, T>);
+    static_assert(std::is_constructible_v<T, const std::decay_t<Arguments>&...>, "T must be constructible from the given arguments");
+    register_node(
+        id,
+        [... captured = std::forward<Arguments>(arguments)] { return std::unique_ptr<Leaf>(new T(captured...)); },
+        std::is_base_of_v<Decorator, T>);
   }
 
   // id が空なら main のツリー。blackboard が空なら新しく作る

@@ -79,6 +79,7 @@ int main() {
 ```
 
 - ポートは `In<T>` / `Out<T>` のメンバとして宣言する。`register_node<T>` は `T` を1回作ってポートの名前と型を読み、捨てる。そのためコンストラクタに副作用を持たせず、ポートの組は条件で変えない
+- ハードウェアのハンドルなど外部のオブジェクトは、登録時の引数でコンストラクタに渡す（`builder.register_node<Approach>("Approach", std::ref(robot))`）。引数はコピーして持つので、参照は `std::ref` で包み、参照先を `Tree` より長く生かす
 - 純粋な葉（入力が同じなら結果も同じ）はコンストラクタで `pure = true` にする
 - 1つの `TreeBuilder` から、別々の Blackboard を持つ `Tree` を何個でも作れる
 

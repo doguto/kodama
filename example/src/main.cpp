@@ -4,6 +4,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <thread>
 
@@ -40,14 +41,13 @@ int main() {
   const int64_t goal = 5;
 
   World robot_world;
-  world = &robot_world;
 
   TreeBuilder builder;
   builder.register_node<IsBatteryLow>("IsBatteryLow");
   builder.register_node<MoveTo>("MoveTo");
   builder.register_node<WaitForItem>("WaitForItem");
-  builder.register_node<Grasp>("Grasp");
-  builder.register_node<Charge>("Charge");
+  builder.register_node<Grasp>("Grasp", std::ref(robot_world));
+  builder.register_node<Charge>("Charge", std::ref(robot_world));
 
   auto tree_pointer = builder.build("trees/delivery.xml");
   Tree& tree = *tree_pointer;
