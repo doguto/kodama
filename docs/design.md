@@ -92,12 +92,13 @@ flowchart BT
 | `src/compiler/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
 | `src/compiler/catalog.hpp` | 登録された種別 → 生成関数とポートの一覧の `NodeCatalog` |
 | `src/compiler/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
-| `src/compiler/optimizer/` | 最適化のパス（今はスロットの配置だけ） |
+| `src/compiler/optimizer/` | 最適化のパス：木の書き換え規則（入れ子の平坦化・不要なノードの除去・定数の畳み込み・条件の結合）と、スロットの配置。詳細は [optimazation.md](optimazation.md) |
 | `src/compiler/generator/` | 平坦化、スロットの確保、葉の生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値、ストランドの割り当て） |
 | `src/node/builtin.hpp` | 登録不要の葉（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`） |
 | `src/script/ast.hpp` | 式言語の AST（位置付き）と型 |
 | `src/script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
 | `src/script/check.hpp` | 意味解析：代入からの型推論と型検査 |
+| `src/script/fold.hpp` | 定数の畳み込み（Optimizer が使う） |
 | `src/script/program.hpp` | 型付きの命令列へのコンパイルと評価 |
 | `detail/runtime/strand.hpp` | 実行中の経路 `Strand` |
 | `detail/runtime/state.hpp` | ノードごとの実行状態 `NodeState` |
@@ -127,6 +128,7 @@ flowchart LR
 
 - **ツリーと変数**：ツリーは自分のキーだけで閉じ、単体で検査できる。根と SubTree に違いはなく、どのツリーも入口にできる（下の節）
 - **SubTree の展開**：呼び出し先の展開済みの木を複製し、呼び出しごとの `Scope`（引数の表・`_autoremap`・非公開キーの接頭辞）で `{key}` とスクリプトの変数を書き換えて埋め込む。展開後は普通のツリーなので、実行系は SubTree を知らない。ノード名は `Approach/Copy` のように呼び出しの経路を付ける
+- **最適化**：Optimizer が、実行結果を変えずに木を書き換える（SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` などの除去、SubTree のリテラルの引数で決まる分岐の畳み込み、条件の結合）。詳細は [optimazation.md](optimazation.md)
 - **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick の速さには関わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
 - **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
 - **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文・構造・スクリプトを検査する。登録される葉は実行時にしか分からないので、未登録の種別のポートは検査せず、`build` の解析で検査する
@@ -249,7 +251,7 @@ struct Node {
 | `reactive_scratch` / `parallel_strands` / `strand_count` | ストランドの割り当て（Reactive の作業用、Parallel の子ごと） |
 
 - 葉ノード（ユーザー実装）は `Tree` が `std::unique_ptr<Leaf>` の配列で持ち、`tick()` は仮想関数で呼ぶ
-- ノード名（`TreeDefinition::names`）はデバッグ・可視化用。実行時には使わない
+- ノード名（`TreeDefinition::names`）はデバッグ・可視化用。実行時には使わない。最適化で木を書き換えるので、定義ファイルのノードと一対一にはならない（`TreeBuilder::set_optimization(false)` なら一対一）
 
 ### 構築 API
 

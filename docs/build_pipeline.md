@@ -36,6 +36,7 @@ auto other = builder.build("trees.xml", "Recharge", blackboard);  // Blackboard 
 
 - `register_node<T>(id, arguments...)` は葉と独自デコレータを登録する。`arguments` はコピーして持ち、葉を作るたびにコンストラクタへ渡す。生成関数そのものは受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
 - `build` は XmlParser → Analyzer → Optimizer → Generator を順に実行し、`std::unique_ptr<Tree>` を返す
+- `set_optimization(false)` で Optimizer を止められる。最適化しても実行結果は変わらないが、ノードの数と名前（`Tree::names()`・Tracer に見える構造）は変わるので、定義ファイルどおりの構造を見たいときに使う
 - 文字列から作る `build_from_text` も持つ
 - 読み込みは起動時に十数 µs なので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
 - C++ で木を組み立てる API は持たない。テストと `kodama_check` は内部のヘッダを使う
@@ -195,7 +196,7 @@ struct Module {
 
 ## KodamaOptimizer
 
-`ir::Module` を書き換えるパスを順に適用する。どのパスも外してよく、外しても実行結果は変わらない。
+`ir::Module` を書き換えるパスを順に適用する。どのパスも外してよく、外しても実行結果は変わらない。Optimizer は誤りを報告しない。何を最適化するか、なぜ結果が変わらないかは [optimazation.md](optimazation.md)。
 
 ```cpp
 class Pass {
@@ -205,21 +206,15 @@ class Pass {
 };
 ```
 
-Optimizer は `std::vector<std::unique_ptr<Pass>>` を順に実行する。各パスは `ir::Module` をその場で書き換える。パスが必要とする情報はコンストラクタで受け取る。
+Optimizer は `std::vector<std::unique_ptr<Pass>>` を順に実行する。各パスは `ir::Module` をその場で書き換える。パスが必要とする情報はコンストラクタで受け取る。`TreeBuilder::set_optimization(false)` のときは Optimizer を実行しない。
 
-### 1. スロット配置
+### 1. 木の書き換え（`TreeRewriter`）
+
+入口のツリーに、書き換え規則（`Rule`）を葉から根へ、各ノードで当てはまらなくなるまで適用する。規則は1つのノードとその子だけを見て、結果を変えずに木を小さくする（入れ子の平坦化、不要なデコレータの除去、定数の畳み込み、条件の結合など）。規則の一覧は `rules::standard_rules()`。
+
+### 2. スロット配置（`SlotLayout`）
 
 型の確定したキーに、連続した領域の中の位置を割り当てる。Generator はこの配置に従って、スロットを一括で確保する。`Blackboard` にすでにあるキーは対象から外し、既存のスロットを使う。このパスを外した場合、Generator はスロットを 1 つずつ確保する。
-
-### 2. 以降のパス（予定）
-
-組み込みノードは意味が分かっているので、結果を変えずに書き換えられる。`Pass` として追加する。
-
-- 不要なノードを消す：`Inverter(Inverter(x))` → `x`、`Repeat(1)` → 子、子が 1 つの `Sequence` → 子
-- 入れ子を平らにする：`Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`
-- 条件をまとめる：連続する `Condition` を `a && b` に、`Inverter(Condition(a))` を `Condition(!a)` にする
-- 定数で分岐を決める：条件が定数の `Precondition`・`Switch` を畳む
-- Reactive のガード部分を、スクリプトの条件については Optimizer の時点で決める
 
 ## KodamaGenerator
 
