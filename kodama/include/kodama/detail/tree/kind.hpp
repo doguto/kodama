@@ -103,4 +103,22 @@ constexpr Status continue_status_of(Kind kind) {
 
 constexpr Status stop_of(Kind kind) { return continue_status_of(kind) == Status::Success ? Status::Failure : Status::Success; }
 
+struct ParallelThresholds {
+  int32_t success;
+  int32_t failure;
+};
+
+// Parallel / ParallelAll の成功・失敗の閾値。パラメータは >0: その数, <0: 子の数 + 値 + 1 (-1 == 全部), 0: 既定値
+constexpr ParallelThresholds parallel_thresholds(Kind kind, int32_t parameter, int32_t second_parameter, int32_t child_count) {
+  auto threshold = [child_count](int32_t value, int32_t default_value) {
+    if (value > 0) return value;
+    if (value < 0) return child_count + value + 1;
+    return default_value;
+  };
+
+  // ParallelAll は全部終わるまで待つ
+  if (kind == Kind::ParallelAll) return {child_count, threshold(parameter, 1)};
+  return {threshold(parameter, child_count), threshold(second_parameter, 1)};
+}
+
 }  // namespace kodama

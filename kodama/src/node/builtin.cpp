@@ -29,6 +29,8 @@ struct Sleep final : Leaf {
 void add_builtin_nodes(NodeCatalog& catalog) {
   catalog.add<Always<Status::Success>>("AlwaysSuccess");
   catalog.add<Always<Status::Failure>>("AlwaysFailure");
+  catalog.mark_constant("AlwaysSuccess", Status::Success);
+  catalog.mark_constant("AlwaysFailure", Status::Failure);
   catalog.add<Sleep>("Sleep");
   catalog.add<Sleep>("Wait");
 }

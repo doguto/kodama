@@ -33,7 +33,20 @@ add_library(kodama
   src/compiler/catalog.cpp
   src/compiler/generator/generator.cpp
   src/compiler/generator/layout.cpp
-  src/compiler/optimizer/optimizer.cpp
+  src/compiler/optimizer/rules/canonicalize_constant_leaves.cpp
+  src/compiler/optimizer/rules/collapse_single_child.cpp
+  src/compiler/optimizer/rules/flatten_nested_controls.cpp
+  src/compiler/optimizer/rules/fold_constant_branches.cpp
+  src/compiler/optimizer/rules/fold_decorator_into_condition.cpp
+  src/compiler/optimizer/rules/fold_script_constants.cpp
+  src/compiler/optimizer/rules/fuse_status_decorators.cpp
+  src/compiler/optimizer/rules/merge_conditions.cpp
+  src/compiler/optimizer/rules/prune_constant_children.cpp
+  src/compiler/optimizer/rules/remove_transparent_decorators.cpp
+  src/compiler/optimizer/rules/rule_helper.cpp
+  src/compiler/optimizer/rules/standard_rules.cpp
+  src/compiler/optimizer/slot_layout.cpp
+  src/compiler/optimizer/tree_rewriter.cpp
   src/node/builtin.cpp
   src/runtime/executor.cpp
   src/runtime/inbox.cpp
@@ -41,6 +54,7 @@ add_library(kodama
   src/runtime/memo.cpp
   src/runtime/waker.cpp
   src/script/check.cpp
+  src/script/fold.cpp
   src/script/parser.cpp
   src/script/program.cpp
   src/tree.cpp
@@ -67,7 +81,7 @@ include(cmake/kodamaTrees.cmake)
 
 if(KODAMA_BUILD_TESTS)
   enable_testing()
-  foreach(test_name analyzer generator ports executor threading script nodes)
+  foreach(test_name analyzer generator optimizer ports executor threading script nodes)
     add_executable(kodama_test_${test_name} test/test_${test_name}.cpp)
     target_link_libraries(kodama_test_${test_name} PRIVATE kodama)
     target_include_directories(kodama_test_${test_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

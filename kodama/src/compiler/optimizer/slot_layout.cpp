@@ -1,4 +1,4 @@
-#include "compiler/optimizer/optimizer.hpp"
+#include "compiler/optimizer/slot_layout.hpp"
 
 #include <algorithm>
 

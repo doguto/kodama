@@ -4,6 +4,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <type_traits>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -92,6 +94,18 @@ class Visitor {
   virtual void visit(Decorator& node) = 0;
   virtual void visit(Control& node) = 0;
 };
+
+// node が T なら指す。ノードのクラスはどれも final なので、型の比較だけで分かる
+template <class T>
+T* as(Node& node) {
+  static_assert(std::is_final_v<T>);
+  return typeid(node) == typeid(T) ? static_cast<T*>(&node) : nullptr;
+}
+
+template <class T>
+const T* as(const Node& node) {
+  return as<T>(const_cast<Node&>(node));
+}
 
 inline void Action::accept(Visitor& visitor) { visitor.visit(*this); }
 inline void Script::accept(Visitor& visitor) { visitor.visit(*this); }

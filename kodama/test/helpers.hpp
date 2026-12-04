@@ -118,9 +118,13 @@ struct IsPositive : Leaf {
 };
 
 struct Fixture : Collector {
+  // 実行系や平坦化をそのまま確かめるテストは false にし、定義ファイルどおりの木で動かす
+  inline static bool optimization = true;
+
   TreeBuilder builder;
 
   Fixture() {
+    builder.set_optimization(optimization);
     builder.register_node<Script>("S");
     builder.register_node<IsPositive>("IsPositive");
   }

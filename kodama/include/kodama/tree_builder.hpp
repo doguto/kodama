@@ -43,6 +43,11 @@ class TreeBuilder {
         std::is_base_of_v<Decorator, T>);
   }
 
+  // 構築時の最適化（木の書き換えとスロットの配置）を行うか。既定は true。
+  // 最適化しても実行結果は変わらないが、ノードの数と名前（Tree::names()・Tracer に見える構造）は変わる。
+  // 定義ファイルどおりの構造を見たいときに false にする
+  void set_optimization(bool enabled) { optimization_ = enabled; }
+
   // id は入口のツリー。blackboard が空なら新しく作る
   std::unique_ptr<Tree> build(const std::string& path, std::string_view id, std::shared_ptr<Blackboard> blackboard = nullptr) const;
 
@@ -57,6 +62,7 @@ class TreeBuilder {
   void register_node(const std::string& id, std::function<std::unique_ptr<Leaf>()> make, bool decorator);
 
   std::unique_ptr<NodeCatalog> catalog_;
+  bool optimization_ = true;
 };
 
 }  // namespace kodama

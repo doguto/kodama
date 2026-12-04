@@ -6,6 +6,9 @@
 using namespace test;
 
 int main() {
+  // 定義ファイルどおりの木で実行系を確かめる。最適化は test_optimizer で確かめる
+  Fixture::optimization = false;
+
   // Sequence は実行中の子から再開し、前の子を再 tick しない
   {
     Fixture fixture;

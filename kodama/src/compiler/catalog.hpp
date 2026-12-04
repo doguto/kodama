@@ -1,6 +1,7 @@
 #pragma once
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -26,6 +27,10 @@ struct NodeSchema {
   bool decorator = false;
   std::vector<Port> ports;
 
+  // 組み込みの AlwaysSuccess / AlwaysFailure。副作用がなく、いつもこの Status を返す。
+  // 同じ名前で登録し直すと消える
+  std::optional<Status> constant;
+
   const Port* port(std::string_view name) const {
     for (auto& port : ports)
       if (port.name == name) return &port;
@@ -42,6 +47,9 @@ class NodeCatalog {
 
   // make を1回呼んでポートの一覧を読み取る
   void add(const std::string& id, std::function<std::unique_ptr<Leaf>()> make, bool decorator);
+
+  // 登録済みの id を、いつも status を返す副作用のない葉として扱う
+  void mark_constant(const std::string& id, Status status) { schemas_.at(id).constant = status; }
 
   const NodeSchema* find(std::string_view id) const {
     auto found = schemas_.find(std::string(id));

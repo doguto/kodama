@@ -4,6 +4,9 @@
 using namespace test;
 
 int main() {
+  // 定義ファイルどおりの木で平坦化を確かめる。最適化は test_optimizer で確かめる
+  Fixture::optimization = false;
+
   Fixture fixture;
 
   // 前順レイアウト: 最初の子 = i + 1, 次の兄弟 = end
