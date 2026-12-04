@@ -21,7 +21,7 @@ std::vector<Location> locations(const Element& element, std::string_view key) {
 }  // namespace
 
 std::shared_ptr<script::Code> ScriptBuilder::code(const Element& element, const char* key, bool condition) {
-  const std::string* source = element.attribute(key);
+  const std::string* source = element.get_attribute_value(key);
   if (!source) fail(element, "<" + element.name + "> requires '" + key + "'");
 
   auto code = condition ? script::parse_condition(*source, file_of(element.location), locations(element, key))

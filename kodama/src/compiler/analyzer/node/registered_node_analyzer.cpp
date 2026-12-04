@@ -73,7 +73,7 @@ ir::Ports RegisteredNodeAnalyzer::ports(const Element& element, const NodeSchema
 
   if (schema) {
     for (auto& port : schema->ports) {
-      if (port.has_default || element.attribute(port.name)) continue;
+      if (port.has_default || element.get_attribute_value(port.name)) continue;
       fail(element, "<" + element.name + "> requires port '" + port.name + "'");
     }
   }

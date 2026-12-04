@@ -19,12 +19,12 @@ std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, c
     if (error_code != std::errc() || parsed_end != suffix_end || expect < 1) fail(element, "unknown element <" + element.name + ">");
   }
 
-  const std::string* variable = element.attribute("variable");
+  const std::string* variable = element.get_attribute_value("variable");
   if (!variable) fail(element, "<" + element.name + "> requires 'variable'");
 
   std::vector<const std::string*> cases;
   for (int case_number = 1;; case_number++) {
-    const std::string* case_value = element.attribute("case_" + std::to_string(case_number));
+    const std::string* case_value = element.get_attribute_value("case_" + std::to_string(case_number));
     if (!case_value) break;
     cases.push_back(case_value);
   }

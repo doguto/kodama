@@ -14,7 +14,7 @@ namespace kodama::analyzer {
 using xml::Element;
 
 std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
-  const std::string* id = element.attribute("id");
+  const std::string* id = element.get_attribute_value("id");
   if (!id) fail(element, "<SubTree> requires 'id'");
   if (!element.children.empty()) fail(element, "<SubTree> must not have children");
 
@@ -22,9 +22,9 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
   const std::vector<std::string>& call_stack = global.call_stack;
   if (std::find(call_stack.begin(), call_stack.end(), *id) != call_stack.end()) fail(element, "recursive SubTree '" + *id + "'");
 
-  const AnalyzedTree& callee = TreeAnalyzer(global).analyze_tree(global.tree(*id, element));
+  const AnalyzedTree& callee = TreeAnalyzer(global).analyze(global.tree(*id, element));
   check(element, *id, callee.signature);
-  const std::string* given_name = element.attribute("name");
+  const std::string* given_name = element.get_attribute_value("name");
   return inline_callee(element, *id, given_name ? *given_name : *id, callee);
 }
 

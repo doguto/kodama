@@ -20,6 +20,7 @@ struct AnalyzedTree {
   // SubTree は展開済み
   std::unique_ptr<ir::Node> root;
 
+  // 配下の SubTree のものも含めた、使用する BlackBoard Key の一覧
   std::map<std::string, ir::Signature::Key, std::less<>> keys;
 
   // 自分の <Variable> と、非公開キーになった呼び出し先の変数

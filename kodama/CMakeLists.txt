@@ -30,7 +30,6 @@ add_library(kodama
   src/compiler/analyzer/script_literal.cpp
   src/compiler/analyzer/signature_builder.cpp
   src/compiler/analyzer/tree_analyzer.cpp
-  src/compiler/analyzer/tree_parts.cpp
   src/compiler/analyzer/variable_analyzer.cpp
   src/compiler/catalog.cpp
   src/compiler/generator/generator.cpp

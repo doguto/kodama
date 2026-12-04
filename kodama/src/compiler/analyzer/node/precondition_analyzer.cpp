@@ -13,7 +13,7 @@ std::unique_ptr<ir::Node> PreconditionAnalyzer::analyze(
   if (element.children.size() != 1) fail(element, "<Precondition> must have exactly one child");
 
   Status otherwise = Status::Failure;
-  if (const std::string* else_value = element.attribute("else")) {
+  if (const std::string* else_value = element.get_attribute_value("else")) {
     if (*else_value == "Failure" || *else_value == "FAILURE") otherwise = Status::Failure;
     else if (*else_value == "Success" || *else_value == "SUCCESS") otherwise = Status::Success;
     else fail(element, "<Precondition> else must be Success or Failure");

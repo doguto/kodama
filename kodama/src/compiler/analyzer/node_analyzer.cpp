@@ -15,7 +15,7 @@ namespace kodama::analyzer {
 using xml::Element;
 
 std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
-  const std::string* given_name = element.attribute("name");
+  const std::string* given_name = element.get_attribute_value("name");
   const std::string name = given_name ? *given_name : element.name;
 
   if (element.name == "SubTree") return SubTreeAnalyzer(context_).analyze(element);

@@ -157,7 +157,7 @@ class Parser {
 
       std::vector<Location> positions;
       std::string attribute_value = value(positions);
-      if (result.attribute(key)) at(line, column).fail("duplicate attribute '" + key + "'");
+      if (result.get_attribute_value(key)) at(line, column).fail("duplicate attribute '" + key + "'");
 
       result.attributes.emplace_back(std::move(key), std::move(attribute_value));
       result.value_positions.push_back(std::move(positions));

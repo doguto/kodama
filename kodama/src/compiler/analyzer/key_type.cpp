@@ -26,7 +26,11 @@ bool compatible(const ir::Signature::Key& left, const ir::Signature::Key& right)
 
 void merge_key(std::map<std::string, ir::Signature::Key, std::less<>>& keys, const std::string& key, const ir::Signature::Key& entry) {
   auto [found, inserted] = keys.emplace(key, entry);
-  if (!inserted && (!found->second.type || (entry.exact && !found->second.exact))) found->second = entry;
+
+  if (inserted) return;
+  if (found->second.type && !(entry.exact && !found->second.exact)) return;
+
+  found->second = entry;
 }
 
 std::string describe(const ir::Signature::Key& key) {
