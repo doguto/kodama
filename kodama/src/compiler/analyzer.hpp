@@ -13,7 +13,7 @@ namespace kodama {
 class Analyzer {
  public:
   struct Options {
-    // 登録されていない種別をエラーにし、入口のツリーの型をすべて確定させる。
+    // 登録されていない種別をエラーにし、すべてのツリーの型を確定させる。
     // false は登録内容を知らない検査ツール用で、未登録の種別のポートは検査しない
     bool strict = true;
   };
@@ -22,7 +22,7 @@ class Analyzer {
   Analyzer(const NodeCatalog& catalog, ir::KeyTypeTable existing_keys, Options options)
       : catalog_(catalog), existing_keys_(std::move(existing_keys)), options_(options) {}
 
-  // entry が空なら main のツリーを入口にする
+  // entry が空なら入口を決めず、すべてのツリーを検査だけする（検査ツール用）
   ir::Module analyze(const xml::Element& root, const std::string& file, std::string_view entry = {});
 
  private:

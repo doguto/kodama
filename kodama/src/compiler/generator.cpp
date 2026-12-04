@@ -109,7 +109,7 @@ const ir::Argument* argument_of(const ir::Ports& ports, const std::string& name)
 }  // namespace
 
 std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_ptr<Blackboard> blackboard) const {
-  const ir::Tree& tree = module.trees.find(module.main)->second;
+  const ir::Tree& tree = module.trees.find(module.entry)->second;
 
   auto where = [&](const ir::Node& node) {
     return module.file + ":" + std::to_string(node.location.line) + ":" + std::to_string(node.location.column) + ": " + node.name + ": ";

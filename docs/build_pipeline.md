@@ -28,9 +28,11 @@ flowchart TD
 kodama::TreeBuilder builder;
 builder.register_node<MoveTo>("MoveTo");
 
-auto tree = builder.build("trees.xml");                           // main のツリー、新しい Blackboard
-auto other = builder.build("trees.xml", "Recharge", blackboard);  // id と Blackboard を指定
+auto tree = builder.build("trees.xml", "Patrol");                 // 新しい Blackboard
+auto other = builder.build("trees.xml", "Recharge", blackboard);  // Blackboard を指定
 ```
+
+- 入口のツリーの `id` は必須。どのツリーでも入口にできる（[design.md](design.md) の「ツリーと変数」）
 
 - `register_node<T>(id, arguments...)` は葉と独自デコレータを登録する。`arguments` はコピーして持ち、葉を作るたびにコンストラクタへ渡す。生成関数そのものは受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
 - `build` は XmlParser → Analyzer → Optimizer → Generator を順に実行し、`std::unique_ptr<Tree>` を返す
@@ -118,15 +120,30 @@ struct Variable {
   Location location;
 };
 
+// ツリーを単体で解析した結果。呼び出し側はこれだけを見る
+struct Signature {
+  struct Key {
+    const SlotType* type;  // 検査ツールで、未登録の種別のポートにだけつながるキーは nullptr
+    bool exact;            // ポートで C++ の型まで決まっている。false ならスクリプトの型だけが決まっている
+    bool written;          // ツリーが書き込む（リテラルを渡せない）
+    Location location;
+  };
+  std::map<std::string, Key, std::less<>> keys;
+  std::map<std::string, Key, std::less<>> root_keys;  // {@key} で根に求めるキー
+};
+
 struct Tree {
-  std::unique_ptr<Node> root;
-  std::vector<Variable> variables;
-  script::Environment environment;  // Analyzer が確定させる
+  std::unique_ptr<Node> root;                    // SubTree は展開済み
+  std::vector<Variable> variables;               // 非公開キーになった呼び出し先の変数を、付け替えた名前で含む
+  Signature signature;
+  KeyTypeTable keys;                             // 展開後のすべてのキーの C++ の型
+  script::Environment environment;
+  std::vector<std::pair<std::string, const SlotType*>> slot_layout;  // スロット配置のパスが設定する
 };
 
 struct Module {
   std::string file;
-  std::string main;
+  std::string entry;  // 空なら入口を決めずに検査だけした（検査ツール）
   std::map<std::string, Tree, std::less<>> trees;
 };
 
@@ -150,9 +167,19 @@ struct Module {
 
 `<Kodama>` を解析し、意味的に正しい `ir::Module` を作る。最適化はしない。`PortSchema`（登録された種別ごとのポートの型）と、`build` に渡された `Blackboard` にすでにあるキーと型の一覧を受け取る。
 
-- ファイルの検査：`<Tree>` の id の重複、`main` の決定と存在確認、`<Variable>` の宣言と初期値
-- 要素の検査：使える属性、子の数、整数パラメータ
-- SubTree の展開：呼び出しごとの `Scope` でキーを付け替える。非公開キーの接頭辞 `呼び出し名#n/` の番号は `<Tree>` ごとに 1 から振る。再帰呼び出しはエラーにする
+- ファイルの検査：`<Kodama>` は属性を持たない。`<Tree>` の id の重複、入口の id の存在確認
+- ツリーの検査：`<Variable>` は `<Tree>` の先頭に並べ、その後にノードを 1 つ置く。宣言の重複と初期値
+- 解析の順序：SubTree の呼び出しをたどり、呼び出し先から順に 1 本ずつ解析してシグネチャを作る。再帰呼び出しはエラーにする
+- 要素の検査：使える属性、子の数、整数パラメータ。ツリーの中身で `@` を使うのはエラー
+- SubTree の引数：呼び出し先のシグネチャと照らし合わせる。単体の解析では SubTree を展開しない
+  - 呼び出し先にないキー名はエラー
+  - `{y}` は呼び出し側の `y` に呼び出し先の型を付ける。呼び出し先のキーが `exact` なら C++ の型、そうでなければスクリプトの型を付ける。`{@y}` は呼び出し側のシグネチャの `root_keys` に載せる
+  - リテラルは呼び出し先の型として読めるか、呼び出し先が書き込まないかを検査する
+  - `_autoremap` は、引数にない `_` で始まらないキーを呼び出し側の同じ名前のキーにつなぐ
+  - 呼び出し先の `root_keys` は呼び出し側の `root_keys` に引き継ぐ
+- SubTree の展開：呼び出しごとの `Scope` でキーを付け替える。非公開キーの接頭辞 `呼び出し名#n/` の番号は `<Tree>` ごとに 1 から振る。非公開キーになった呼び出し先の変数は、名前を付け替えて初期値ごと引き継ぐ。展開した木で型推論をやり直さず、キーの型は呼び出し先のシグネチャから写す
+- 入口：入口のツリーのキーと `root_keys`、`build` に渡された `Blackboard` にすでにあるキーの型を照らし合わせる。スクリプトの型だけが決まったキーは、既存のスロットの型をそのまま使う
+- リテラルの引数は、呼び出し先のキーの型で読む（`float` のキーに `"2"` を渡すと 2.0）
 - 書き換え：`Switch` の case を条件のスクリプト（`variable == case_k`）に、`Precondition` の `if` を条件のスクリプトにする。子を持つ未知の要素は独自デコレータにする
 - スクリプト：構文解析し、SubTree の引数に合わせて変数名を付け替える。リテラルが渡された変数への代入はエラーにする
 - ポートの検査：`Action` と独自デコレータのノードごとに、種類名から `PortSchema` を引いて属性と照らし合わせる
@@ -160,8 +187,8 @@ struct Module {
   - 入力ポートのリテラルは、ポートの型として読めるかを検査する
   - 出力ポートは `{key}` 必須
   - `{key}` のポートは、そのキーの C++ の型を決める手がかりになる
-- 型推論：Blackboard のすべてのキーの型を確定させ、`Tree::environment` に入れる
-  - 手がかりは、葉のポート、`<Variable>` の宣言、`Blackboard` にすでにあるキー、スクリプトの代入
+- 型推論：ツリーごとにすべてのキーの型を確定させ、シグネチャと `Tree::environment` に入れる
+  - 手がかりは、葉のポート、`<Variable>` の宣言、呼び出し先のシグネチャ、スクリプトの代入。`build` に渡された `Blackboard` は入口の照らし合わせにだけ使い、ツリーの型推論には使わない
   - キーの型は 2 段で持つ。C++ の型（`std::type_info`）はポート同士や既存のスロットとの一致の検査に使い、スクリプトの型（int・float・bool・string）はスクリプトが読み書きするキーにだけ付ける
   - スクリプトの代入からの推論は不動点まで繰り返す（int に float を代入すると float に広げる）
   - 型の不一致、スクリプトで扱えない C++ の型をスクリプトで使うこと、どの手がかりからも型が決まらないキーはエラー。エラーには関係するすべての位置を付ける

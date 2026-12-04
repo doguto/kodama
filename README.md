@@ -87,10 +87,10 @@ int main() {
 
 ## ツリー定義ファイル
 
-ツリーは XML で書く。1ファイルに複数のツリーを置き、`SubTree` で名前で呼ぶ。
+ツリーは XML で書く。1ファイルに複数のツリーを置き、`SubTree` で名前で呼ぶ。どのツリーも `build` の入口にできる。
 
 ```xml
-<Kodama main="Main">
+<Kodama>
   <Tree id="Main">
     <ReactiveSequence>
       <IsTargetVisible visible="{target_visible}"/>
@@ -106,8 +106,10 @@ int main() {
 ```
 
 - 要素名は制御ノード（`Sequence`・`Timeout milliseconds`・`Repeat cycles`・`Retry attempts`・`Parallel success_count failure_count` など）か、`register_node` で登録した葉の種別名。属性は葉のポートになる。`name` はノード名
-- `SubTree` は構築時に展開するので、実行時のコストはない。属性は引数で、`{key}` は呼び出し側のキーにつなぎ、それ以外はリテラルとして渡す。引数にないキーは呼び出しごとの非公開キー（`Approach#1/key`）になる。`_autoremap="true"` で呼び出し側と共有、`{@key}` で根のキーを直接指す
-- キーの型は、つながるポートの型・`<Variable>`・すでに Blackboard にある値・スクリプトの代入から決まる。食い違いは `trees.xml:12:7: 'goal' is int here, but string in trees.xml:8:9` のように位置付きで出る
+- ツリーは自分のキーだけで閉じていて、1本ずつ単体で型を検査する。キーの型は、つながるポートの型・`<Variable>`・呼び出し先のツリー・スクリプトの代入から決まる。食い違いは `trees.xml:12:7: 'goal' is int here, but string in trees.xml:8:9` のように位置付きで出る
+- `SubTree` は構築時に展開するので、実行時のコストはない。属性は呼び出し先のキーへの引数で、`{key}` は呼び出し側のキーに、`{@key}` は根（入口のツリー）のキーにつなぎ、それ以外はリテラルとして渡す。呼び出し先にないキーを書くとエラー。引数にないキーは呼び出しごとの非公開キー（`Approach#1/key`）になる。`_autoremap="true"` で、引数にないキーを呼び出し側の同じ名前のキーにつなぐ（`_` で始まるキーは除く）
+- `@` は `SubTree` の引数でだけ使える。ツリーの中で根を直接読むと、入口によって指すものが変わるため
+- `build` に渡した Blackboard にすでにあるキーとは、型を照らし合わせる
 - 未知のポート、出力ポートへのリテラル、読めないリテラル、省略できないポートの抜けも、葉を作る前にすべて位置付きで出る
 - まだ Blackboard にないキーは、1つの領域にまとめて確保する
 
@@ -151,9 +153,9 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 条件と代入を小さな式言語で書ける。
 
 ```xml
-<Kodama main="Main">
-  <Variable name="detected_count" type="int"/>   <!-- ツリーの外（ROS のコールバックなど）から入る変数だけ宣言する -->
+<Kodama>
   <Tree id="Main">
+    <Variable name="detected_count" type="int"/>   <!-- 型を推論できない変数（外から入るだけの変数など）だけ宣言する -->
     <Sequence>
       <Script code="caught := detected_count; retry := 0"/>
       <Fallback>
@@ -174,6 +176,7 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 
 - 型は `int`（64bit 整数）・`float`（倍精度）・`bool`・`string`。演算子は `|| && ! == != < <= > >= + - * / % ?:`、代入は `:= = += -= *= /=`、文の区切りは `;`
 - 変数は Blackboard のキー。型は代入から推論する（int に float を代入すると float に広がる）。葉のポートにつながるキーはポートの型、外から入るキーは `<Variable>` の型を使う
+- `<Variable>` は `<Tree>` の先頭に書き、そのツリーのキーを宣言する。`initial_value` は、そのキーが非公開キーになるときと入口のときに使い、呼び出し側のキーにつながるときは呼び出し側の初期値を使う
 - 型の誤りや未定義の変数は、`build` の中の解析で `trees.xml:12:30: cannot compare int with bool` のように位置付きで出る
 - 評価は型ごとに分けた命令列で、変数はスロットのポインタに解決済み。`Condition` は純粋な葉になるので、入力が変わらなければ評価自体を飛ばす
 

@@ -424,7 +424,7 @@ static std::string run_kodama(const Description& description, const Script& scri
   auto blackboard = std::make_shared<Blackboard>();
   for (int index = 0; index < 4; index++) blackboard->set("k" + std::to_string(index), 1);
 
-  auto tree_pointer = builder.build_from_text("<Kodama><Tree id='T'>" + kodama_xml(description) + "</Tree></Kodama>", {}, blackboard);
+  auto tree_pointer = builder.build_from_text("<Kodama><Tree id='T'>" + kodama_xml(description) + "</Tree></Kodama>", "T", blackboard);
   Tree& tree = *tree_pointer;
 
   for (int index = 0; index < script.ticks; index++) {

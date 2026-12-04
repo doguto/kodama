@@ -134,21 +134,27 @@ int main() {
   // SubTree の引数: キーは付け替え、リテラルは定数になる
   {
     auto blackboard = std::make_shared<Blackboard>();
-    auto tree = fixture.build_file(R"(<Kodama main="M">
-      <Variable name="count" type="int" initial_value="0"/>
-      <Tree id="M"><Sequence><SubTree id="Inc" c="{count}" step="2"/><SubTree id="Inc" c="{count}" step="3"/></Sequence></Tree>
-      <Tree id="Inc"><Sequence><Script code="tmp := c; c += step"/><Condition if="tmp &gt;= 0"/></Sequence></Tree>
-    </Kodama>)", blackboard);
+    auto tree = fixture.build_file(R"(<Kodama>
+      <Tree id="M">
+        <Variable name="count" type="int" initial_value="0"/>
+        <Sequence><SubTree id="Inc" c="{count}" step="2"/><SubTree id="Inc" c="{count}" step="3"/></Sequence>
+      </Tree>
+      <Tree id="Inc">
+        <Variable name="c" type="int"/>
+        <Variable name="step" type="int"/>
+        <Sequence><Script code="tmp := c; c += step"/><Condition if="tmp &gt;= 0"/></Sequence>
+      </Tree>
+    </Kodama>)", "M", blackboard);
 
     CHECK(tree->tick() == Status::Success);
     CHECK(blackboard->get<int64_t>("count") == 5);
     CHECK(blackboard->get<int64_t>("Inc#2/tmp") == 2);
 
     CHECK(has(error_of([&] {
-                fixture.build_file(R"(<Kodama main="M"><Tree id="M"><SubTree id="B" c="1"/></Tree>
-      <Tree id="B"><Script code="c := 2"/></Tree></Kodama>)");
+                fixture.build_file(R"(<Kodama><Tree id="M"><SubTree id="B" c="1"/></Tree>
+      <Tree id="B"><Script code="c := 2"/></Tree></Kodama>)", "M");
               }),
-              "cannot assign to 'c'"));
+              "cannot pass the literal '1' to key 'c' of tree 'B', which the tree writes"));
   }
 
   // <Variable>: 初期値、事前に set された値は上書きしない、型の不一致
@@ -165,7 +171,7 @@ int main() {
     auto second_blackboard = std::make_shared<Blackboard>();
     second_blackboard->set<std::string>("ext", "x");
     CHECK(has(error_of([&] { fixture.build("<Condition if='ext == 1'/>", second_blackboard, "<Variable name='ext' type='int'/>"); }),
-              "<Variable ext> is declared int, but it is string in the blackboard"));
+              "t.xml:1:22: 'ext' is int here, but string in the blackboard"));
   }
 
   // 解析時のエラー（属性の中の位置まで出す）
@@ -193,10 +199,19 @@ int main() {
   // 何も定義しない変数は、解析時にエラー
   CHECK(has(load_error("<Condition if='typo &gt; 0'/>"), "t.xml:1:37: nothing defines 'typo'"));
 
-  // 入口でないツリーは SubTree として呼ばれる前提なので、引数で決まる変数は未定義でもよい
+  // 入口でないツリーも単体で検査する。引数で渡す変数も <Variable> で型を宣言する
+  CHECK(has(error_of([&] {
+              fixture.build_file(
+                  "<Kodama><Tree id='M'><Variable name='n' type='int'/><SubTree id='P' v='{n}'/></Tree>"
+                  "<Tree id='P'><Condition if='v &gt; 0'/></Tree></Kodama>",
+                  "M");
+            }),
+            "nothing defines 'v'"));
   CHECK(fixture
-            .build_file("<Kodama main='M'><Tree id='M'><SubTree id='P' v='{n}'/></Tree>"
-                        "<Tree id='P'><Condition if='v &gt; 0'/></Tree><Variable name='n' type='int'/></Kodama>")
+            .build_file(
+                "<Kodama><Tree id='M'><Variable name='n' type='int'/><SubTree id='P' v='{n}'/></Tree>"
+                "<Tree id='P'><Variable name='v' type='int'/><Condition if='v &gt; 0'/></Tree></Kodama>",
+                "M")
             ->size() == 1);
 
   // 葉のポートが定義していれば通る

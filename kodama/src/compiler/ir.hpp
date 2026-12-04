@@ -105,14 +105,40 @@ struct Variable {
   Location location;
 };
 
+// ツリーを単体で解析した結果。呼び出し側はこれだけを見る
+struct Signature {
+  struct Key {
+    // 検査ツールで、未登録の種別のポートにだけつながるキーは nullptr
+    const SlotType* type = nullptr;
+
+    // ポートか既存のスロットで C++ の型まで決まっている。false ならスクリプトの型だけが決まっていて、type はその標準の型
+    bool exact = false;
+
+    // ツリーが書き込む。リテラルを渡せない
+    bool written = false;
+
+    Location location;
+  };
+
+  std::map<std::string, Key, std::less<>> keys;
+
+  // {@key} で根に求めるキー
+  std::map<std::string, Key, std::less<>> root_keys;
+};
+
 struct Tree {
+  // SubTree は展開済み
   std::unique_ptr<Node> root;
+
+  // 非公開キーになった呼び出し先の変数を、付け替えた名前で含む
   std::vector<Variable> variables;
 
-  // Analyzer が確定させる。キーごとの C++ の型（入口のツリーだけ）
+  Signature signature;
+
+  // 展開後のすべてのキーの C++ の型
   KeyTypeTable keys;
 
-  // Analyzer が確定させる。スクリプトが読み書きするキーの型
+  // スクリプトが読み書きするキーの型
   script::Environment environment;
 
   // スロット配置のパスが設定する。まとめて確保するキーの並び
@@ -121,7 +147,10 @@ struct Tree {
 
 struct Module {
   std::string file;
-  std::string main;
+
+  // 空なら入口を決めずに検査だけした
+  std::string entry;
+
   std::map<std::string, Tree, std::less<>> trees;
 };
 

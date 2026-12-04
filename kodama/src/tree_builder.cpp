@@ -36,6 +36,7 @@ std::unique_ptr<Tree> TreeBuilder::build_from_text(
   std::shared_ptr<Blackboard> blackboard,
   const std::string& file
 ) const {
+  if (id.empty()) throw Error(file + ": build requires the id of the tree to run");
   if (!blackboard) blackboard = std::make_shared<Blackboard>();
 
   xml::Element root = xml::parse(text, file);

@@ -211,7 +211,7 @@ int main() {
     Fixture fixture;
     auto blackboard = std::make_shared<Blackboard>();
     blackboard->set<std::string>("cmd", "open");
-    auto tree_pointer = fixture.build("<Switch variable='{cmd}' case_1='open' case_2='close'><S/><S/><AlwaysFailure/></Switch>", blackboard);
+    auto tree_pointer = fixture.build("<Switch variable='{cmd}' case_1='open' case_2='close'><S/><S/><AlwaysFailure/></Switch>", blackboard, "<Variable name='cmd' type='string'/>");
     Tree& tree = *tree_pointer;
     fixture.scripts[0]->behavior = [] { return Status::Success; };
     CHECK(tree.tick() == Status::Success && fixture.scripts[0]->ticks == 1);
@@ -220,14 +220,14 @@ int main() {
     auto second_blackboard = std::make_shared<Blackboard>();
     second_blackboard->set<std::string>("line", "2");
     Fixture other_fixture;
-    auto other_tree_pointer = other_fixture.build("<Switch2 variable='{line}' case_1='1' case_2='2'><S/><S/><S/></Switch2>", second_blackboard);
+    auto other_tree_pointer = other_fixture.build("<Switch2 variable='{line}' case_1='1' case_2='2'><S/><S/><S/></Switch2>", second_blackboard, "<Variable name='line' type='string'/>");
     Tree& other_tree = *other_tree_pointer;
     CHECK(other_tree.tick() == Status::Success && other_fixture.scripts[1]->ticks == 1);
 
     auto third_blackboard = std::make_shared<Blackboard>();
     third_blackboard->set<int64_t>("n", 1);
     CHECK(has(error_of([&] {
-                other_fixture.build("<Switch variable='{n}' case_1='one'><S/><S/></Switch>", third_blackboard);
+                other_fixture.build("<Switch variable='{n}' case_1='one'><S/><S/></Switch>", third_blackboard, "<Variable name='n' type='int'/>");
               }),
               "case 'one' is not a int"));
 

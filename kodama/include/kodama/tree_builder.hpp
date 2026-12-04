@@ -18,7 +18,7 @@ class NodeCatalog;
 // 定義ファイルから Tree を作る入口。
 //   TreeBuilder builder;
 //   builder.register_node<MoveTo>("MoveTo");
-//   auto tree = builder.build("trees.xml");
+//   auto tree = builder.build("trees.xml", "Main");
 class TreeBuilder {
  public:
   TreeBuilder();
@@ -43,13 +43,13 @@ class TreeBuilder {
         std::is_base_of_v<Decorator, T>);
   }
 
-  // id が空なら main のツリー。blackboard が空なら新しく作る
-  std::unique_ptr<Tree> build(const std::string& path, std::string_view id = {}, std::shared_ptr<Blackboard> blackboard = nullptr) const;
+  // id は入口のツリー。blackboard が空なら新しく作る
+  std::unique_ptr<Tree> build(const std::string& path, std::string_view id, std::shared_ptr<Blackboard> blackboard = nullptr) const;
 
   // file はエラーメッセージに出す名前
   std::unique_ptr<Tree> build_from_text(
       std::string_view text,
-      std::string_view id = {},
+      std::string_view id,
       std::shared_ptr<Blackboard> blackboard = nullptr,
       const std::string& file = "<string>") const;
 

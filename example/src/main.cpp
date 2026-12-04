@@ -49,7 +49,7 @@ int main() {
   builder.register_node<Grasp>("Grasp", std::ref(robot_world));
   builder.register_node<Charge>("Charge", std::ref(robot_world));
 
-  auto tree_pointer = builder.build("trees/delivery.xml");
+  auto tree_pointer = builder.build("trees/delivery.xml", "Main");
   Tree& tree = *tree_pointer;
   Blackboard& black_board = tree.blackboard();
 
@@ -58,7 +58,7 @@ int main() {
 
   while (black_board.get<int64_t>("delivered") < goal) {
     tree.tick();
-    tree.sleep(milliseconds(10));
+    tree.sleep(milliseconds(1));
   }
   std::cout << "delivered " << goal << " items" << std::endl;
 
