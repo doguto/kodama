@@ -1,10 +1,12 @@
 #include "compiler/analyzer/node/subtree_analyzer.hpp"
 
+#include <algorithm>
 #include <set>
 
 #include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/key_type.hpp"
 #include "compiler/analyzer/node_analyzer.hpp"
+#include "compiler/analyzer/tree_analyzer.hpp"
 #include "compiler/analyzer/tree_parts.hpp"
 
 namespace kodama::analyzer {
@@ -16,15 +18,17 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element, const
   if (!id) fail(element, "<SubTree> requires 'id'");
   if (!element.children.empty()) fail(element, "<SubTree> must not have children");
 
-  context_.global.tree(*id, element);
-
   if (context_.expansion) return expand(element, *id, scope, path);
   return check(element, *id, name);
 }
 
 std::unique_ptr<ir::Node> SubTreeAnalyzer::check(const Element& element, const std::string& id, const std::string& name) {
+  GlobalContext& global = context_.global;
+  const std::vector<std::string>& call_stack = global.call_stack;
+  if (std::find(call_stack.begin(), call_stack.end(), id) != call_stack.end()) fail(element, "recursive SubTree '" + id + "'");
+
   KeyUsage& usage = context_.usage;
-  const ir::Signature& callee = context_.global.trees.find(id)->second.signature;
+  const ir::Signature& callee = TreeAnalyzer(global).analyze_signature(global.tree(id, element)).signature;
 
   bool autoremap = false;
   std::set<std::string, std::less<>> given;

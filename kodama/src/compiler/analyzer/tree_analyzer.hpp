@@ -11,13 +11,15 @@ class TreeAnalyzer {
  public:
   explicit TreeAnalyzer(GlobalContext& context) : context_(context) {}
 
-  // 単体で検査してから SubTree を展開する。
+  // シグネチャを作ってから SubTree を展開する。
   // existing_keys を渡すと入口として扱い、根に求めるキーと Blackboard にすでにあるキーを照らし合わせる
   ir::Tree analyze(const xml::Element& tree, const ir::KeyTypeTable* existing_keys);
 
+  // SubTree の中には入らずにツリーを検査し、シグネチャを作る。
+  // 呼び出し先は SubTree に当たったときに解析し、結果は context.trees に残して使い回す
+  const TreeInfo& analyze_signature(const xml::Element& tree);
+
  private:
-  // SubTree を展開せずに検査し、シグネチャを作る。呼び出し先を先に検査し、結果は context.trees に残す
-  const TreeInfo& check(const xml::Element& tree);
 
   ir::Tree expand(const xml::Element& tree, const TreeInfo& info, const ir::KeyTypeTable* existing_keys);
 

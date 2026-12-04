@@ -1,8 +1,5 @@
 #include "compiler/analyzer/tree_analyzer.hpp"
 
-#include <algorithm>
-#include <vector>
-
 #include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/key_type.hpp"
 #include "compiler/analyzer/node_analyzer.hpp"
@@ -16,44 +13,16 @@ namespace kodama::analyzer {
 
 using xml::Element;
 
-namespace {
-
-void collect_calls(const Element& element, std::vector<const Element*>& calls) {
-  for (auto& child : element.children) {
-    if (child.name == "SubTree") calls.push_back(&child);
-    collect_calls(child, calls);
-  }
-}
-
-}  // namespace
-
 ir::Tree TreeAnalyzer::analyze(const Element& tree, const ir::KeyTypeTable* existing_keys) {
-  const TreeInfo& info = check(tree);
+  const TreeInfo& info = analyze_signature(tree);
   return expand(tree, info, existing_keys);
 }
 
-const TreeInfo& TreeAnalyzer::check(const Element& tree) {
+const TreeInfo& TreeAnalyzer::analyze_signature(const Element& tree) {
   const std::string& id = *tree.attribute("id");
   if (auto found = context_.trees.find(id); found != context_.trees.end()) return found->second;
 
   context_.call_stack.push_back(id);
-
-  std::vector<const Element*> calls;
-  collect_calls(tree, calls);
-
-  for (auto* call : calls) {
-    const std::string* callee_id = call->attribute("id");
-    if (!callee_id) continue;
-
-    const Element& callee = context_.tree(*callee_id, *call);
-    if (std::find(context_.call_stack.begin(), context_.call_stack.end(), *callee_id) != context_.call_stack.end()) {
-      fail(*call, "recursive SubTree '" + *callee_id + "'");
-    }
-
-    TreeAnalyzer(context_).check(callee);
-  }
-
-  context_.call_stack.pop_back();
 
   TreeContext tree_context(context_);
   TreeParts parts = tree_parts(tree);
@@ -65,6 +34,8 @@ const TreeInfo& TreeAnalyzer::check(const Element& tree) {
   TreeInfo info;
   info.signature = SignatureBuilder(tree_context).build();
   info.variables = std::move(tree_context.variables);
+
+  context_.call_stack.pop_back();
   return context_.trees.emplace(id, std::move(info)).first->second;
 }
 
