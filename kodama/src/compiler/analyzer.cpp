@@ -165,7 +165,7 @@ class FileAnalyzer {
     return out;
   }
 
-  void infer_types(ir::Tree& tree, const std::map<std::string, const SlotType*, std::less<>>& existing_keys, bool final) const;
+  void infer_types(ir::Tree& tree, const ir::KeyTypeTable& existing_keys, bool final) const;
 
  private:
   std::vector<Location> locations(const Element& element, std::string_view key) const {
@@ -622,7 +622,7 @@ std::unique_ptr<ir::Node> FileAnalyzer::node(const Element& element, const Scope
   return out;
 }
 
-void FileAnalyzer::infer_types(ir::Tree& tree, const std::map<std::string, const SlotType*, std::less<>>& existing_keys, bool final) const {
+void FileAnalyzer::infer_types(ir::Tree& tree, const ir::KeyTypeTable& existing_keys, bool final) const {
   // キーの C++ の型と、それを決めた場所
   struct Known {
     const SlotType* type;
@@ -717,19 +717,23 @@ ir::Module Analyzer::analyze(const Element& root, const std::string& file, std::
       continue;
     }
 
-    if (child.name != "Tree") analyzer.fail(child, "expected <Tree> or <Variable>, got <" + child.name + ">");
+    if (child.name == "Tree") {
+      const std::string* id = child.attribute("id");
+      if (!id || id->empty()) analyzer.fail(child, "<Tree> requires 'id'");
 
-    const std::string* id = child.attribute("id");
-    if (!id || id->empty()) analyzer.fail(child, "<Tree> requires 'id'");
+      for (auto& [attribute_name, attribute_value] : child.attributes) {
+        if (attribute_name != "id") analyzer.fail(child, "<Tree> has no attribute '" + attribute_name + "'");
+      }
 
-    for (auto& [attribute_name, attribute_value] : child.attributes) {
-      if (attribute_name != "id") analyzer.fail(child, "<Tree> has no attribute '" + attribute_name + "'");
+      for (auto& other : root.children) {
+        if (&other == &child) break;
+        if (other.name == "Tree" && *other.attribute("id") == *id) analyzer.fail(child, "duplicate tree '" + *id + "'");
+      }
+
+      continue;
     }
 
-    for (auto& other : root.children) {
-      if (&other == &child) break;
-      if (other.name == "Tree" && *other.attribute("id") == *id) analyzer.fail(child, "duplicate tree '" + *id + "'");
-    }
+    analyzer.fail(child, "expected <Tree> or <Variable>, got <" + child.name + ">");
   }
 
   if (analyzer.tree_count() == 0) analyzer.fail(root, "no <Tree> defined");

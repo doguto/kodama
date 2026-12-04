@@ -22,6 +22,8 @@ struct Argument {
 
 using Ports = std::vector<std::pair<std::string, Argument>>;
 
+using KeyTypeTable = std::map<std::string, const SlotType*, std::less<>>;
+
 class Visitor;
 
 class Node {
@@ -108,7 +110,7 @@ struct Tree {
   std::vector<Variable> variables;
 
   // Analyzer が確定させる。キーごとの C++ の型（入口のツリーだけ）
-  std::map<std::string, const SlotType*, std::less<>> keys;
+  KeyTypeTable keys;
 
   // Analyzer が確定させる。スクリプトが読み書きするキーの型
   script::Environment environment;

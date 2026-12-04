@@ -31,13 +31,19 @@ std::unique_ptr<Tree> TreeBuilder::build(const std::string& path, std::string_vi
 }
 
 std::unique_ptr<Tree> TreeBuilder::build_from_text(
-    std::string_view text, std::string_view id, std::shared_ptr<Blackboard> blackboard, const std::string& file) const {
+  std::string_view text,
+  std::string_view id,
+  std::shared_ptr<Blackboard> blackboard,
+  const std::string& file
+) const {
   if (!blackboard) blackboard = std::make_shared<Blackboard>();
 
   xml::Element root = xml::parse(text, file);
 
-  std::map<std::string, const SlotType*, std::less<>> existing_keys;
-  for (auto& [key, slot] : blackboard->slots()) existing_keys.emplace(key, slot->type);
+  ir::KeyTypeTable existing_keys;
+  for (auto& [key, slot] : blackboard->slots()) {
+    existing_keys.emplace(key, slot->type);
+  }
 
   Analyzer analyzer(*catalog_, std::move(existing_keys), {});
   ir::Module module = analyzer.analyze(root, file, id);

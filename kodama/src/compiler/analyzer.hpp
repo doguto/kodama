@@ -19,7 +19,7 @@ class Analyzer {
   };
 
   // existing_keys は build に渡された Blackboard にすでにあるキーの型
-  Analyzer(const NodeCatalog& catalog, std::map<std::string, const SlotType*, std::less<>> existing_keys, Options options)
+  Analyzer(const NodeCatalog& catalog, ir::KeyTypeTable existing_keys, Options options)
       : catalog_(catalog), existing_keys_(std::move(existing_keys)), options_(options) {}
 
   // entry が空なら main のツリーを入口にする
@@ -27,7 +27,7 @@ class Analyzer {
 
  private:
   const NodeCatalog& catalog_;
-  std::map<std::string, const SlotType*, std::less<>> existing_keys_;
+  ir::KeyTypeTable existing_keys_;
   Options options_;
 };
 
