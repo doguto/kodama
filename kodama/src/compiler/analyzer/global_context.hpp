@@ -31,9 +31,6 @@ struct AnalyzedTree {
 struct GlobalContext {
   GlobalContext(const NodeCatalog& catalog, bool strict) : catalog(catalog), strict(strict) {}
 
-  // 見つからなければ at の位置でエラー
-  const xml::Element& tree(std::string_view id, const xml::Element& at) const;
-
   const NodeCatalog& catalog;
 
   // 登録されていない種別をエラーにし、すべてのキーの型を確定させる

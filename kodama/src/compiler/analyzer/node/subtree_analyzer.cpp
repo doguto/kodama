@@ -8,6 +8,7 @@
 #include "compiler/analyzer/node_copier.hpp"
 #include "compiler/analyzer/scope.hpp"
 #include "compiler/analyzer/tree_analyzer.hpp"
+#include "compiler/helper/key_notation_helper.hpp"
 
 namespace kodama::analyzer {
 
@@ -22,16 +23,21 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
   const std::vector<std::string>& call_stack = global.call_stack;
   if (std::find(call_stack.begin(), call_stack.end(), *id) != call_stack.end()) fail(element, "recursive SubTree '" + *id + "'");
 
-  const AnalyzedTree& callee = TreeAnalyzer(global).analyze(global.tree(*id, element));
-  check(element, *id, callee.signature);
+  auto definition = global.definitions.find(*id);
+  if (definition == global.definitions.end()) fail(element, "unknown tree '" + *id + "'");
+
+  const AnalyzedTree& callee = TreeAnalyzer(global).analyze(*definition->second);
+
+  // 非公開キーの接頭辞とノード名には、name（無ければ id）を使う
   const std::string* given_name = element.get_attribute_value("name");
-  return inline_callee(element, *id, given_name ? *given_name : *id, callee);
-}
+  const std::string name = given_name ? *given_name : *id;
 
-void SubTreeAnalyzer::check(const Element& element, const std::string& id, const ir::Signature& callee) {
+  Scope scope;
+  scope.prefix = name + "#" + std::to_string(++context_.calls[*id]) + "/";
+  scope.signature = &callee.signature;
+
+  // 引数を呼び出し先のシグネチャと照らし合わせ、呼び出し側のキーの使われ方に加える
   KeyUsage& usage = context_.usage;
-
-  bool autoremap = false;
   std::set<std::string, std::less<>> given;
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
@@ -39,21 +45,22 @@ void SubTreeAnalyzer::check(const Element& element, const std::string& id, const
 
     if (attribute_name == "_autoremap") {
       if (attribute_value != "true" && attribute_value != "false") fail(element, "_autoremap must be true or false");
-      autoremap = attribute_value == "true";
+      scope.autoremap = attribute_value == "true";
       continue;
     }
 
-    auto found = callee.keys.find(attribute_name);
-    if (found == callee.keys.end()) fail(element, "tree '" + id + "' has no key '" + attribute_name + "'");
+    auto found = callee.signature.keys.find(attribute_name);
+    if (found == callee.signature.keys.end()) fail(element, "tree '" + *id + "' has no key '" + attribute_name + "'");
 
     given.insert(attribute_name);
+    scope.arguments.emplace_back(attribute_name, attribute_value);
     const ir::Signature::Key& key = found->second;
 
     if (is_key(attribute_value)) {
       std::string target = strip_braces(attribute_value);
 
-      if (!target.empty() && target[0] == '@') {
-        add_root_key(target.substr(1), key, element.location);
+      if (is_root_key(target)) {
+        add_root_key(strip_root_mark(target), key, element.location);
         continue;
       }
 
@@ -64,21 +71,21 @@ void SubTreeAnalyzer::check(const Element& element, const std::string& id, const
       continue;
     }
 
-    const std::string description = "key '" + attribute_name + "' of tree '" + id + "'";
+    const std::string description = "key '" + attribute_name + "' of tree '" + *id + "'";
     if (key.written) fail(element, "cannot pass the literal '" + attribute_value + "' to " + description + ", which the tree writes");
     if (!key.type) continue;
 
     if (!key.type->parse) fail(element, description + " is " + describe(key) + ", which cannot be written as a literal");
 
-    if (!context_.global.literals.readable(*key.type, attribute_value)) {
+    if (!global.literals.readable(*key.type, attribute_value)) {
       fail(element, description + ": cannot read '" + attribute_value + "' as " + describe(key));
     }
   }
 
-  for (auto& [key, entry] : callee.root_keys) add_root_key(key, entry, entry.location);
+  for (auto& [key, entry] : callee.signature.root_keys) add_root_key(key, entry, entry.location);
 
-  if (autoremap) {
-    for (auto& [key, entry] : callee.keys) {
+  if (scope.autoremap) {
+    for (auto& [key, entry] : callee.signature.keys) {
       if (given.count(key) || key[0] == '_') continue;
 
       if (entry.exact || !entry.type) usage.key_uses.push_back({key, entry.type, element.location});
@@ -87,25 +94,8 @@ void SubTreeAnalyzer::check(const Element& element, const std::string& id, const
       if (entry.written) usage.written.insert(key);
     }
   }
-}
 
-std::unique_ptr<ir::Node> SubTreeAnalyzer::inline_callee(
-    const Element& element, const std::string& id, const std::string& name, const AnalyzedTree& callee) {
-  Scope scope;
-  scope.prefix = name + "#" + std::to_string(++context_.calls[id]) + "/";
-  scope.signature = &callee.signature;
-
-  for (auto& [attribute_name, attribute_value] : element.attributes) {
-    if (attribute_name == "id" || attribute_name == "name") continue;
-
-    if (attribute_name == "_autoremap") {
-      scope.autoremap = attribute_value == "true";
-      continue;
-    }
-
-    scope.arguments.emplace_back(attribute_name, attribute_value);
-  }
-
+  // 呼び出し先の展開済みの木を複製し、キーを呼び出し側のものに付け替えて埋め込む
   for (auto& [key, entry] : callee.keys) {
     std::string resolved = scope.resolve(key);
     if (is_key(resolved)) merge_key(context_.inlined_keys, strip_braces(resolved), entry);

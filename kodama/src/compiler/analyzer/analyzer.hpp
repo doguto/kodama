@@ -25,7 +25,7 @@ class Analyzer {
 
   // documents は定義ファイルごとの <Kodama>。ツリーの id はファイルをまたいで一意でなければならない。
   // entry が空なら入口を決めず、すべてのツリーを検査だけする（検査ツール用）
-  ir::Module analyze(const std::vector<const xml::Element*>& documents, std::string_view entry = {});
+  ir::Module analyze(const std::vector<const xml::Element*>& xml_elements, std::string_view entry_tree_id = {});
 
   ir::Module analyze(const xml::Element& document, std::string_view entry = {}) { return analyze({&document}, entry); }
 

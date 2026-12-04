@@ -14,7 +14,6 @@ add_library(kodama
   src/compiler/analyzer/analyzer.cpp
   src/compiler/analyzer/control_specification.cpp
   src/compiler/analyzer/diagnostics.cpp
-  src/compiler/analyzer/global_context.cpp
   src/compiler/analyzer/key_type.cpp
   src/compiler/analyzer/node/control_analyzer.cpp
   src/compiler/analyzer/node/decorator_analyzer.cpp

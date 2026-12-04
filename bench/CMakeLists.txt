@@ -5,8 +5,11 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-set(KODAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../kodama ${CMAKE_CURRENT_BINARY_DIR}/kodama)
+# ルートの CMakeLists.txt から読まれたときは kodama が追加済み
+if(NOT TARGET kodama::kodama)
+  set(KODAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../kodama ${CMAKE_CURRENT_BINARY_DIR}/kodama)
+endif()
 
 find_package(behaviortree_cpp REQUIRED)
 

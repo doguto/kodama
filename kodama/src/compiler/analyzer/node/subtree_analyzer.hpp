@@ -17,12 +17,6 @@ class SubTreeAnalyzer {
   std::unique_ptr<ir::Node> analyze(const xml::Element& element);
 
  private:
-  void check(const xml::Element& element, const std::string& id, const ir::Signature& callee);
-
-  // 非公開キーの接頭辞とノード名には、name（無ければ id）を使う
-  std::unique_ptr<ir::Node> inline_callee(
-      const xml::Element& element, const std::string& id, const std::string& name, const AnalyzedTree& callee);
-
   void add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location);
 
   TreeContext& context_;

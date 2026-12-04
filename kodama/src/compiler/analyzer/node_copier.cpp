@@ -2,8 +2,8 @@
 
 #include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/key_type.hpp"
-#include "compiler/analyzer/scope.hpp"
 #include "compiler/analyzer/script_literal.hpp"
+#include "compiler/helper/key_notation_helper.hpp"
 
 namespace kodama::analyzer {
 

@@ -1,9 +1,11 @@
 #include "compiler/analyzer/scope.hpp"
 
+#include "compiler/helper/key_notation_helper.hpp"
+
 namespace kodama::analyzer {
 
 std::string Scope::resolve(const std::string& key) const {
-  if (!key.empty() && key[0] == '@') return "{" + key + "}";
+  if (is_root_key(key)) return "{" + key + "}";
   if (!signature->keys.count(key)) return "{" + prefix + key + "}";
 
   for (auto& [argument_key, argument_value] : arguments) {

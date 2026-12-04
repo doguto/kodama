@@ -1,8 +1,8 @@
 #include "compiler/analyzer/script_builder.hpp"
 
 #include "compiler/analyzer/diagnostics.hpp"
-#include "compiler/analyzer/scope.hpp"
 #include "compiler/analyzer/script_literal.hpp"
+#include "compiler/helper/key_notation_helper.hpp"
 #include "script/parser.hpp"
 
 namespace kodama::analyzer {
@@ -30,7 +30,7 @@ std::shared_ptr<script::Code> ScriptBuilder::code(const Element& element, const 
   if (condition) check_variables(code->condition);
 
   for (auto& statement : code->statements) {
-    if (!statement.variable.empty() && statement.variable[0] == '@') fail(statement.location, at_message);
+    if (is_root_key(statement.variable)) fail(statement.location, at_message);
 
     check_variables(statement.value);
     context_.usage.written.insert(statement.variable);
@@ -63,7 +63,7 @@ std::shared_ptr<script::Code> ScriptBuilder::case_condition(const std::string& v
 
 void ScriptBuilder::check_variables(const script::Expression& expression) const {
   for (auto& child : expression.children) check_variables(child);
-  if (expression.operation == script::Operation::Variable && !expression.text.empty() && expression.text[0] == '@') {
+  if (expression.operation == script::Operation::Variable && is_root_key(expression.text)) {
     fail(expression.location, at_message);
   }
 }

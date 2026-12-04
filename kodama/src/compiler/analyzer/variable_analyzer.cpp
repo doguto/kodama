@@ -4,7 +4,7 @@
 
 #include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/key_type.hpp"
-#include "compiler/analyzer/scope.hpp"
+#include "compiler/helper/key_notation_helper.hpp"
 
 namespace kodama::analyzer {
 
@@ -42,7 +42,7 @@ void VariableAnalyzer::analyze(const Element& element) {
   }
 
   if (variable.name.empty()) fail(element, "<Variable> requires 'name'");
-  if (variable.name[0] == '@') fail(element, at_message);
+  if (is_root_key(variable.name)) fail(element, at_message);
   if (variable.type == script::Type::Unknown) fail(element, "<Variable> requires 'type'");
   if (!element.children.empty()) fail(element, "<Variable> must not have children");
 

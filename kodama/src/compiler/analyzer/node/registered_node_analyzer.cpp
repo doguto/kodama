@@ -2,7 +2,7 @@
 
 #include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/node_analyzer.hpp"
-#include "compiler/analyzer/scope.hpp"
+#include "compiler/helper/key_notation_helper.hpp"
 #include "compiler/type_name.hpp"
 
 namespace kodama::analyzer {
@@ -44,7 +44,7 @@ ir::Ports RegisteredNodeAnalyzer::ports(const Element& element, const NodeSchema
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
     if (attribute_name == "name") continue;
-    if (is_key(attribute_value) && attribute_value[1] == '@') fail(element, at_message);
+    if (is_key(attribute_value) && is_root_key(strip_braces(attribute_value))) fail(element, at_message);
 
     ir::Argument argument = argument_of(attribute_value);
 
