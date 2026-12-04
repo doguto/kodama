@@ -8,25 +8,19 @@
 #include "kodama/blackboard/blackboard.hpp"
 #include "kodama/node/context.hpp"
 #include "kodama/node/leaf.hpp"
-#include "kodama/node/registry.hpp"
-#include "kodama/runtime/executor.hpp"
-#include "kodama/runtime/inbox.hpp"
-#include "kodama/runtime/invalidation.hpp"
-#include "kodama/runtime/waker.hpp"
+#include "kodama/detail/runtime/executor.hpp"
+#include "kodama/detail/runtime/inbox.hpp"
+#include "kodama/detail/runtime/invalidation.hpp"
+#include "kodama/detail/runtime/waker.hpp"
 #include "kodama/trace/tracer.hpp"
-#include "kodama/tree/definition.hpp"
+#include "kodama/detail/tree/definition.hpp"
 
 namespace kodama {
 
-// TreeDefinition の実行インスタンス。リーフを生成（ポートをブラックボードに対して解決）し、
-// ランタイムの各部品を結び付ける。tick() は tick スレッドから、post() / wake() は
+// 実行するツリー。TreeBuilder::build で作る。tick() は tick スレッドから、post() / wake() は
 // 他スレッドから呼ぶ。
 class Tree {
  public:
-  Tree(
-      std::shared_ptr<const TreeDefinition> definition,
-      const Registry& registry,
-      std::shared_ptr<Blackboard> blackboard = std::make_shared<Blackboard>());
   Tree(const Tree&) = delete;
   Tree& operator=(const Tree&) = delete;
 
@@ -64,6 +58,10 @@ class Tree {
   void set_clock(Context::ClockFunction function, void* argument) { context_.set_clock(function, argument); }
 
  private:
+  friend class Generator;
+
+  Tree(std::shared_ptr<const TreeDefinition> definition, std::vector<std::unique_ptr<Leaf>> leaves, std::shared_ptr<Blackboard> blackboard);
+
   // 宣言順 = 構築順なので並べ替えないこと
   std::shared_ptr<const TreeDefinition> definition_;
   std::shared_ptr<Blackboard> blackboard_;

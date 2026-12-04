@@ -6,7 +6,7 @@
 
 #include "kodama/blackboard/slot.hpp"
 #include "kodama/node/leaf.hpp"
-#include "kodama/tree/definition.hpp"
+#include "kodama/detail/tree/definition.hpp"
 
 namespace kodama {
 

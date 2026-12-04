@@ -1,4 +1,4 @@
-#include "kodama/runtime/memo.hpp"
+#include "kodama/detail/runtime/memo.hpp"
 
 namespace kodama {
 

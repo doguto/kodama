@@ -1,4 +1,4 @@
-#include "kodama/runtime/waker.hpp"
+#include "kodama/detail/runtime/waker.hpp"
 
 namespace kodama {
 

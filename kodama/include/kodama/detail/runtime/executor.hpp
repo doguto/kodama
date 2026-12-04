@@ -6,12 +6,12 @@
 #include "kodama/node/context.hpp"
 #include "kodama/node/decorator.hpp"
 #include "kodama/node/leaf.hpp"
-#include "kodama/runtime/invalidation.hpp"
-#include "kodama/runtime/memo.hpp"
-#include "kodama/runtime/state.hpp"
-#include "kodama/runtime/strand.hpp"
+#include "kodama/detail/runtime/invalidation.hpp"
+#include "kodama/detail/runtime/memo.hpp"
+#include "kodama/detail/runtime/state.hpp"
+#include "kodama/detail/runtime/strand.hpp"
 #include "kodama/trace/tracer.hpp"
-#include "kodama/tree/definition.hpp"
+#include "kodama/detail/tree/definition.hpp"
 
 namespace kodama {
 

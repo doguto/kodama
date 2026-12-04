@@ -1,4 +1,4 @@
-#include "kodama/script/parser.hpp"
+#include "script/parser.hpp"
 
 #include <charconv>
 #include <cstdlib>

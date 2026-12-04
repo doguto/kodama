@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "kodama/blackboard/blackboard.hpp"
-#include "kodama/script/check.hpp"
+#include "script/check.hpp"
 
 namespace kodama::script {
 
@@ -12,6 +12,7 @@ namespace kodama::script {
 enum class SlotKind : uint8_t { Boolean, Integer32, Integer64, UnsignedInteger32, Double, Float, String, None };
 
 SlotKind slot_kind(const SlotBase& slot);
+SlotKind slot_kind(const SlotType& slot_type);
 Type type_of(SlotKind kind);
 
 // 型付きの命令列。変数はスロットのポインタに解決済みで、評価中は確保しない（文字列の代入を除く）。

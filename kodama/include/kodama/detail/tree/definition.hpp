@@ -4,9 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "kodama/node/binder.hpp"
-#include "kodama/script/ast.hpp"
-#include "kodama/tree/kind.hpp"
+#include "kodama/detail/tree/kind.hpp"
 
 namespace kodama {
 
@@ -16,31 +14,14 @@ struct Node {
   // このサブツリーの最後のノードの次（前順）
   uint32_t end;
 
-  // TreeDefinition::leaves のインデックス (Kind::Leaf)
+  // Tree が持つ葉の配列のインデックス (Kind::Leaf など)
   uint32_t leaf;
 
   int32_t parameter = 0;
   int32_t second_parameter = 0;
 };
 
-// リーフの生成情報: 登録済みの型名とポート属性。
-// code があれば組み込みのスクリプトノード（Script / Condition / Precondition の条件）
-struct LeafSpecification {
-  std::string type;
-  Attributes attributes;
-  std::shared_ptr<const script::Code> code;
-};
-
-// ツリーの外（ROS のコールバックなど）から値が入る変数の宣言
-struct VariableDeclaration {
-  std::string name;
-  script::Type type = script::Type::Unknown;
-  std::string initial_value;
-  bool has_initial_value = false;
-};
-
-// 平坦化したツリーとビルド時の解析結果。不変なので、1つの TreeDefinition から
-// 任意個の Tree インスタンスを作れる。
+// 実行用に平坦化したツリーと、構造の解析結果。Generator が作り、Tree が持つ
 struct TreeDefinition {
   // 前順
   std::vector<Node> nodes;
@@ -48,8 +29,8 @@ struct TreeDefinition {
   // ノードごと。デバッグ・トレース用
   std::vector<std::string> names;
 
-  std::vector<LeafSpecification> leaves;
-  std::vector<VariableDeclaration> variables;
+  // 葉の数（Tree が持つ葉の配列の長さ）
+  uint32_t leaf_count = 0;
 
   // --- analyze() が設定する
 

@@ -1,6 +1,8 @@
-#include "kodama/node/builtin.hpp"
+#include "node/builtin.hpp"
 
 #include <chrono>
+
+#include "kodama/blackboard/port.hpp"
 
 namespace kodama {
 
@@ -8,16 +10,14 @@ namespace {
 
 template <Status S>
 struct Always final : Leaf {
-  explicit Always(Binder& binder) { binder.set_pure(); }
+  Always() { pure = true; }
 
   Status tick(Context&) override { return S; }
 };
 
 struct Sleep final : Leaf {
-  In<int> milliseconds;
+  In<int> milliseconds{this, "milliseconds"};
   Clock::time_point until{};
-
-  explicit Sleep(Binder& binder) : milliseconds(binder.in<int>(binder.has("msec") ? "msec" : "milliseconds")) {}
 
   void start(Context& context) override { until = context.now() + std::chrono::milliseconds(*milliseconds); }
 
@@ -26,18 +26,11 @@ struct Sleep final : Leaf {
 
 }  // namespace
 
-const Registry& builtin_registry() {
-  static const Registry registry = [] {
-    Registry registry;
-    registry.add<Always<Status::Success>>("AlwaysSuccess");
-    registry.add<Always<Status::Failure>>("AlwaysFailure");
-    registry.add<Sleep>("Sleep");
-    registry.add<Sleep>("Wait");
-
-    return registry;
-  }();
-
-  return registry;
+void add_builtin_nodes(NodeCatalog& catalog) {
+  catalog.add<Always<Status::Success>>("AlwaysSuccess");
+  catalog.add<Always<Status::Failure>>("AlwaysFailure");
+  catalog.add<Sleep>("Sleep");
+  catalog.add<Sleep>("Wait");
 }
 
 }  // namespace kodama

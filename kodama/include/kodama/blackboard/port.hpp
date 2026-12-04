@@ -1,17 +1,23 @@
 #pragma once
 #include <cstdint>
+#include <string>
 #include <utility>
 
 #include "kodama/blackboard/slot.hpp"
+#include "kodama/node/leaf.hpp"
 
 namespace kodama {
 
-// tick 中に名前で引かないよう、スロットはビルド時に解決してポインタで保持する。
+// 葉のメンバとして宣言する。ツリーの生成時にスロットへ結びつけ、tick 中は名前で引かない。
+//   In<double> speed{this, "speed", 0.5};
 template <typename T>
 class In {
  public:
-  In() = default;
-  explicit In(const Slot<T>* slot) : slot_(slot) {}
+  In(Leaf* owner, std::string name) { declare(owner, std::move(name), {}); }
+  In(Leaf* owner, std::string name, T default_value) { declare(owner, std::move(name), std::any(std::move(default_value))); }
+
+  In(const In&) = delete;
+  In& operator=(const In&) = delete;
 
   const T& get() const { return slot_->value; }
   const T& operator*() const { return slot_->value; }
@@ -19,14 +25,37 @@ class In {
   uint32_t version() const { return slot_->version; }
 
  private:
+  void declare(Leaf* owner, std::string name, std::any default_value) {
+    owner->declare_port(PortDeclaration{
+        std::move(name),
+        false,
+        &slot_type<T>(),
+        std::move(default_value),
+        this,
+        [](void* port, SlotBase* slot) { static_cast<In*>(port)->slot_ = static_cast<const Slot<T>*>(slot); },
+    });
+  }
+
   const Slot<T>* slot_ = nullptr;
 };
 
+// 書き先は "{key}" の属性が必須
 template <typename T>
 class Out {
  public:
-  Out() = default;
-  explicit Out(Slot<T>* slot) : slot_(slot) {}
+  Out(Leaf* owner, std::string name) {
+    owner->declare_port(PortDeclaration{
+        std::move(name),
+        true,
+        &slot_type<T>(),
+        {},
+        this,
+        [](void* port, SlotBase* slot) { static_cast<Out*>(port)->slot_ = static_cast<Slot<T>*>(slot); },
+    });
+  }
+
+  Out(const Out&) = delete;
+  Out& operator=(const Out&) = delete;
 
   void set(const T& value) {
     slot_->value = value;

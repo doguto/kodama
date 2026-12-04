@@ -1,4 +1,4 @@
-#include "kodama/tree/kind.hpp"
+#include "kodama/detail/tree/kind.hpp"
 
 namespace kodama {
 
@@ -21,7 +21,7 @@ const char* kind_name(Kind kind) {
     case Kind::Precondition: return "Precondition";
     case Kind::ParallelAll: return "ParallelAll";
     case Kind::Switch: return "Switch";
-    case Kind::Decorator: return "Decorator";
+    case Kind::CustomDecorator: return "CustomDecorator";
     case Kind::Leaf: return "Leaf";
   }
   return "?";

@@ -1,5 +1,5 @@
 #pragma once
-#include "kodama/tree/definition.hpp"
+#include "kodama/detail/tree/definition.hpp"
 
 namespace kodama {
 

@@ -27,11 +27,11 @@ struct Description {
   std::vector<Description> children;
 };
 
-struct Generator {
+struct RandomTree {
   std::mt19937 random_engine;
   int leaf_id = 0;
 
-  explicit Generator(uint32_t seed) : random_engine(seed) {}
+  explicit RandomTree(uint32_t seed) : random_engine(seed) {}
 
   int random_below(int limit) { return (int)(random_engine() % (uint32_t)limit); }
 
@@ -116,32 +116,28 @@ static Status scripted(const std::string& pattern, int id, int& step) {
 }
 
 struct KodamaScripted : Leaf {
-  int id;
-  std::string pattern;
+  In<int> id{this, "id"};
+  In<std::string> pattern{this, "pattern"};
   int step = 0;
 
-  KodamaScripted(Binder&, int id_, std::string pattern) : id(id_), pattern(std::move(pattern)) {}
-
-  Status tick(Context&) override { return scripted(pattern, id, step); }
+  Status tick(Context&) override { return scripted(*pattern, *id, step); }
 
   void halt() override {
-    *log_output += "h" + std::to_string(id) + " ";
+    *log_output += "h" + std::to_string(*id) + " ";
     step = 0;
   }
 };
 
 struct KodamaGuard : Leaf {
-  In<int> value;
+  In<int> value{this, "x"};
 
-  KodamaGuard(Binder& binder) : value(binder.in<int>("x")) { binder.set_pure(); }
+  KodamaGuard() { pure = true; }
 
   Status tick(Context&) override { return *value > 0 ? Status::Success : Status::Failure; }
 };
 
 struct KodamaWriter : Leaf {
-  Out<int> out;
-
-  KodamaWriter(Binder& binder) : out(binder.out<int>("out")) {}
+  Out<int> out{this, "out"};
 
   Status tick(Context&) override {
     out.set((++writer_value % 3) - 1);
@@ -149,26 +145,32 @@ struct KodamaWriter : Leaf {
   }
 };
 
-static void build_kodama(TreeBuilder& builder, Registry& registry, const Description& description) {
+static std::string kodama_xml(const Description& description) {
   if (description.kind == Kind::Leaf) {
-    if (description.leaf == 0) {
-      std::string id = "L" + std::to_string(description.id);
-      int node_id = description.id;
-      std::string pattern = description.pattern;
-      registry.add(id, [node_id, pattern](Binder& binder) { return std::make_unique<KodamaScripted>(binder, node_id, pattern); });
-      builder.leaf(id);
-    } else if (description.leaf == 1) {
-      builder.leaf("G", { { "x", "{k" + std::to_string(description.key) + "}" } });
-    } else {
-      builder.leaf("W", { { "out", "{k" + std::to_string(description.key) + "}" } });
-    }
-
-    return;
+    const std::string key = "'{k" + std::to_string(description.key) + "}'";
+    if (description.leaf == 0) return "<L id='" + std::to_string(description.id) + "' pattern='" + description.pattern + "'/>";
+    if (description.leaf == 1) return "<G x=" + key + "/>";
+    return "<W out=" + key + "/>";
   }
 
-  builder.begin(description.kind, description.first_parameter, description.second_parameter);
-  for (auto& child : description.children) build_kodama(builder, registry, child);
-  builder.end();
+  auto attribute = [](const char* name, int value) { return std::string(" ") + name + "='" + std::to_string(value) + "'"; };
+
+  std::string attributes;
+  switch (description.kind) {
+    case Kind::Parallel:
+      attributes = attribute("success_count", description.first_parameter) + attribute("failure_count", description.second_parameter);
+      break;
+    case Kind::ParallelAll: attributes = attribute("max_failures", description.first_parameter); break;
+    case Kind::Repeat: attributes = attribute("cycles", description.first_parameter); break;
+    case Kind::Retry: attributes = attribute("attempts", description.first_parameter); break;
+    case Kind::Timeout: attributes = attribute("milliseconds", description.first_parameter); break;
+    default: break;
+  }
+
+  const std::string tag = kind_name(description.kind);
+  std::string xml = "<" + tag + attributes + ">";
+  for (auto& child : description.children) xml += kodama_xml(child);
+  return xml + "</" + tag + ">";
 }
 
 // 教科書的な実装: ノードをポインタでつなぎ、毎 tick 根から辿る。
@@ -414,16 +416,16 @@ static std::string run_kodama(const Description& description, const Script& scri
   log_output = &log;
   writer_value = 0;
 
-  Registry registry;
-  registry.add<KodamaGuard>("G");
-  registry.add<KodamaWriter>("W");
+  TreeBuilder builder;
+  builder.register_node<KodamaScripted>("L");
+  builder.register_node<KodamaGuard>("G");
+  builder.register_node<KodamaWriter>("W");
 
   auto blackboard = std::make_shared<Blackboard>();
   for (int index = 0; index < 4; index++) blackboard->set("k" + std::to_string(index), 1);
 
-  TreeBuilder builder;
-  build_kodama(builder, registry, description);
-  Tree tree(builder.build(), registry, blackboard);
+  auto tree_pointer = builder.build_from_text("<Kodama><Tree id='T'>" + kodama_xml(description) + "</Tree></Kodama>", {}, blackboard);
+  Tree& tree = *tree_pointer;
 
   for (int index = 0; index < script.ticks; index++) {
     if (script.writes[index].first >= 0) {
@@ -470,7 +472,7 @@ int main(int argument_count, char** arguments) {
   int bad = 0;
 
   for (int seed = 1; seed <= iterations; seed++) {
-    Generator generator((uint32_t)seed);
+    RandomTree generator((uint32_t)seed);
     Description description = generator.build(6);
     Script script = make_script((uint32_t)seed, 60);
 

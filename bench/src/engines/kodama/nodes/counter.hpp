@@ -8,10 +8,8 @@ using namespace kodama;
 namespace kodama_engine {
 
 struct Counter : Leaf {
-  In<int64_t> limit;
+  In<int64_t> limit{this, "limit"};
   int64_t count = 0;
-
-  Counter(Binder& binder) : limit(binder.in<int64_t>("limit")) {}
 
   void start(Context&) override { count = 0; }
 

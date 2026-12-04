@@ -9,7 +9,7 @@ int main() {
   // 他スレッドからの post() + wake()
   {
     Fixture fixture;
-    TestTree tree(fixture.registry);
+    TestTree tree(fixture);
     tree.blackboard().set("x", 0);
     tree.leaf("IsPositive", { { "x", "{x}" } });
     tree.finalize();
@@ -35,7 +35,7 @@ int main() {
   // sleep() 前の wake() は失われず、次の sleep は即座に戻る
   {
     Fixture fixture;
-    TestTree tree(fixture.registry);
+    TestTree tree(fixture);
     tree.leaf("S");
     tree.finalize();
 

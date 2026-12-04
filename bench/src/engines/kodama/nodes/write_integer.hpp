@@ -8,10 +8,8 @@ using namespace kodama;
 namespace kodama_engine {
 
 struct WriteInteger : Leaf {
-  Out<int64_t> out;
+  Out<int64_t> out{this, "out"};
   int64_t count = 0;
-
-  WriteInteger(Binder& binder) : out(binder.out<int64_t>("out")) {}
 
   Status tick(Context&) override {
     out.set(++count);

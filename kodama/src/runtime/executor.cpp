@@ -1,4 +1,4 @@
-#include "kodama/runtime/executor.hpp"
+#include "kodama/detail/runtime/executor.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -89,7 +89,7 @@ Status Executor::enter_body(uint32_t index) {
       return enter(child);
     }
 
-    case Kind::Decorator:
+    case Kind::CustomDecorator:
       child_strand(index).clear();
       return tick_decorator(index, true);
 
@@ -337,7 +337,7 @@ Status Executor::drive(Strand& strand) {
     } else {
       Status status;
       if (is_leaf(tip)) status = leaves_[definition_.nodes[tip].leaf]->tick(context_);
-      else if (kind(tip) == Kind::Decorator) status = tick_decorator(tip, false);
+      else if (kind(tip) == Kind::CustomDecorator) status = tick_decorator(tip, false);
       else status = tick_parallel(tip);
 
       if (status == Status::Running) return status;
@@ -547,7 +547,7 @@ void Executor::truncate(Strand& strand, size_t length) {
 
     if (is_leaf(tip)) {
       leaves_[definition_.nodes[tip].leaf]->halt();
-    } else if (tip_kind == Kind::Decorator) {
+    } else if (tip_kind == Kind::CustomDecorator) {
       truncate(child_strand(tip), 0);
       leaves_[definition_.nodes[tip].leaf]->halt();
     } else if (is_parallel(tip_kind)) {

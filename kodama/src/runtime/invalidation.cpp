@@ -1,4 +1,4 @@
-#include "kodama/runtime/invalidation.hpp"
+#include "kodama/detail/runtime/invalidation.hpp"
 
 #include <algorithm>
 

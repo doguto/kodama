@@ -8,8 +8,6 @@ using namespace kodama;
 namespace kodama_engine {
 
 struct Noop : Leaf {
-  Noop(Binder&) {}
-
   Status tick(Context&) override {
     global_sink = global_sink + 1;
     return Status::Success;

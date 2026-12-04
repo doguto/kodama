@@ -32,7 +32,7 @@ class Child {
   uint32_t node_;
 };
 
-// 子を1つ持つ独自ノード。Registry に葉と同じく add<T>("Name") で登録し、XML では子を1つ書く。
+// 子を1つ持つ独自ノード。葉と同じく TreeBuilder::register_node<T>("Name") で登録し、XML では子を1つ書く。
 // 入ったときは start(Context&) のあとに tick が呼ばれ、以降は毎 tick 呼ばれる（子が Running の間も）。
 // Running 以外を返したときに子が実行中なら、自動で halt される。
 class Decorator : public Leaf {

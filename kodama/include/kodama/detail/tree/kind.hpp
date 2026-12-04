@@ -42,7 +42,7 @@ enum class Kind : uint8_t {
   Switch,
 
   // leaf = 独自デコレータ
-  Decorator,
+  CustomDecorator,
 
   Leaf,
 };
@@ -61,7 +61,7 @@ constexpr bool is_decorator(Kind kind) {
     case Kind::Delay:
     case Kind::KeepRunningUntilFailure:
     case Kind::Precondition:
-    case Kind::Decorator:
+    case Kind::CustomDecorator:
       return true;
     default:
       return false;

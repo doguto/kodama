@@ -48,19 +48,19 @@ flowchart LR
 
 ## 構成と責務
 
-コアは静的ライブラリ（`libkodama`）。テンプレート（スロット・ポートなど）はヘッダに、それ以外は `src/` の `.cpp` に置く。依存は下から上への一方向で、下の層は上の層を知らない。
+コアは静的ライブラリ（`libkodama`）。公開ヘッダは `include/kodama/`（そのうち `Tree` のインラインの `tick` から使うだけで API ではない部分は `include/kodama/detail/`）、実装と内部ヘッダ（XML パーサ・式言語・構築の各段階）は `src/` に置く。依存は下から上への一方向で、下の層は上の層を知らない。
 
 ```mermaid
 flowchart BT
   core["core<br/>Status・Error・parse"]
   blackboard["blackboard<br/>Slot・Blackboard・In / Out"]
-  node["node<br/>Leaf・Context・Binder・Registry"]
-  tree["tree<br/>Kind・TreeDefinition・TreeBuilder・analyze"]
+  node["node<br/>Leaf・Decorator・Context"]
+  tree["tree<br/>Kind・TreeDefinition"]
   runtime["runtime<br/>Executor・Strand・NodeState・LeafMemo<br/>Invalidation・Inbox・Waker"]
   trace["trace<br/>Tracer"]
   facade["Tree<br/>（tree.hpp）"]
   xml["xml<br/>XML パーサ"]
-  file["TreeFile<br/>（定義ファイル）"]
+  file["TreeBuilder<br/>Analyzer・Optimizer・Generator"]
   script["script<br/>パーサ・意味解析・Program"]
   blackboard --> core
   node --> blackboard
@@ -68,67 +68,69 @@ flowchart BT
   runtime --> tree
   runtime --> trace
   facade --> runtime
-  file --> tree
+  file --> facade
   file --> xml
   file --> script
   script --> blackboard
-  tree --> script
-  facade --> script
 ```
 
 | ファイル | 責務 |
 | --- | --- |
 | `core/status.hpp` | `Status`・`Clock`・`Error` |
 | `core/parse.hpp` | 文字列から値への変換（`parse_value`、独自型用の `Parse<T>`） |
-| `blackboard/slot.hpp` | 値1つぶんの箱（値・version・watchers） |
+| `core/location.hpp` | 定義ファイルの中の位置 `Location`（行・列） |
+| `blackboard/slot.hpp` | 値1つぶんの箱（値・version・watchers）と、型ごとの操作の表 `SlotType` |
 | `blackboard/blackboard.hpp` | キー名 → スロットの表。名前で引くのは構築時だけ |
-| `blackboard/port.hpp` | `In<T>`・`Out<T>`（スロットへのポインタ） |
+| `blackboard/port.hpp` | `In<T>`・`Out<T>`（スロットへのポインタ）。作られるときに持ち主の葉へ自分を登録する |
 | `node/context.hpp` | `Context`（tick 番号、遅延取得の時刻） |
-| `node/leaf.hpp` | ユーザーが継承する `Leaf` |
-| `node/binder.hpp` | 葉の生成時にポートを解決する `Binder`、属性の型 `Attributes` |
+| `node/leaf.hpp` | ユーザーが継承する `Leaf` と、ポートの宣言 `PortDeclaration` |
 | `node/decorator.hpp` | 独自デコレータの基底 `Decorator` と、子の操作 `Child` |
-| `node/builtin.hpp` | 登録不要の葉（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`） |
-| `node/registry.hpp` | 種別名 → 生成関数の `Registry` |
-| `tree/kind.hpp` | ノードの種類 `Kind` と、種類ごとの分類（デコレータ・チェックポイント・素通り） |
-| `tree/definition.hpp` | `TreeDefinition`：平らにしたツリーと、構築時の解析結果。作ったあとは変わらない |
-| `tree/builder.hpp` | `TreeBuilder`：`TreeDefinition` の組み立てと構造の検査 |
-| `tree/analysis.hpp` | 構築時の解析：最大の深さ、Parallel のしきい値、ストランドの割り当て |
-| `xml/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
-| `script/ast.hpp` | 式言語の AST（位置付き）と型 |
-| `script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
-| `script/check.hpp` | 意味解析：代入からの型推論と型検査 |
-| `script/program.hpp` | 型付きの命令列へのコンパイルと評価 |
-| `tree/tree_file.hpp` | `TreeFile`：XML → `TreeBuilder` の呼び出し。SubTree の展開とキーの付け替え |
-| `runtime/strand.hpp` | 実行中の経路 `Strand` |
-| `runtime/state.hpp` | ノードごとの実行状態 `NodeState` |
-| `runtime/memo.hpp` | 純粋な葉の結果のキャッシュ `LeafMemo` |
-| `runtime/invalidation.hpp` | Reactive のガードの印 `Invalidation`（watchers への登録と解除） |
-| `runtime/executor.hpp` | 実行の本体 `Executor`（初回の再帰、経路の記録、再開、halt） |
-| `runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
-| `runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
+| `detail/tree/kind.hpp` | ノードの種類 `Kind` と、種類ごとの分類（デコレータ・チェックポイント・素通り） |
+| `detail/tree/definition.hpp` | `TreeDefinition`：平らにしたツリーと、構築時の解析結果。作ったあとは変わらない |
+| `tree_builder.hpp` | `TreeBuilder`：葉の登録と、定義ファイルから `Tree` を作る入口 |
+| `src/xml/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
+| `src/compiler/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
+| `src/compiler/analyzer.hpp` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論 |
+| `src/compiler/optimizer.hpp` | 最適化のパス（今はスロットの配置だけ） |
+| `src/compiler/generator.hpp` | 平坦化、スロットの確保、葉の生成とポートの接続、スクリプトのコンパイル |
+| `src/compiler/catalog.hpp` | 登録された種別 → 生成関数とポートの一覧の `NodeCatalog` |
+| `src/compiler/analysis.hpp` | 構築時の解析：最大の深さ、Parallel のしきい値、ストランドの割り当て |
+| `src/node/builtin.hpp` | 登録不要の葉（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`） |
+| `src/script/ast.hpp` | 式言語の AST（位置付き）と型 |
+| `src/script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
+| `src/script/check.hpp` | 意味解析：代入からの型推論と型検査 |
+| `src/script/program.hpp` | 型付きの命令列へのコンパイルと評価 |
+| `detail/runtime/strand.hpp` | 実行中の経路 `Strand` |
+| `detail/runtime/state.hpp` | ノードごとの実行状態 `NodeState` |
+| `detail/runtime/memo.hpp` | 純粋な葉の結果のキャッシュ `LeafMemo` |
+| `detail/runtime/invalidation.hpp` | Reactive のガードの印 `Invalidation`（watchers への登録と解除） |
+| `detail/runtime/executor.hpp` | 実行の本体 `Executor`（初回の再帰、経路の記録、再開、halt） |
+| `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
+| `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
 | `trace/tracer.hpp` | 状態変化の通知先 `Tracer` |
 | `tree.hpp` | `Tree`：`TreeDefinition` から作る実行インスタンス。上の部品を束ねる窓口 |
 
 ### 定義とインスタンス
 
-- **`TreeDefinition`**（定義）：構造と、構造だけで決まる解析結果。葉は「どの種別を、どの属性で作るか」（`LeafSpecification`）だけを持つ。`std::shared_ptr<const TreeDefinition>` で共有する
-- **`Tree`**（インスタンス）：`TreeDefinition` から葉を生成し、Blackboard に対してポートを解決して、実行状態を持つ。1つの定義から、別々の Blackboard を持つインスタンスをいくつでも作れる
+- **`TreeDefinition`**（定義）：平坦化した構造と、構造だけで決まる解析結果。Generator が作る
+- **`Tree`**（インスタンス）：`TreeDefinition`・生成済みの葉・Blackboard を持ち、実行状態を持つ。`TreeBuilder::build` で作り、1つの `TreeBuilder` から別々の Blackboard を持つインスタンスをいくつでも作れる
 
 葉の純粋さと読むスロットは、葉を生成するまで分からない。だから、それに依存する解析（ガード部分・キャッシュの配置・watchers への登録）は、`TreeDefinition` ではなく `Tree` の生成時に行う。
 
-定義の読み直しは「定義ファイルから `TreeDefinition` を作り直して、`Tree` を作り直す」で済む。
+定義の読み直しは「`build` をもう一度呼んで、`Tree` を差し替える」で済む。
 
 ### 定義ファイル
 
 ```mermaid
 flowchart LR
-  x["trees.xml"] --> p["xml::parse"] --> l["TreeFile<br/>SubTree 展開・キーの付け替え"] --> b["TreeBuilder → analyze"] --> d["TreeDefinition"] --> t["Tree"]
+  x["trees.xml"] --> p["xml::parse"] --> a["Analyzer<br/>SubTree 展開・検査・型推論"] --> o["Optimizer"] --> g["Generator"] --> t["Tree"]
 ```
 
 - **SubTree の展開**：呼び出しごとに `Scope`（引数の表・`_autoremap`・非公開キーの接頭辞）を作り、葉の属性の `{key}` をここで書き換える。`{@key}` は根、引数にあれば呼び出し側で解決済みの値、`_autoremap` なら呼び出し側に委ね、どれでもなければ `呼び出し名#n/key`。展開後は普通のツリーなので、実行系は SubTree を知らない。ノード名は `Approach/Copy` のように呼び出しの経路を付ける
-- **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick は同じ `TreeDefinition` を動かすので速さは変わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
+- **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick の速さには関わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
 - **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
-- **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文と構造を検査する。葉の種別が登録済みかどうかは `Registry` が実行時にしか分からないので、`Tree` の生成時に検査する
+- **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文・構造・スクリプトを検査する。登録される葉は実行時にしか分からないので、未登録の種別のポートは検査せず、`build` の解析で検査する
+- 各段階の詳細は [build_pipeline.md](build_pipeline.md)
 
 ### 葉のライフサイクル
 
@@ -156,14 +158,11 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s["code / if 属性"] --> p["parse<br/>位置付き AST"] --> r["SubTree の付け替え<br/>変数名 / リテラル"] --> c1["infer(final=false)<br/>読み込み時"]
-  c1 --> d["TreeDefinition<br/>LeafSpecification.code"] --> c2["infer(final=true)<br/>Tree 生成時"] --> g["Program::compile<br/>スロットに解決"]
+  s["code / if 属性"] --> p["parse<br/>位置付き AST"] --> r["SubTree の付け替え<br/>変数名 / リテラル"] --> c["infer<br/>Analyzer"] --> g["Program::compile<br/>Generator・スロットに解決"]
 ```
 
-- **ノード**：`Script` と `Condition` は組み込みの葉（`LeafSpecification.code` を持つ）。`Precondition` は `Kind::Precondition` のデコレータで、条件は `Node.leaf` が指す `Condition` の葉。子を始めるときだけ評価し、その後は素通り（pass-through）ノードとして振る舞う
-- **意味解析は2回**：
-  - 読み込み時：`<Variable>` の型を種に、代入の右辺から左辺の型を不動点まで推論し（int ← float は float に広げる）、全部の式を型検査する。型の決まらない変数は葉のポート由来かもしれないので保留
-  - `Tree` 生成時：登録された葉を先に作ってポートのスロットを用意し、既存スロットの型と `<Variable>` を固定の種にして推論し直す。ここで決まらない変数は「何も定義していない」エラー。ポートの型と食い違う代入もここで見つかる
+- **ノード**：`Script` と `Condition` は組み込みの葉（IR では `ir::Script`）。`Precondition` は `Kind::Precondition` のデコレータで、条件は `Node.leaf` が指す `Condition` の葉。子を始めるときだけ評価し、その後は素通り（pass-through）ノードとして振る舞う
+- **意味解析は Analyzer で1回**：登録時に読んだポートの型・`<Variable>`・すでに Blackboard にあるキーの型を固定の種にして、代入の右辺から左辺の型を不動点まで推論し（int ← float は float に広げる）、全部の式を型検査する。決まらない変数は「何も定義していない」エラー。ポートの型と食い違う代入もここで見つかる。入口でないツリーは SubTree として呼ばれる前提なので、決まらない変数を許す
 - **SubTree**：変数名はポートと同じ規則で付け替える。リテラルが渡された変数は定数になり、そこへの代入はエラー
 - **評価**：スタック型の命令列。命令は型ごとに分かれていて（`CmpI`・`CmpD`・`AddI` …）、評価中に型で分岐しない。スタックの最大の深さはコンパイル時に決まり、評価中は確保しない。`&&`・`||` は短絡評価
 - **既存の仕組みとの連携**：`Condition` は読むスロットを `dependencies` に持つ純粋な葉なので、`LeafMemo` と Reactive のガードの飛ばしがそのまま効く。`Script` は値が変わったときだけスロットを `bump()` するので、見ている Reactive ノードに印が付く
@@ -215,20 +214,11 @@ struct Node {
 
 ```cpp
 TreeBuilder builder;
-builder.begin(Kind::Sequence);            // 制御ノード（parameter, second_parameter, name は省略可）
-builder.leaf("MoveTo", {{"goal", "{target}"}});
-builder.end();
-auto definition = builder.build();               // 検査と解析。std::shared_ptr<const TreeDefinition>
-Tree tree(definition, registry, blackboard);  // 葉の生成とポートの解決
+builder.register_node<MoveTo>("MoveTo");
+auto tree = builder.build("trees.xml", "Main", blackboard);  // 解析・最適化・葉の生成・ポートの接続
 ```
 
-定義ファイルのローダーや、将来のコード生成もこの API の上に乗せる。エラーはすべて `kodama::Error` で、tick 中には起きない。
-
-| 検出するタイミング | エラー |
-| --- | --- |
-| `TreeBuilder::end()` | デコレータの子が1個でない、制御ノードに子がない、`begin` のない `end` |
-| `TreeBuilder::build()` | 閉じていない `begin`、ツリーが空、ルートが2つ以上 |
-| `Tree` の生成 | 登録されていないノード種別、ポートの不足、Blackboard の型の不一致、リテラルの変換失敗。メッセージにノード名が付く |
+エラーはすべて `kodama::Error` で、tick 中には起きない。定義ファイルの誤り（構造、未知の種別やポート、ポートの不足、型の食い違い、リテラルの変換失敗、スクリプトの誤り）は Analyzer がすべて位置付きで出す。
 
 ## Blackboard とポート
 
@@ -237,7 +227,7 @@ Tree tree(definition, registry, blackboard);  // 葉の生成とポートの解�
 ```cpp
 struct SlotBase {
   uint32_t version;                 // 書き込むたびに +1
-  const std::type_info* type;
+  const SlotType* type;             // 型ごとの操作（構築・文字列からの変換・代入）の表
   std::vector<uint8_t*> watchers;   // 依存する Reactive ノードの dirty フラグ
   void bump();                      // version++ と watchers への印付け
 };
@@ -246,6 +236,7 @@ template <class T> struct Slot : SlotBase { T value; };
 
 - Blackboard はキー名 → スロットの表を持つが、**名前で引くのは構築時だけ**。実行時はスロットへのポインタを直接使う
 - 同じキーを別の型で使うと構築時にエラー
+- `build` は、まだないキーのスロットを1つの領域にまとめて確保する。すでにあるキーはそのスロットを使う
 - `Blackboard::set(key, v)` は実行時にも使えるが、毎回ハッシュ検索が走る。頻繁に書くなら `slot<T>(key)` でポインタを取っておく
 
 ### ポート
@@ -255,12 +246,12 @@ template <class T> struct Slot : SlotBase { T value; };
 | `In<T>` | `const Slot<T>*` | `*in`、`in->`、`in.get()`。ポインタを1回たどるだけ |
 | `Out<T>` | `Slot<T>*` | `set(v)` で書いて `bump()`。`ref()` で直接いじったら `touch()` |
 
-ポートは葉ノードのコンストラクタで `Binder` から受け取る。
+ポートは葉のメンバとして宣言する。`register_node<T>` が `T` を1回作ってポートの一覧を読むので、Analyzer は葉を作る前にポートを検査できる。
 
 ```cpp
 struct Approach : Leaf {
-  In<double> speed; Out<int> count;
-  Approach(Binder& b) : speed(b.in<double>("speed", 0.5)), count(b.out<int>("count")) {}
+  In<double> speed{this, "speed", 0.5};
+  Out<int> count{this, "count"};
 };
 ```
 
@@ -270,7 +261,7 @@ struct Approach : Leaf {
 | --- | --- |
 | `"{key}"` | Blackboard の `key` を参照する |
 | それ以外 | リテラル。構築時に `parse_value<T>` で変換し、名前のないスロットに入れる |
-| 属性なし | `in()` の第2引数のデフォルト値。デフォルトもなければ構築時にエラー |
+| 属性なし | 宣言のデフォルト値。デフォルトもなければ構築時にエラー |
 
 - `parse_value<T>` は `std::string`・`bool`・数値型（`std::from_chars`）に対応。独自型は `kodama::Parse<T>::from(std::string_view)` を特殊化する
 - 出力ポートは `{key}` 必須
@@ -402,7 +393,7 @@ Running が続く間のコストは「チェックポイントの数 + top の�
 
 ### 純粋な葉ノードのキャッシュ
 
-`Binder::set_pure()`（またはコンストラクタで `pure = true`）を宣言した葉は、入力スロットの `version` を前回と比べ、変わっていなければ `tick()` を呼ばずに前回の結果を返す。
+コンストラクタで `pure = true` にした葉は、入力スロットの `version` を前回と比べ、変わっていなければ `tick()` を呼ばずに前回の結果を返す。
 
 - 純粋な葉は Running を返してはいけない（デバッグビルドの assert のみ）
 - 外部状態（ROS のトピックなど）を直接読む条件を純粋と宣言すると、古い結果を返し続ける。外部の値はいったん Blackboard に書いてから読む

@@ -1,58 +1,29 @@
 #include <string>
 
-#include "xml_helpers.hpp"
+#include "helpers.hpp"
 
 using namespace test;
 
-static std::string error_of(const std::function<void()>& action) {
-  try {
-    action();
-  } catch (const Error& error) {
-    return error.what();
-  }
-
-  return "";
-}
-
-static bool has(const std::string& text, const std::string& part) {
-  if (text.find(part) != std::string::npos) return true;
-
-  std::printf("  got: %s\n", text.c_str());
-  return false;
-}
-
-static std::string xml(const std::string& body, const std::string& variables = "") {
-  return "<Kodama>" + variables + "<Tree id='A'>" + body + "</Tree></Kodama>";
-}
-
-static std::shared_ptr<const TreeDefinition> definition(const std::string& body, const std::string& variables = "") {
-  return TreeFile::parse(xml(body, variables), "t.xml").main();
-}
-
 struct TakeInteger : Leaf {
-  In<int> value;
-
-  TakeInteger(Binder& binder) : value(binder.in<int>("x")) {}
+  In<int> value{this, "x"};
 
   Status tick(Context&) override { return *value > 0 ? Status::Success : Status::Failure; }
 };
 
 int main() {
   Fixture fixture;
-  add_copy(fixture.registry);
-  fixture.registry.add<TakeInteger>("TakeInteger");
+  fixture.builder.register_node<TakeInteger>("TakeInteger");
 
   // 演算・優先順位・短絡評価・三項演算子
   {
     auto blackboard = std::make_shared<Blackboard>();
-    Tree tree(
-        definition("<Script code='a := 1 + 2 * 3; b := (1 + 2) * 3; c := 7 / 2; d := 7 / 2.0; e := 7 % 3; "
-                   "f := -a + 10; g := 1 &lt; 2 &amp;&amp; !(2 &lt; 1) || false; h := a == 7 ? 1.5 : 2; "
-                   "s := \"x\"; z := 5 / 0; k := 10; k -= 3; k *= 2; m := 1; m += 0.5'/>"),
-        fixture.registry,
+    auto tree = fixture.build(
+        "<Script code='a := 1 + 2 * 3; b := (1 + 2) * 3; c := 7 / 2; d := 7 / 2.0; e := 7 % 3; "
+        "f := -a + 10; g := 1 &lt; 2 &amp;&amp; !(2 &lt; 1) || false; h := a == 7 ? 1.5 : 2; "
+        "s := \"x\"; z := 5 / 0; k := 10; k -= 3; k *= 2; m := 1; m += 0.5'/>",
         blackboard);
 
-    CHECK(tree.tick() == Status::Success);
+    CHECK(tree->tick() == Status::Success);
     CHECK(blackboard->get<int64_t>("a") == 7);
     CHECK(blackboard->get<int64_t>("b") == 9);
     CHECK(blackboard->get<int64_t>("c") == 3);
@@ -70,33 +41,29 @@ int main() {
   // 代入からの推論は順序に依らない（後で代入される変数を先に読む）
   {
     auto blackboard = std::make_shared<Blackboard>();
-    Tree tree(
-        definition("<Sequence><Script code='y := x * 2'/><Script code='x := 0.25'/></Sequence>"),
-        fixture.registry,
-        blackboard);
+    auto tree = fixture.build("<Sequence><Script code='y := x * 2'/><Script code='x := 0.25'/></Sequence>", blackboard);
 
-    tree.tick();
-    tree.tick();
+    tree->tick();
+    tree->tick();
     CHECK(blackboard->get<double>("y") == 0.5);
   }
 
   // Condition と Precondition
   {
     auto blackboard = std::make_shared<Blackboard>();
-    Tree tree(
-        definition("<Sequence>"
-                   "<Script code='n := 2'/>"
-                   "<Fallback>"
-                   "  <Precondition if='n == 1'><Script code='r := 10'/></Precondition>"
-                   "  <Precondition if='n == 2 &amp;&amp; r == 0'><Script code='r := 20'/></Precondition>"
-                   "</Fallback>"
-                   "<Condition if='r == 20'/>"
-                   "<Precondition if='false' else='SUCCESS'><Script code='r := 99'/></Precondition>"
-                   "</Sequence>"),
-        fixture.registry,
+    auto tree = fixture.build(
+        "<Sequence>"
+        "<Script code='n := 2'/>"
+        "<Fallback>"
+        "  <Precondition if='n == 1'><Script code='r := 10'/></Precondition>"
+        "  <Precondition if='n == 2 &amp;&amp; r == 0'><Script code='r := 20'/></Precondition>"
+        "</Fallback>"
+        "<Condition if='r == 20'/>"
+        "<Precondition if='false' else='SUCCESS'><Script code='r := 99'/></Precondition>"
+        "</Sequence>",
         blackboard);
 
-    CHECK(tree.tick() == Status::Success);
+    CHECK(tree->tick() == Status::Success);
     CHECK(blackboard->get<int64_t>("r") == 20);
   }
 
@@ -105,37 +72,32 @@ int main() {
     auto blackboard = std::make_shared<Blackboard>();
     blackboard->set<bool>("go", true);
     Fixture other_fixture;
-    Tree tree(
-        definition("<Precondition if='go'><S/></Precondition>", "<Variable name='go' type='bool'/>"),
-        other_fixture.registry,
-        blackboard);
+    auto tree = other_fixture.build("<Precondition if='go'><S/></Precondition>", blackboard, "<Variable name='go' type='bool'/>");
     other_fixture.scripts[0]->behavior = [] { return Status::Running; };
-    CHECK(tree.tick() == Status::Running);
+    CHECK(tree->tick() == Status::Running);
 
     blackboard->set<bool>("go", false);
-    CHECK(tree.tick() == Status::Running);
+    CHECK(tree->tick() == Status::Running);
 
     other_fixture.scripts[0]->behavior = [] { return Status::Success; };
-    CHECK(tree.tick() == Status::Success);
-    CHECK(tree.tick() == Status::Failure);  // 次に始めるときは評価する
+    CHECK(tree->tick() == Status::Success);
+    CHECK(tree->tick() == Status::Failure);  // 次に始めるときは評価する
   }
 
   // Condition は pure: Reactive のガードとして入力が変われば止まり、変わらなければ評価を飛ばす
   {
     auto blackboard = std::make_shared<Blackboard>();
     Fixture other_fixture;
-    Tree tree(
-        definition(
-            "<ReactiveSequence><Condition if='speed &lt; 1.0'/><S/></ReactiveSequence>",
-            "<Variable name='speed' type='float' initial_value='0.5'/>"),
-        other_fixture.registry,
-        blackboard);
+    auto tree = other_fixture.build(
+        "<ReactiveSequence><Condition if='speed &lt; 1.0'/><S/></ReactiveSequence>",
+        blackboard,
+        "<Variable name='speed' type='float' initial_value='0.5'/>");
     other_fixture.scripts[0]->behavior = [] { return Status::Running; };
-    CHECK(tree.tick() == Status::Running);
-    CHECK(tree.tick() == Status::Running);
+    CHECK(tree->tick() == Status::Running);
+    CHECK(tree->tick() == Status::Running);
 
-    tree.post([](Blackboard& blackboard) { blackboard.set<double>("speed", 2.0); });
-    CHECK(tree.tick() == Status::Failure);
+    tree->post([](Blackboard& blackboard) { blackboard.set<double>("speed", 2.0); });
+    CHECK(tree->tick() == Status::Failure);
     CHECK(other_fixture.scripts[0]->halts == 1);
   }
 
@@ -143,56 +105,48 @@ int main() {
   {
     auto blackboard = std::make_shared<Blackboard>();
     Fixture other_fixture;
-    Tree tree(
-        definition(
-            "<Parallel><ReactiveSequence><Condition if='!stop'/><S/></ReactiveSequence>"
-            "<Sequence><S/><Script code='stop := true'/></Sequence></Parallel>",
-            "<Variable name='stop' type='bool' initial_value='false'/>"),
-        other_fixture.registry,
-        blackboard);
+    auto tree = other_fixture.build(
+        "<Parallel><ReactiveSequence><Condition if='!stop'/><S/></ReactiveSequence>"
+        "<Sequence><S/><Script code='stop := true'/></Sequence></Parallel>",
+        blackboard,
+        "<Variable name='stop' type='bool' initial_value='false'/>");
     other_fixture.scripts[0]->behavior = [] { return Status::Running; };
     other_fixture.scripts[1]->behavior = [] { return Status::Running; };
-    CHECK(tree.tick() == Status::Running);
+    CHECK(tree->tick() == Status::Running);
 
     other_fixture.scripts[1]->behavior = [] { return Status::Success; };
-    CHECK(tree.tick() == Status::Running);  // この tick で stop := true
-    CHECK(tree.tick() == Status::Failure);
+    CHECK(tree->tick() == Status::Running);  // この tick で stop := true
+    CHECK(tree->tick() == Status::Failure);
     CHECK(other_fixture.scripts[0]->halts == 1);
   }
 
   // 葉のポートの型と突き合わせる
   {
     auto blackboard = std::make_shared<Blackboard>();
-    Tree tree(
-        definition("<Sequence><Script code='x := 3'/><TakeInteger x='{x}'/></Sequence>"),
-        fixture.registry,
-        blackboard);
-    CHECK(tree.tick() == Status::Success);
+    auto tree = fixture.build("<Sequence><Script code='x := 3'/><TakeInteger x='{x}'/></Sequence>", blackboard);
+    CHECK(tree->tick() == Status::Success);
     CHECK(blackboard->get<int>("x") == 3);  // ポートの int32 スロットをそのまま使う
 
-    CHECK(has(error_of([&] {
-                Tree other_tree(definition("<Sequence><Script code='x := 2.5'/><TakeInteger x='{x}'/></Sequence>"), fixture.registry);
-              }),
+    CHECK(has(error_of([&] { fixture.build("<Sequence><Script code='x := 2.5'/><TakeInteger x='{x}'/></Sequence>"); }),
               "t.xml:1:51: cannot assign float to 'x' (int)"));
   }
 
   // SubTree の引数: キーは付け替え、リテラルは定数になる
   {
     auto blackboard = std::make_shared<Blackboard>();
-    auto parsed_definition = TreeFile::parse(R"(<Kodama main="M">
+    auto tree = fixture.build_file(R"(<Kodama main="M">
       <Variable name="count" type="int" initial_value="0"/>
       <Tree id="M"><Sequence><SubTree id="Inc" c="{count}" step="2"/><SubTree id="Inc" c="{count}" step="3"/></Sequence></Tree>
       <Tree id="Inc"><Sequence><Script code="tmp := c; c += step"/><Condition if="tmp &gt;= 0"/></Sequence></Tree>
-    </Kodama>)", "t.xml").main();
+    </Kodama>)", blackboard);
 
-    Tree tree(parsed_definition, fixture.registry, blackboard);
-    CHECK(tree.tick() == Status::Success);
+    CHECK(tree->tick() == Status::Success);
     CHECK(blackboard->get<int64_t>("count") == 5);
     CHECK(blackboard->get<int64_t>("Inc#2/tmp") == 2);
 
-    CHECK(has(error_of([] {
-                TreeFile::parse(R"(<Kodama main="M"><Tree id="M"><SubTree id="B" c="1"/></Tree>
-      <Tree id="B"><Script code="c := 2"/></Tree></Kodama>)", "t.xml");
+    CHECK(has(error_of([&] {
+                fixture.build_file(R"(<Kodama main="M"><Tree id="M"><SubTree id="B" c="1"/></Tree>
+      <Tree id="B"><Script code="c := 2"/></Tree></Kodama>)");
               }),
               "cannot assign to 'c'"));
   }
@@ -201,29 +155,22 @@ int main() {
   {
     auto blackboard = std::make_shared<Blackboard>();
     blackboard->set<int64_t>("ext", 7);
-    Tree tree(
-        definition(
-            "<Script code='y := ext + base'/>",
-            "<Variable name='ext' type='int' initial_value='1'/><Variable name='base' type='int' initial_value='100'/>"),
-        fixture.registry,
-        blackboard);
-    tree.tick();
+    auto tree = fixture.build(
+        "<Script code='y := ext + base'/>",
+        blackboard,
+        "<Variable name='ext' type='int' initial_value='1'/><Variable name='base' type='int' initial_value='100'/>");
+    tree->tick();
     CHECK(blackboard->get<int64_t>("y") == 107);
 
     auto second_blackboard = std::make_shared<Blackboard>();
     second_blackboard->set<std::string>("ext", "x");
-    CHECK(has(error_of([&] {
-                Tree other_tree(
-                    definition("<Condition if='ext == 1'/>", "<Variable name='ext' type='int'/>"),
-                    fixture.registry,
-                    second_blackboard);
-              }),
-              "declared int but the blackboard key is string"));
+    CHECK(has(error_of([&] { fixture.build("<Condition if='ext == 1'/>", second_blackboard, "<Variable name='ext' type='int'/>"); }),
+              "<Variable ext> is declared int, but it is string in the blackboard"));
   }
 
-  // 読み込み時のエラー（属性の中の位置まで出す）
-  auto load_error = [](const std::string& body, const std::string& variables = "") {
-    return error_of([&] { TreeFile::parse(xml(body, variables), "t.xml"); });
+  // 解析時のエラー（属性の中の位置まで出す）
+  auto load_error = [&](const std::string& body, const std::string& variables = "") {
+    return error_of([&] { fixture.build(body, nullptr, variables); });
   };
 
   CHECK(has(load_error("<Condition if='a == '/>"), "t.xml:1:42: unexpected end of expression"));
@@ -243,17 +190,19 @@ int main() {
   CHECK(has(load_error("<Precondition if='true' else='RUNNING'><Script code='x := 1'/></Precondition>"),
             "else must be Success or Failure"));
 
-  // 葉のポート由来かもしれないので、読み込み時は未定義でもエラーにしない
-  CHECK(load_error("<Condition if='maybe_port &gt; 0'/>").empty());
+  // 何も定義しない変数は、解析時にエラー
+  CHECK(has(load_error("<Condition if='typo &gt; 0'/>"), "t.xml:1:37: nothing defines 'typo'"));
 
-  // Tree 生成時: 何も定義しない変数はエラー
-  CHECK(has(error_of([&] { Tree other_tree(definition("<Condition if='typo &gt; 0'/>"), fixture.registry); }),
-            "t.xml:1:37: nothing defines 'typo'"));
+  // 入口でないツリーは SubTree として呼ばれる前提なので、引数で決まる変数は未定義でもよい
+  CHECK(fixture
+            .build_file("<Kodama main='M'><Tree id='M'><SubTree id='P' v='{n}'/></Tree>"
+                        "<Tree id='P'><Condition if='v &gt; 0'/></Tree><Variable name='n' type='int'/></Kodama>")
+            ->size() == 1);
 
   // 葉のポートが定義していれば通る
   {
-    Tree other_tree(definition("<Sequence><TakeInteger x='{v}'/><Condition if='v &gt; 0'/></Sequence>"), fixture.registry);
-    CHECK(other_tree.size() == 3);
+    auto tree = fixture.build("<Sequence><TakeInteger x='{v}'/><Condition if='v &gt; 0'/></Sequence>");
+    CHECK(tree->size() == 3);
   }
 
   return report();

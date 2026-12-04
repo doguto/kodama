@@ -10,6 +10,7 @@ Konoha では xml ファイルから木構造を構築する際に最適化パ�
 ### BlackBoard の静的型推論
 
 BlackBoard で使用する変数の型を初期化時に推論する。
+推論と型検査は省略できない意味解析なので Analyzer で行い、その結果を Generator が使う（[build_pipeline.md](build_pipeline.md)）。
 
 #### 効果
 

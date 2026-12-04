@@ -10,9 +10,7 @@ using namespace kodama;
 namespace kodama_engine {
 
 struct ReadInteger : Leaf {
-  In<int64_t> in;
-
-  ReadInteger(Binder& binder) : in(binder.in<int64_t>("in")) {}
+  In<int64_t> in{this, "in"};
 
   Status tick(Context&) override {
     global_sink += *in;

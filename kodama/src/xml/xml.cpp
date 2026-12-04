@@ -1,4 +1,4 @@
-#include "kodama/xml/xml.hpp"
+#include "xml/xml.hpp"
 
 #include "kodama/core/status.hpp"
 
@@ -85,7 +85,7 @@ class Parser {
     return std::string(text_.substr(begin, position_ - begin));
   }
 
-  std::string value(std::vector<Position>& positions) {
+  std::string value(std::vector<Location>& positions) {
     char quote = peek();
     if (quote != '"' && quote != '\'') fail("expected quoted attribute value");
     advance();
@@ -127,8 +127,7 @@ class Parser {
     if (peek() != '<') fail("expected '<'");
 
     Element result;
-    result.line = line_;
-    result.column = column_;
+    result.location = {line_, column_};
     advance();
     result.name = name();
 
@@ -152,7 +151,7 @@ class Parser {
       advance();
       skip_whitespace();
 
-      std::vector<Position> positions;
+      std::vector<Location> positions;
       std::string attribute_value = value(positions);
       if (result.attribute(key)) at(line, column).fail("duplicate attribute '" + key + "'");
 

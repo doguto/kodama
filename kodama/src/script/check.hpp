@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "kodama/script/ast.hpp"
+#include "script/ast.hpp"
 
 namespace kodama::script {
 

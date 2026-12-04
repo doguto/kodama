@@ -9,7 +9,7 @@ int main() {
   // Sequence は実行中の子から再開し、前の子を再 tick しない
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Sequence);
       tip.leaf("S", {});
       tip.leaf("S", {});
@@ -36,7 +36,7 @@ int main() {
   // ReactiveSequence: 条件が反転 -> 実行中のアクションを halt
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.blackboard().set("x", 1);
     tip.begin(Kind::ReactiveSequence);
       tip.leaf("IsPositive", { { "x", "{x}" } });
@@ -61,7 +61,7 @@ int main() {
   // ReactiveFallback: 優先度の高い分岐が、実行中の低い分岐を横取りする
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.blackboard().set("danger", 0);
     tip.begin(Kind::ReactiveFallback);
       tip.begin(Kind::Sequence);
@@ -86,7 +86,7 @@ int main() {
   // スレッドを使わない Timeout
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Timeout, 20);
       tip.leaf("S", {});
     tip.end();
@@ -104,7 +104,7 @@ int main() {
   // milliseconds <= 0 の Timeout は子を tick せずに失敗する
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Timeout, 0);
       tip.leaf("S", {});
     tip.end();
@@ -118,7 +118,7 @@ int main() {
   // 実行中パスは途中のノードを飛ばす
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Sequence);
       tip.begin(Kind::Inverter);
         tip.begin(Kind::Sequence);
@@ -140,7 +140,7 @@ int main() {
   // Repeat / Retry
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Repeat, 5);
       tip.leaf("S", {});
     tip.end();
@@ -151,7 +151,7 @@ int main() {
     CHECK(fixture.scripts[0]->ticks == 5);
 
     Fixture other_fixture;
-    TestTree other_tree(other_fixture.registry);
+    TestTree other_tree(other_fixture);
     other_tree.begin(Kind::Retry, 3);
       other_tree.leaf("S", {});
     other_tree.end();
@@ -165,7 +165,7 @@ int main() {
   // SequenceWithMemory は失敗した子から再開する
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::SequenceWithMemory);
       tip.leaf("S", {});
       tip.leaf("S", {});
@@ -184,7 +184,7 @@ int main() {
   // Parallel
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Parallel, -1, 1);
       tip.leaf("S", {});
       tip.leaf("S", {});
@@ -204,7 +204,7 @@ int main() {
   // 高速パス: アクションがガードの入力に書き込む -> 次の tick で再評価が必要
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.blackboard().set("x", 1);
     auto* slot = tip.blackboard().slot<int>("x");
     tip.begin(Kind::ReactiveSequence);
@@ -233,7 +233,7 @@ int main() {
   // Delay: 待機が終わるまで Running、その後子を1回実行する
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Delay, 20);
       tip.leaf("S", {});
     tip.end();
@@ -254,7 +254,7 @@ int main() {
   // KeepRunningUntilFailure
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::KeepRunningUntilFailure);
       tip.leaf("S", {});
     tip.end();
@@ -271,7 +271,7 @@ int main() {
   // reactive ガード下で分岐が実行中の Parallel: ガードが反転 -> 全分岐を halt
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.blackboard().set("ok", 1);
     tip.begin(Kind::ReactiveSequence);
       tip.leaf("IsPositive", { { "x", "{ok}" } });
@@ -310,7 +310,7 @@ int main() {
   // 深いチェーン: 深さ 50 のリーフが実行中、完了後に次の兄弟が実行される
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     for (int index = 0; index < 50; index++) tip.begin(Kind::Sequence);
     tip.leaf("S", {});
     tip.leaf("S", {});
@@ -335,7 +335,7 @@ int main() {
   // ネストした reactive: 内側のガードの変化は内側の分岐だけをやり直す
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.blackboard().set("a", 1);
     tip.blackboard().set("b", 1);
     tip.begin(Kind::ReactiveSequence);
@@ -376,7 +376,7 @@ int main() {
   // Sequence 内の Delay と、実行中の子を囲む Repeat
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Repeat, 2);
       tip.begin(Kind::Sequence);
         tip.begin(Kind::Delay, 5);
@@ -406,7 +406,7 @@ int main() {
   // 仮想時計: Delay と Timeout は差し替えた時計で進む
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Sequence);
       tip.begin(Kind::Delay, 100);
         tip.leaf("S");
@@ -439,7 +439,7 @@ int main() {
   // start: 入ったときだけ tick の前に呼ばれ、再開では呼ばれない
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::ReactiveSequence);
       tip.leaf("S", {});
       tip.leaf("S", {});
@@ -479,9 +479,9 @@ int main() {
   // 組み込みの Sleep は入るたびに待ち時間を測り直す
   {
     Fixture fixture;
-    TestTree tip(fixture.registry);
+    TestTree tip(fixture);
     tip.begin(Kind::Sequence);
-      tip.leaf("Sleep", { { "msec", "100" } });
+      tip.leaf("Sleep", { { "milliseconds", "100" } });
       tip.leaf("S", {});
     tip.end();
     tip.finalize();

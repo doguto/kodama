@@ -1,4 +1,4 @@
-#include "kodama/runtime/inbox.hpp"
+#include "kodama/detail/runtime/inbox.hpp"
 
 namespace kodama {
 

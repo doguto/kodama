@@ -1,4 +1,4 @@
-#include "kodama/script/program.hpp"
+#include "script/program.hpp"
 
 #include <cstdlib>
 #include <string>
@@ -6,8 +6,10 @@
 
 namespace kodama::script {
 
-SlotKind slot_kind(const SlotBase& slot) {
-  const std::type_info& type = *slot.type;
+SlotKind slot_kind(const SlotBase& slot) { return slot_kind(*slot.type); }
+
+SlotKind slot_kind(const SlotType& slot_type) {
+  const std::type_info& type = *slot_type.type;
 
   if (type == typeid(bool)) return SlotKind::Boolean;
   if (type == typeid(int32_t)) return SlotKind::Integer32;

@@ -6,8 +6,6 @@ using namespace kodama;
 namespace kodama_engine {
 
 struct Running : Leaf {
-  Running(Binder&) {}
-
   Status tick(Context&) override { return Status::Running; }
 };
 

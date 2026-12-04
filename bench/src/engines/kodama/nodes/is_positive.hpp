@@ -7,10 +7,12 @@ using namespace kodama;
 
 namespace kodama_engine {
 
+// pure かどうかで Reactive のガードの扱いが変わるのを比べるため、両方を登録する
+template <bool Pure>
 struct IsPositive : Leaf {
-  In<int64_t> value;
+  In<int64_t> value{this, "x"};
 
-  IsPositive(Binder& binder, bool pure) : value(binder.in<int64_t>("x")) { binder.set_pure(pure); }
+  IsPositive() { pure = Pure; }
 
   Status tick(Context&) override { return *value > 0 ? Status::Success : Status::Failure; }
 };

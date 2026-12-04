@@ -10,14 +10,14 @@
 using namespace kodama;
 using std::chrono::milliseconds;
 
-struct IsBatteryLow : Leaf {
-  In<double> battery, threshold;
+// 葉は型だけで登録するので、外部オブジェクトはここから渡す。ツリーを作る前に main が設定する
+inline World* world = nullptr;
 
-  IsBatteryLow(Binder& binder)
-      : battery(binder.in<double>("battery")),
-        threshold(binder.in<double>("threshold")) {
-    binder.set_pure();
-  }
+struct IsBatteryLow : Leaf {
+  In<double> battery{this, "battery"};
+  In<double> threshold{this, "threshold"};
+
+  IsBatteryLow() { pure = true; }
 
   Status tick(Context&) override {
     return *battery < *threshold ? Status::Success : Status::Failure;
@@ -25,14 +25,10 @@ struct IsBatteryLow : Leaf {
 };
 
 struct MoveTo : Leaf {
-  In<std::string> goal;
-  In<int> duration_milliseconds;
+  In<std::string> goal{this, "goal"};
+  In<int> duration_milliseconds{this, "duration_milliseconds"};
   bool moving = false;
   Clock::time_point arrival{};
-
-  MoveTo(Binder& binder)
-      : goal(binder.in<std::string>("goal")),
-        duration_milliseconds(binder.in<int>("duration_milliseconds")) {}
 
   Status tick(Context& context) override {
     if (!moving) {
@@ -54,10 +50,7 @@ struct MoveTo : Leaf {
 };
 
 struct WaitForItem : Leaf {
-  In<bool> visible;
-
-  WaitForItem(Binder& binder)
-      : visible(binder.in<bool>("visible")) {}
+  In<bool> visible{this, "visible"};
 
   Status tick(Context&) override {
     return *visible ? Status::Success : Status::Running;
@@ -66,13 +59,8 @@ struct WaitForItem : Leaf {
 
 // Retry の動きを見せるため、1回おきに失敗する
 struct Grasp : Leaf {
-  Out<bool> holding;
-  World& world;
+  Out<bool> holding{this, "holding"};
   int attempts = 0;
-
-  Grasp(Binder& binder, World& world)
-      : holding(binder.out<bool>("holding")),
-        world(world) {}
 
   Status tick(Context&) override {
     if (++attempts % 2 == 1) {
@@ -81,35 +69,30 @@ struct Grasp : Leaf {
     }
 
     std::printf("[Grasp] ok\n");
-    world.item_present = false;
+    world->item_present = false;
     holding.set(true);
     return Status::Success;
   }
 };
 
 struct Charge : Leaf {
-  In<double> battery, target;
-  World& world;
-
-  Charge(Binder& binder, World& world)
-      : battery(binder.in<double>("battery")),
-        target(binder.in<double>("target")),
-        world(world) {}
+  In<double> battery{this, "battery"};
+  In<double> target{this, "target"};
 
   Status tick(Context&) override {
-    if (!world.charging) {
-      world.charging = true;
+    if (!world->charging) {
+      world->charging = true;
       std::printf("[Charge] start (battery %.2f)\n", *battery);
     }
 
     if (*battery < *target) return Status::Running;
 
-    world.charging = false;
+    world->charging = false;
     std::printf("[Charge] done (battery %.2f)\n", *battery);
     return Status::Success;
   }
 
   void halt() override {
-    world.charging = false;
+    world->charging = false;
   }
 };

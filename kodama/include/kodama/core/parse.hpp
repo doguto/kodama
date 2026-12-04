@@ -12,6 +12,11 @@ namespace kodama {
 template <typename T>
 struct Parse;
 
+// 文字列から読める型か。読めない型はポートにリテラルを書けない
+template <typename T>
+constexpr bool parsable = std::is_same_v<T, std::string> || std::is_arithmetic_v<T> ||
+                          requires(std::string_view text) { Parse<T>::from(text); };
+
 // tick 中に変換しないよう、リテラルのポート値はビルド時に一度だけ変換する
 template <typename T>
 T parse_value(std::string_view text) {

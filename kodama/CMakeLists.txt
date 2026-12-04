@@ -10,28 +10,32 @@ endif()
 find_package(Threads REQUIRED)
 
 add_library(kodama
+  src/blackboard/blackboard.cpp
+  src/compiler/analysis.cpp
+  src/compiler/analyzer.cpp
+  src/compiler/catalog.cpp
+  src/compiler/generator.cpp
+  src/compiler/optimizer.cpp
   src/node/builtin.cpp
   src/runtime/executor.cpp
   src/runtime/inbox.cpp
   src/runtime/invalidation.cpp
   src/runtime/memo.cpp
   src/runtime/waker.cpp
-  src/script/bind.cpp
   src/script/check.cpp
   src/script/parser.cpp
   src/script/program.cpp
   src/tree.cpp
-  src/tree/analysis.cpp
-  src/tree/builder.cpp
   src/tree/kind.cpp
-  src/tree/loader.cpp
-  src/tree/tree_file.cpp
+  src/tree_builder.cpp
   src/xml/xml.cpp
 )
 add_library(kodama::kodama ALIAS kodama)
 target_include_directories(kodama PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
+# 解析・生成の内部ヘッダ。テストと kodama_check も使う
+target_include_directories(kodama PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(kodama PUBLIC cxx_std_20)
 target_compile_options(kodama PRIVATE -Wall -Wextra)
 set_target_properties(kodama PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -40,20 +44,21 @@ target_link_libraries(kodama PUBLIC Threads::Threads)
 add_executable(kodama_check tools/check_main.cpp)
 add_executable(kodama::kodama_check ALIAS kodama_check)
 target_link_libraries(kodama_check PRIVATE kodama)
+target_include_directories(kodama_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 include(cmake/kodamaTrees.cmake)
 
 if(KODAMA_BUILD_TESTS)
   enable_testing()
-  foreach(test_name builder ports executor threading tree_file script nodes)
+  foreach(test_name analyzer generator ports executor threading script nodes)
     add_executable(kodama_test_${test_name} test/test_${test_name}.cpp)
     target_link_libraries(kodama_test_${test_name} PRIVATE kodama)
+    target_include_directories(kodama_test_${test_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(kodama_test_${test_name} PRIVATE -Wall -Wextra)
     add_test(NAME ${test_name} COMMAND kodama_test_${test_name})
   endforeach()
   add_executable(kodama_test_reference_fuzz test/test_reference_fuzz.cpp)
   target_link_libraries(kodama_test_reference_fuzz PRIVATE kodama)
   add_test(NAME reference_fuzz COMMAND kodama_test_reference_fuzz 2000)
-  target_compile_definitions(kodama_test_tree_file PRIVATE KODAMA_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test")
 
   add_test(NAME check_ok COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/robot.xml)
   add_test(NAME check_bad COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/broken.xml)

@@ -1,4 +1,4 @@
-#include "kodama/tree/analysis.hpp"
+#include "compiler/analysis.hpp"
 
 #include <algorithm>
 
@@ -38,7 +38,7 @@ void analyze(TreeDefinition& definition) {
     const Node& node = definition.nodes[index];
 
     if (is_reactive(node.kind)) definition.reactive_scratch[index] = strands++;
-    if (node.kind == Kind::Decorator) definition.parallel_strands[index] = strands++;
+    if (node.kind == Kind::CustomDecorator) definition.parallel_strands[index] = strands++;
 
     if (node.kind == Kind::ParallelAll) {
       const int total = (int)definition.child_count(index);
