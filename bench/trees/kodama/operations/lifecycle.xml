@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- 葉の開始・終了と中断。StartAndSucceed は毎 tick 入って1 tick で終わる。Halt は条件が1 tick おきに失敗し、Running の作業がそのたびに中断される -->
+<Kodama main="StartAndSucceed">
+  <Tree id="StartAndSucceed">
+    <Counter limit="1"/>
+  </Tree>
+
+  <Tree id="Halt">
+    <ReactiveSequence>
+      <Alternate/>
+      <Running/>
+    </ReactiveSequence>
+  </Tree>
+</Kodama>

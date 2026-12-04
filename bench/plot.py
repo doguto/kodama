@@ -17,7 +17,9 @@ from plotting.tick_latency import tick_latency_chart
 def main(source: str, output_directory: str) -> None:
     with open(source) as file:
         rows = list(csv.DictReader(file))
+
     os.makedirs(f"{output_directory}/charts", exist_ok=True)
+
     tick_latency_chart(rows, f"{output_directory}/tick_latency.svg")
     group_charts(rows, f"{output_directory}/charts")
 

@@ -1,0 +1,106 @@
+#pragma once
+#include <cstdint>
+
+#include "kodama/core/status.hpp"
+
+namespace kodama {
+
+// Leaf 以外はランタイム自身が実行する。
+enum class Kind : uint8_t {
+  Sequence,
+  SequenceWithMemory,
+  ReactiveSequence,
+  Fallback,
+  ReactiveFallback,
+
+  // parameter = 成功閾値, second_parameter = 失敗閾値
+  Parallel,
+
+  // 全部の子の終了を待つ。parameter = 失敗の上限
+  ParallelAll,
+
+  Inverter,
+  ForceSuccess,
+  ForceFailure,
+
+  // parameter = 回数 (-1 で無限)
+  Repeat,
+
+  // parameter = 試行回数 (-1 で無限)
+  Retry,
+
+  // parameter = ミリ秒
+  Timeout,
+  Delay,
+
+  KeepRunningUntilFailure,
+
+  // leaf = 条件の葉, second_parameter = 条件が偽のときの Status
+  Precondition,
+
+  // leaf から parameter 個 = 各 case の条件の葉。最後の子は default
+  Switch,
+
+  // leaf = 独自デコレータ
+  CustomDecorator,
+
+  Leaf,
+};
+
+const char* kind_name(Kind kind);
+
+// 子はちょうど1つ
+constexpr bool is_decorator(Kind kind) {
+  switch (kind) {
+    case Kind::Inverter:
+    case Kind::ForceSuccess:
+    case Kind::ForceFailure:
+    case Kind::Repeat:
+    case Kind::Retry:
+    case Kind::Timeout:
+    case Kind::Delay:
+    case Kind::KeepRunningUntilFailure:
+    case Kind::Precondition:
+    case Kind::CustomDecorator:
+      return true;
+    default:
+      return false;
+  }
+}
+
+constexpr bool is_reactive(Kind kind) { return kind == Kind::ReactiveSequence || kind == Kind::ReactiveFallback; }
+
+// 子孫が実行中の間、毎 tick 再検査する
+constexpr bool is_checkpoint(Kind kind) { return is_reactive(kind) || kind == Kind::Timeout || kind == Kind::Switch; }
+
+constexpr bool is_parallel(Kind kind) { return kind == Kind::Parallel || kind == Kind::ParallelAll; }
+
+// 子が終了したときだけ動作する（Delay / KeepRunningUntilFailure は先端で待機することもある）
+constexpr bool is_pass_through(Kind kind) {
+  switch (kind) {
+    case Kind::Sequence:
+    case Kind::SequenceWithMemory:
+    case Kind::Fallback:
+    case Kind::Inverter:
+    case Kind::ForceSuccess:
+    case Kind::ForceFailure:
+    case Kind::Repeat:
+    case Kind::Retry:
+    case Kind::KeepRunningUntilFailure:
+    case Kind::Delay:
+    case Kind::Precondition:
+    case Kind::Switch:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// Sequence 系ノードは子がこれを返す間は続行し、stop_of で停止する
+constexpr Status continue_status_of(Kind kind) {
+  return (kind == Kind::Fallback || kind == Kind::ReactiveFallback) ? Status::Failure : Status::Success;
+}
+
+constexpr Status stop_of(Kind kind) { return continue_status_of(kind) == Status::Success ? Status::Failure : Status::Success; }
+
+}  // namespace kodama

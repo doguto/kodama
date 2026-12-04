@@ -11,13 +11,10 @@ using namespace kodama;
 using std::chrono::milliseconds;
 
 struct IsBatteryLow : Leaf {
-  In<double> battery, threshold;
+  In<double> battery{this, "battery"};
+  In<double> threshold{this, "threshold"};
 
-  IsBatteryLow(Binder& binder)
-      : battery(binder.in<double>("battery")),
-        threshold(binder.in<double>("threshold")) {
-    binder.set_pure();
-  }
+  IsBatteryLow() { pure = true; }
 
   Status tick(Context&) override {
     return *battery < *threshold ? Status::Success : Status::Failure;
@@ -25,14 +22,10 @@ struct IsBatteryLow : Leaf {
 };
 
 struct MoveTo : Leaf {
-  In<std::string> goal;
-  In<int> duration_milliseconds;
+  In<std::string> goal{this, "goal"};
+  In<int> duration_milliseconds{this, "duration_milliseconds"};
   bool moving = false;
   Clock::time_point arrival{};
-
-  MoveTo(Binder& binder)
-      : goal(binder.in<std::string>("goal")),
-        duration_milliseconds(binder.in<int>("duration_milliseconds")) {}
 
   Status tick(Context& context) override {
     if (!moving) {
@@ -54,10 +47,7 @@ struct MoveTo : Leaf {
 };
 
 struct WaitForItem : Leaf {
-  In<bool> visible;
-
-  WaitForItem(Binder& binder)
-      : visible(binder.in<bool>("visible")) {}
+  In<bool> visible{this, "visible"};
 
   Status tick(Context&) override {
     return *visible ? Status::Success : Status::Running;
@@ -66,13 +56,11 @@ struct WaitForItem : Leaf {
 
 // Retry の動きを見せるため、1回おきに失敗する
 struct Grasp : Leaf {
-  Out<bool> holding;
-  World& world;
-  int attempts = 0;
+  explicit Grasp(World& world) : world(world) {}
 
-  Grasp(Binder& binder, World& world)
-      : holding(binder.out<bool>("holding")),
-        world(world) {}
+  World& world;
+  Out<bool> holding{this, "holding"};
+  int attempts = 0;
 
   Status tick(Context&) override {
     if (++attempts % 2 == 1) {
@@ -88,13 +76,11 @@ struct Grasp : Leaf {
 };
 
 struct Charge : Leaf {
-  In<double> battery, target;
-  World& world;
+  explicit Charge(World& world) : world(world) {}
 
-  Charge(Binder& binder, World& world)
-      : battery(binder.in<double>("battery")),
-        target(binder.in<double>("target")),
-        world(world) {}
+  World& world;
+  In<double> battery{this, "battery"};
+  In<double> target{this, "target"};
 
   Status tick(Context&) override {
     if (!world.charging) {

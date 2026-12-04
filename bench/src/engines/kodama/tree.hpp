@@ -15,15 +15,18 @@ namespace kodama_engine {
 class Tree {
  public:
   Tree(const std::string& file, const std::string& id);
+
   void tick() { tree_->tick(); }
   void set(const std::string& key, int64_t value) { blackboard_->set(key, value); }
   std::size_t size() const { return tree_->size(); }
-  // XML の <Variable> と、その初期値
-  Variables variables() const;
+
+  // XML の変数と、その初期値
+  const Variables& variables() const { return variables_; }
 
  private:
   std::shared_ptr<kodama::Blackboard> blackboard_ = std::make_shared<kodama::Blackboard>();
   std::unique_ptr<kodama::Tree> tree_;
+  Variables variables_;
 };
 
 }  // namespace kodama_engine

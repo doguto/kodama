@@ -12,4 +12,5 @@ compile_commands.json
 .zed/
 .idea/
 __pycache__/
-benchmarker/build/
+
+bash.exe.stackdump

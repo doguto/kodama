@@ -1,72 +1,111 @@
 # ベンチマーク
 
-kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの中で同じツリーを使って比べた結果。数値は 1 tick あたりの時間（`bench/results/latest.csv`）。クラウド VM（2 vCPU）で計測しているので、実行ごとに 10〜20% ほどぶれる。
+kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの中で同じツリーを使って比べた結果。数値は 1 tick あたりの時間（`bench/results/latest.csv`）。WSL2（Intel Core i7-13700H、GCC 15.2）で計測している。実行ごとに 10〜20% ほどぶれる。
 
 各グラフは、ケースごとに縦軸を分けている。差の大きさは、棒の高さではなく、上の「× faster」と数値で比べてほしい。
 
-## 典型的なロボットのツリー
+ベンチマークは2種類ある。
 
-67ノード（Reactive の条件30個、30ステップの作業、待機）を20万 tick 回したときの、tick 時間のパーセンタイル。センサ値が10 tick に1回変わる。
+- **特定の操作**（`trees/*/operations/`）: 操作を1つに絞った小さなツリーで、1 tick の時間を比べる
+- **実用的なツリー**（`trees/*/scenarios/`）: 典型的なロボットのツリーで、tick 時間の分布を比べる
 
-![tree latency](results/charts/tree_latency.svg)
+どちらも葉の処理は軽くして、エンジン側のコストを測る。
 
-## Running が続く間の深さ
+## 実用的なツリー
 
-葉が Running を返し続けるときの、1 tick の時間。kodama は実行中の経路の先端から再開するので、深さに関係なく一定になる。
+### ロボット（`scenarios/robot.xml`）
 
-![depth running](results/charts/depth_running.svg)
+66ノード（Reactive の条件30個、30ステップの作業、待機）を20万 tick 回したときの、tick 時間のパーセンタイル。
 
-## 毎 tick 全部が完了するツリー
+- 作業の各ステップは10 tick で終わり、30ステップ終えると最初からやり直す
+- センサ値（`c*`）が10 tick に1回変わる
+- 1000 tick に1回、緊急停止（`e*`）が50 tick の間立ち、作業を中断する。解除されると作業は最初からやり直す
 
-### 幅（Sequence の下に葉が N 個）
+![robot](results/charts/robot.svg)
 
-![width](results/charts/width.svg)
+## 特定の操作
 
-### 深さ（Sequence の入れ子）
+### ツリーをたどる（`operations/traverse.xml`）
 
-![depth](results/charts/depth.svg)
+| id | 中身 |
+| --- | --- |
+| `Leaf` | 葉1個だけ |
+| `Wide<N>` | Sequence の下に Noop を N 個 |
+| `Deep<N>` | Sequence を N 段入れ子にし、先端が Noop |
 
-## 条件の並んだツリー（N 個の条件のあとに Running のアクション）
+![traverse](results/charts/traverse.svg)
+![traverse wide](results/charts/traverse_wide.svg)
+![traverse deep](results/charts/traverse_deep.svg)
 
-### Sequence
+### Running からの再開（`operations/resume.xml`）
 
-![conditions under Sequence](results/charts/conds_sequence.svg)
+| id | 中身 |
+| --- | --- |
+| `Deep<N>` | Sequence を N 段入れ子にし、先端の葉が Running を返し続ける |
 
-### ReactiveSequence、純粋な条件（入力に変化なし）
+kodama は実行中の経路の先端から再開するので、深さに関係なく一定になる。
 
-kodama は、入力が変わっていないガードを丸ごと飛ばす。
+![resume deep](results/charts/resume_deep.svg)
 
-![conditions under ReactiveSequence, pure](results/charts/conds_reactive_pure.svg)
+### 条件の評価（`operations/guard.xml`）
 
-### ReactiveSequence、純粋でない条件（毎 tick 評価が必要）
+N 個の条件のあとに Running のアクションを置く。
 
-![conditions under ReactiveSequence, impure](results/charts/conds_reactive_impure.svg)
+| id | 中身 |
+| --- | --- |
+| `Sequence<N>` | Sequence |
+| `ReactivePure<N>` | ReactiveSequence、純粋な条件（入力に変化なし）。kodama は、入力が変わっていないガードを丸ごと飛ばす |
+| `ReactiveImpure<N>` | ReactiveSequence、純粋でない条件（毎 tick 評価が必要） |
 
-## 単体のノード
+![guard sequence](results/charts/guard_sequence.svg)
+![guard reactive pure](results/charts/guard_reactive_pure.svg)
+![guard reactive impure](results/charts/guard_reactive_impure.svg)
 
-![single nodes](results/charts/single_nodes.svg)
+### ポートの読み書き（`operations/port.xml`）
+
+| id | 中身 |
+| --- | --- |
+| `ReadBlackboard` | ブラックボードのキー（`{k}`）から読む |
+| `ReadLiteral` | リテラルから読む |
+| `Write` | 出力ポートに書く |
+
+![port](results/charts/port.svg)
+
+### 葉の開始・終了と中断（`operations/lifecycle.xml`）
+
+| id | 中身 |
+| --- | --- |
+| `StartAndSucceed` | 毎 tick 葉に入り、1 tick で Success になる |
+| `Halt` | ReactiveSequence の条件が1 tick おきに失敗し、Running の作業がそのたびに中断される |
+
+![lifecycle](results/charts/lifecycle.svg)
+
+### デコレータ（`operations/decorator.xml`）
+
+| id | 中身 |
+| --- | --- |
+| `TimeoutNoop` | Noop を Timeout で包む |
+
+![decorator](results/charts/decorator.svg)
 
 ## ツリーの定義
 
-比べるツリーは `trees/` に XML で書いてある。kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は書式が違うだけで、同じ id のツリーは同じ構造。BT.CPP の XML には変数の宣言がないので、初期値は kodama 側の `<Variable>` を読んで BT.CPP のブラックボードに入れる。
+kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は書式が違うだけで、同じ id のツリーは同じ構造。BT.CPP の XML には変数の宣言がないので、初期値は kodama 側の `<Variable>` を読んで BT.CPP のブラックボードに入れる。
 
-| ファイル | 内容 |
-| --- | --- |
-| `width.xml` | Sequence の下に Noop を N 個（`Width<N>`） |
-| `depth.xml` | Sequence の N 段の入れ子。葉が Noop（`Depth<N>`）と Running（`DepthRunning<N>`） |
-| `conditions.xml` | N 個の条件のあとに Running（`Sequence<N>` / `ReactivePure<N>` / `ReactiveImpure<N>`） |
-| `single_nodes.xml` | 単体のノード |
-| `robot.xml` | 典型的なロボットのツリー |
+CSV の `group` はファイル名、`label` はツリーの id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）。グラフは、サイズのあるケースが `charts/<group>_<label>.svg`、サイズのないケースが `charts/<group>.svg` にまとまる。
 
-葉ノードは両エンジンに同じ名前で登録してある（`src/engines/*/nodes.cpp`）。
+葉ノードは両エンジンに同じ名前で登録してある（1ファイル1ノードで `src/engines/*/nodes/`）。
 
 | ノード | 動き |
 | --- | --- |
 | `Noop` | 毎回 Success |
 | `Running` | 毎回 Running |
+| `Counter` | 入ってから `limit` 回目の tick で Success、それまでは Running |
+| `Alternate` | Success と Failure を交互に返す（kodama では非純粋） |
 | `IsPositive` | 入力 `x` > 0 なら Success（kodama では純粋） |
 | `IsPositiveImpure` | `IsPositive` と同じだが、kodama では非純粋 |
 | `ReadInteger` | 入力 `in` を読んで Success |
+| `WriteInteger` | 出力 `out` に毎回違う値を書いて Success |
 
 ## 計測とグラフの作り直し
 

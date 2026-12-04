@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- 葉の開始・終了と中断。StartAndSucceed は毎 tick 入って1 tick で終わる。Halt は条件が1 tick おきに失敗し、Running の作業がそのたびに中断される -->
+<root BTCPP_format="4" main_tree_to_execute="StartAndSucceed">
+  <BehaviorTree ID="StartAndSucceed">
+    <Counter limit="1"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Halt">
+    <ReactiveSequence>
+      <Alternate/>
+      <Running/>
+    </ReactiveSequence>
+  </BehaviorTree>
+</root>

@@ -1,4 +1,3 @@
-// テスト共通ヘルパ: CHECK、テスト用リーフ、TestTree（ビルダー + インスタンス）。
 #pragma once
 #include <kodama/kodama.hpp>
 
@@ -6,12 +5,14 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace test {
 using namespace kodama;
 
 inline int failure_count = 0;
+
 #define CHECK(condition)                                                              \
   do {                                                                                \
     if (!(condition)) {                                                               \
@@ -19,10 +20,15 @@ inline int failure_count = 0;
       ::test::failure_count++;                                                        \
     }                                                                                 \
   } while (0)
+
 #define CHECK_THROWS(statement)                                                       \
   do {                                                                                \
     bool threw_ = false;                                                              \
-    try { statement; } catch (const ::kodama::Error&) { threw_ = true; }              \
+    try {                                                                             \
+      statement;                                                                      \
+    } catch (const ::kodama::Error&) {                                                \
+      threw_ = true;                                                                  \
+    }                                                                                 \
     if (!threw_) {                                                                    \
       std::printf("FAIL %s:%d  expected Error: %s\n", __FILE__, __LINE__, #statement);\
       ::test::failure_count++;                                                        \
@@ -34,55 +40,182 @@ inline int report() {
   return failure_count != 0;
 }
 
+inline std::string error_of(const std::function<void()>& function) {
+  try {
+    function();
+  } catch (const Error& error) {
+    return error.what();
+  }
+  return "";
+}
+
+inline bool has(const std::string& text, const std::string& part) {
+  if (text.find(part) != std::string::npos) return true;
+
+  std::printf("  got: %s\n", text.c_str());
+  return false;
+}
+
+// 属性の一覧: {名前, 値}
+using Attributes = std::vector<std::pair<std::string, std::string>>;
+
+struct Script;
+struct IsPositive;
+
+// 生成された葉を、生成順（= ツリーの前順）に集める先
+struct Collector {
+  std::vector<Script*> scripts;
+  std::vector<IsPositive*> conditions;
+
+  // 登録時に作って捨てる葉は集めないよう、ツリーを作る間だけ設定する
+  inline static Collector* current = nullptr;
+};
+
 // 振る舞いをテストごとに behavior / on_halt で設定するリーフ
 struct Script : Leaf {
   std::function<Status()> behavior = [] { return Status::Success; };
   std::function<void()> on_halt;
-  int starts = 0, ticks = 0, halts = 0;
-  int ticks_at_start = -1;  // start が tick より先に呼ばれたことを確かめる
-  Script(Binder&) {}
-  void start(Context&) override { starts++; ticks_at_start = ticks; }
-  Status tick(Context&) override { ticks++; return behavior(); }
-  void halt() override { halts++; if (on_halt) on_halt(); }
-};
-// pure な条件: x > 0
-struct IsPositive : Leaf {
-  In<int> value;
-  int evaluations = 0;
-  IsPositive(Binder& binder) : value(binder.in<int>("x")) { binder.set_pure(); }
-  Status tick(Context&) override { evaluations++; return *value > 0 ? Status::Success : Status::Failure; }
-};
 
-// Script ("S") と IsPositive を登録した Registry。インスタンスは生成順
-// （= ツリーの前順）に集める。
-struct Fixture {
-  Registry registry;
-  std::vector<Script*> scripts;
-  std::vector<IsPositive*> conditions;
-  Fixture() {
-    registry.add("S", [this](Binder& binder) { auto created = std::make_unique<Script>(binder); scripts.push_back(created.get()); return created; });
-    registry.add("IsPositive", [this](Binder& binder) { auto created = std::make_unique<IsPositive>(binder); conditions.push_back(created.get()); return created; });
+  int starts = 0, ticks = 0, halts = 0;
+
+  // start が tick より先に呼ばれたことを確かめる
+  int ticks_at_start = -1;
+
+  Script() {
+    if (Collector::current) Collector::current->scripts.push_back(this);
+  }
+
+  void start(Context&) override {
+    starts++;
+    ticks_at_start = ticks;
+  }
+
+  Status tick(Context&) override {
+    ticks++;
+    return behavior();
+  }
+
+  void halt() override {
+    halts++;
+    if (on_halt) on_halt();
   }
 };
 
-// ビルダーとインスタンスをまとめ、テストを上から順に読めるようにする:
-//   TestTree t(f.R); t.begin(...); t.leaf("S"); t.end(); t.finalize(); t.tick();
+// pure な条件: x > 0
+struct IsPositive : Leaf {
+  In<int> value{this, "x"};
+  int evaluations = 0;
+
+  IsPositive() {
+    pure = true;
+    if (Collector::current) Collector::current->conditions.push_back(this);
+  }
+
+  Status tick(Context&) override {
+    evaluations++;
+    return *value > 0 ? Status::Success : Status::Failure;
+  }
+};
+
+struct Fixture : Collector {
+  TreeBuilder builder;
+
+  Fixture() {
+    builder.register_node<Script>("S");
+    builder.register_node<IsPositive>("IsPositive");
+  }
+
+  // <Kodama><Tree> で包んで作る
+  std::unique_ptr<Tree> build(
+      const std::string& body, std::shared_ptr<Blackboard> blackboard = nullptr, const std::string& variables = "") {
+    return build_file("<Kodama>" + variables + "<Tree id='T'>" + body + "</Tree></Kodama>", std::move(blackboard));
+  }
+
+  std::unique_ptr<Tree> build_file(const std::string& xml, std::shared_ptr<Blackboard> blackboard = nullptr, std::string_view id = {}) {
+    Collector* previous = Collector::current;
+    Collector::current = this;
+    try {
+      auto tree = builder.build_from_text(xml, id, std::move(blackboard), "t.xml");
+      Collector::current = previous;
+      return tree;
+    } catch (...) {
+      Collector::current = previous;
+      throw;
+    }
+  }
+};
+
+inline std::string escape(const std::string& text) {
+  std::string out;
+  for (char character : text) {
+    if (character == '&') out += "&amp;";
+    else if (character == '<') out += "&lt;";
+    else if (character == '>') out += "&gt;";
+    else if (character == '"') out += "&quot;";
+    else out += character;
+  }
+  return out;
+}
+
+// begin / leaf / end で XML を組み立て、テストを上から順に読めるようにする
 struct TestTree {
-  explicit TestTree(const Registry& registry, std::shared_ptr<Blackboard> blackboard = std::make_shared<Blackboard>())
-      : registry_(registry), blackboard_(std::move(blackboard)) {}
-  void begin(Kind kind, int32_t parameter = 0, int32_t second_parameter = 0) { builder_.begin(kind, parameter, second_parameter); }
-  void end() { builder_.end(); }
-  void leaf(const std::string& type, Attributes attributes = {}) { builder_.leaf(type, std::move(attributes)); }
-  void finalize() { tree = std::make_unique<Tree>(builder_.build(), registry_, blackboard_); }
+  explicit TestTree(Fixture& fixture, std::shared_ptr<Blackboard> blackboard = std::make_shared<Blackboard>())
+      : fixture_(fixture), blackboard_(std::move(blackboard)) {}
+
+  void begin(Kind kind, int32_t parameter = 0, int32_t second_parameter = 0) {
+    std::string tag = kind_name(kind);
+    std::string attributes;
+
+    auto add = [&](const char* name, int32_t value) { attributes += std::string(" ") + name + "='" + std::to_string(value) + "'"; };
+
+    switch (kind) {
+      case Kind::Parallel:
+        add("success_count", parameter);
+        add("failure_count", second_parameter);
+        break;
+      case Kind::ParallelAll: add("max_failures", parameter); break;
+      case Kind::Repeat: add("cycles", parameter); break;
+      case Kind::Retry: add("attempts", parameter); break;
+      case Kind::Timeout:
+      case Kind::Delay: add("milliseconds", parameter); break;
+      default: break;
+    }
+
+    xml_ += "<" + tag + attributes + ">";
+    open_.push_back(tag);
+  }
+
+  void end() {
+    xml_ += "</" + open_.back() + ">";
+    open_.pop_back();
+  }
+
+  void leaf(const std::string& type, Attributes attributes = {}) {
+    xml_ += "<" + type;
+    for (auto& [name, value] : attributes) xml_ += " " + name + "=\"" + escape(value) + "\"";
+    xml_ += "/>";
+  }
+
+  void finalize() {
+    try {
+      tree = fixture_.build(xml_, blackboard_);
+    } catch (const Error& error) {
+      std::fprintf(stderr, "build failed: %s\n  %s\n", error.what(), xml_.c_str());
+      throw;
+    }
+  }
+
   Blackboard& blackboard() { return *blackboard_; }
   Tree& operator*() { return *tree; }
   Tree* operator->() { return tree.get(); }
+
   Status tick() { return tree->tick(); }
   void halt() { tree->halt(); }
 
-  const Registry& registry_;
-  TreeBuilder builder_;
+  Fixture& fixture_;
   std::shared_ptr<Blackboard> blackboard_;
+  std::string xml_;
+  std::vector<std::string> open_;
   std::unique_ptr<Tree> tree;
 };
 

@@ -1,0 +1,190 @@
+// Analyzer が作る IR（SubTree の展開・キーの付け替え・書き換え）と、位置付きのエラーを確かめる
+#include <string>
+
+#include "compiler/analyzer.hpp"
+#include "helpers.hpp"
+
+using namespace test;
+
+struct Copy : Leaf {
+  In<std::string> in{this, "in"};
+  Out<std::string> out{this, "out"};
+
+  Status tick(Context&) override {
+    out.set(*in);
+    return Status::Success;
+  }
+};
+
+// 行きがけ順に Action を集める
+struct Actions final : ir::Visitor {
+  std::vector<ir::Action*> found;
+
+  void visit(ir::Action& node) override { found.push_back(&node); }
+  void visit(ir::Script&) override {}
+  void visit(ir::Decorator& node) override { node.child->accept(*this); }
+  void visit(ir::Control& node) override {
+    for (auto& child : node.children) child->accept(*this);
+  }
+};
+
+static std::vector<ir::Action*> actions(ir::Module& module, const std::string& id) {
+  Actions visitor;
+  module.trees.find(id)->second.root->accept(visitor);
+  return visitor.found;
+}
+
+static Attributes attributes(const ir::Action& action) {
+  Attributes out;
+  for (auto& [name, argument] : action.ports) {
+    out.emplace_back(name, argument.form == ir::Argument::Form::Key ? "{" + argument.text + "}" : argument.text);
+  }
+  return out;
+}
+
+int main() {
+  NodeCatalog catalog;
+  catalog.add<Script>("S");
+  catalog.add<IsPositive>("IsPositive");
+  catalog.add<Copy>("Copy");
+
+  auto analyze = [&](const std::string& xml, std::string_view entry = {}) {
+    return Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), "t.xml", entry);
+  };
+
+  auto error_of_xml = [&](const std::string& xml) { return error_of([&] { analyze(xml); }); };
+
+  // 基本: 制御ノード・パラメータ・葉の属性
+  {
+    auto module = analyze(R"(<Kodama><Tree id="A">
+      <ReactiveSequence>
+        <IsPositive x="{v}"/>
+        <Timeout milliseconds="3000"><Repeat cycles="-1"><S name="act"/></Repeat></Timeout>
+      </ReactiveSequence></Tree></Kodama>)");
+    CHECK(module.main == "A");
+
+    auto* root = dynamic_cast<ir::Control*>(module.trees["A"].root.get());
+    CHECK(root && root->kind == Kind::ReactiveSequence && root->children.size() == 2);
+
+    auto* timeout = dynamic_cast<ir::Decorator*>(root->children[1].get());
+    CHECK(timeout && timeout->kind == Kind::Timeout && timeout->parameter == 3000);
+
+    auto* repeat = dynamic_cast<ir::Decorator*>(timeout->child.get());
+    CHECK(repeat && repeat->kind == Kind::Repeat && repeat->parameter == -1 && repeat->child->name == "act");
+
+    auto found = actions(module, "A");
+    CHECK(attributes(*found[0]) == Attributes({{"x", "{v}"}}));
+    CHECK(found[0]->location.line == 3 && found[0]->location.column == 9);
+
+    // ポートの型で、キーの型が決まる
+    CHECK(*module.trees["A"].keys["v"]->type == typeid(int));
+  }
+
+  // SubTree 展開とキーの付け替え
+  {
+    auto module = analyze(R"(<Kodama main="Main">
+  <Tree id="Main">
+    <ReactiveSequence name="root">
+      <IsPositive x="{battery}"/>
+      <Parallel success_count="-1" failure_count="1">
+        <SubTree id="Approach" goal="{target}" gain="3"/>
+        <Retry attempts="2"><S name="sense"/></Retry>
+      </Parallel>
+      <SubTree id="Approach" goal="{home}" _autoremap="true"/>
+    </ReactiveSequence>
+  </Tree>
+  <Tree id="Approach">
+    <Timeout milliseconds="1000">
+      <Sequence>
+        <Copy in="{goal}" out="{tmp}"/>
+        <Copy in="{gain}" out="{@last_gain}"/>
+        <S/>
+      </Sequence>
+    </Timeout>
+  </Tree>
+</Kodama>)");
+
+    std::vector<Attributes> copies;
+    for (auto* action : actions(module, "Main"))
+      if (action->type == "Copy") copies.push_back(attributes(*action));
+    CHECK(copies.size() == 4);
+
+    // 1回目: goal は {target}、gain はリテラル、tmp は非公開、@ は根
+    CHECK(copies[0] == Attributes({{"in", "{target}"}, {"out", "{Approach#1/tmp}"}}));
+    CHECK(copies[1] == Attributes({{"in", "3"}, {"out", "{last_gain}"}}));
+
+    // 2回目: _autoremap で外と共有
+    CHECK(copies[2] == Attributes({{"in", "{home}"}, {"out", "{tmp}"}}));
+    CHECK(copies[3] == Attributes({{"in", "{gain}"}, {"out", "{last_gain}"}}));
+
+    CHECK(actions(module, "Main")[1]->name == "Approach/Copy");
+    CHECK(module.trees.size() == 2);
+  }
+
+  // 非公開キーの番号は <Tree> ごとに 1 から振る
+  {
+    auto module = analyze(R"(<Kodama main="M">
+      <Tree id="M"><Sequence><SubTree id="P"/><SubTree id="Q"/></Sequence></Tree>
+      <Tree id="Q"><SubTree id="P"/></Tree>
+      <Tree id="P"><Copy in="a" out="{o}"/></Tree></Kodama>)");
+    CHECK(attributes(*actions(module, "M")[0])[1].second == "{P#1/o}");
+    CHECK(attributes(*actions(module, "Q")[0])[1].second == "{P#1/o}");
+  }
+
+  // ネストした SubTree: 引数は呼び出し側のスコープで解決する
+  {
+    auto module = analyze(R"(<Kodama main="M">
+      <Tree id="M"><SubTree id="A" p="{x}"/></Tree>
+      <Tree id="A"><SubTree id="B" q="{p}"/></Tree>
+      <Tree id="B"><Sequence><Copy in="{q}" out="{r}"/></Sequence></Tree></Kodama>)");
+
+    auto found = actions(module, "M");
+    CHECK(attributes(*found[0]) == Attributes({{"in", "{x}"}, {"out", "{A#1/B#1/r}"}}));
+    CHECK(found[0]->name == "A/B/Copy");
+  }
+
+  // 入口のツリーを選ぶ
+  {
+    auto module = analyze("<Kodama main='A'><Tree id='A'><S/></Tree><Tree id='B'><Copy in='1' out='{o}'/></Tree></Kodama>", "B");
+    CHECK(module.main == "B" && module.trees["B"].keys.count("o"));
+  }
+
+  // エラーは位置付き
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\">\n  <Sequence>\n</Tree></Kodama>"), "t.xml:3:1: mismatched closing tag"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><Inverter/></Tree></Kodama>"), "t.xml:1:22: <Inverter> must have exactly one child"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><Sequence/></Tree></Kodama>"), "at least one child"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><Timeout><S/></Timeout></Tree></Kodama>"), "requires 'milliseconds'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><Timeout milliseconds=\"1s\"><S/></Timeout></Tree></Kodama>"), "not an integer"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><Sequence foo=\"1\"><S/></Sequence></Tree></Kodama>"), "no attribute 'foo'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><SubTree id=\"B\"/></Tree></Kodama>"), "unknown tree 'B'"));
+  CHECK(has(error_of_xml("<Kodama main=\"A\">"
+                         "<Tree id=\"A\"><SubTree id=\"B\"/></Tree>"
+                         "<Tree id=\"B\"><SubTree id=\"A\"/></Tree>"
+                         "</Kodama>"),
+            "recursive SubTree"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S/></Tree><Tree id=\"B\"><S/></Tree></Kodama>"), "requires 'main'"));
+  CHECK(has(error_of_xml("<Kodama main=\"Z\"><Tree id=\"A\"><S/></Tree></Kodama>"), "unknown tree 'Z'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S/></Tree><Tree id=\"A\"><S/></Tree></Kodama>"), "duplicate tree 'A'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S/><S/></Tree></Kodama>"), "exactly one child"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S a=\"1\" a=\"2\"/></Tree></Kodama>"), "t.xml:1:31: duplicate attribute"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S/></Tree>"), "unclosed element <Kodama>"));
+  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\">hello<S/></Tree></Kodama>"), "unexpected text"));
+  CHECK(has(error_of_xml("<root/>"), "root element must be <Kodama>"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Sequence><Nope name='x'/></Sequence></Tree></Kodama>"),
+            "t.xml:1:32: unknown node type 'Nope'"));
+
+  // エンティティとコメント
+  {
+    auto module = analyze("<Kodama><!-- c --><Tree id='A'><Copy in='a&lt;b &amp; &quot;c&quot;' out='{o}'/></Tree></Kodama>");
+    CHECK(attributes(*actions(module, "A")[0])[0].second == "a<b & \"c\"");
+  }
+
+  // 登録内容を知らない検査ツール用: 未登録の種別のポートは検査しない
+  {
+    auto module = Analyzer(catalog, {}, {false}).analyze(
+        xml::parse("<Kodama><Tree id='A'><Sequence><Nope a='{k}'/><Condition if='k &gt; 0'/></Sequence></Tree></Kodama>", "t.xml"), "t.xml");
+    CHECK(actions(module, "A")[0]->type == "Nope");
+  }
+
+  return report();
+}

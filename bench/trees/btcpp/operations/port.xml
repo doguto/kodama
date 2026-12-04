@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!-- ポートの読み書き -->
+<root BTCPP_format="4" main_tree_to_execute="ReadBlackboard">
+  <BehaviorTree ID="ReadBlackboard">
+    <ReadInteger in="{k}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="ReadLiteral">
+    <ReadInteger in="42"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Write">
+    <WriteInteger out="{written}"/>
+  </BehaviorTree>
+</root>

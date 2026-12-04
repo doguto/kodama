@@ -4,8 +4,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <iostream>
-#include <memory>
 #include <thread>
 
 #include "nodes.hpp"
@@ -19,8 +19,10 @@ namespace {
 // ROS のコールバックなど、tick スレッドの外から値が届く部分の代わり
 void run_sensors(Tree& tree, World& world, const std::atomic<bool>& stop) {
   double battery = 1.0;
+
   for (int cycle = 1; !stop; cycle++) {
     std::this_thread::sleep_for(milliseconds(50));
+
     battery = std::clamp(battery + (world.charging ? 0.06 : -0.02), 0.0, 1.0);
     if (cycle % 10 == 0) world.item_present = true;
 
@@ -38,23 +40,23 @@ void run_sensors(Tree& tree, World& world, const std::atomic<bool>& stop) {
 int main() {
   const int64_t goal = 5;
 
-  World world;
-  Registry registry;
+  World robot_world;
 
-  registry.add<IsBatteryLow>("IsBatteryLow");
-  registry.add<MoveTo>("MoveTo");
-  registry.add<WaitForItem>("WaitForItem");
-  registry.add("Grasp", [&world](Binder& binder) { return std::make_unique<Grasp>(binder, world); });
-  registry.add("Charge", [&world](Binder& binder) { return std::make_unique<Charge>(binder, world); });
+  TreeBuilder builder;
+  builder.register_node<IsBatteryLow>("IsBatteryLow");
+  builder.register_node<MoveTo>("MoveTo");
+  builder.register_node<WaitForItem>("WaitForItem");
+  builder.register_node<Grasp>("Grasp", std::ref(robot_world));
+  builder.register_node<Charge>("Charge", std::ref(robot_world));
 
-  auto black_board = std::make_shared<Blackboard>();
-  TreeFile file = TreeFile::load("trees/delivery.xml");
-  Tree tree(file.main(), registry, black_board);
+  auto tree_pointer = builder.build("trees/delivery.xml");
+  Tree& tree = *tree_pointer;
+  Blackboard& black_board = tree.blackboard();
 
   std::atomic<bool> stop{false};
-  std::thread sensors([&] { run_sensors(tree, world, stop); });
+  std::thread sensors([&] { run_sensors(tree, robot_world, stop); });
 
-  while (black_board->get<int64_t>("delivered") < goal) {
+  while (black_board.get<int64_t>("delivered") < goal) {
     tree.tick();
     tree.sleep(milliseconds(10));
   }

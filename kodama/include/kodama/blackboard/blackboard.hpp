@@ -2,6 +2,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "kodama/blackboard/slot.hpp"
@@ -12,49 +13,64 @@ namespace kodama {
 // 名前での検索はビルド時専用。tick 中はポインタでアクセスする。
 class Blackboard {
  public:
+  Blackboard() = default;
+  Blackboard(const Blackboard&) = delete;
+  Blackboard& operator=(const Blackboard&) = delete;
+  ~Blackboard();
+
   template <typename T>
   Slot<T>* slot(const std::string& key) {
-    auto found = index_.find(key);
-    if (found != index_.end()) {
-      auto* base = slots_[found->second].get();
-      if (*base->type != typeid(T))
-        throw Error("blackboard key '" + key + "' type mismatch: " + base->type->name() + " vs " +
-                    typeid(T).name());
-      return static_cast<Slot<T>*>(base);
-    }
-    auto created = std::make_unique<Slot<T>>();
-    auto* raw = created.get();
-    index_.emplace(key, slots_.size());
-    slots_.push_back(std::move(created));
-    return raw;
+    return static_cast<Slot<T>*>(slot(key, slot_type<T>()));
   }
+
+  // 無ければ作る。あれば型を確かめる
+  SlotBase* slot(const std::string& key, const SlotType& type);
+
   template <typename T>
   Slot<T>* anonymous(T value) {
-    auto created = std::make_unique<Slot<T>>();
+    auto* created = static_cast<Slot<T>*>(anonymous(slot_type<T>()));
     created->value = std::move(value);
-    auto* raw = created.get();
-    slots_.push_back(std::move(created));
-    return raw;
+    return created;
   }
+
+  SlotBase* anonymous(const SlotType& type);
+
+  // まだ無いキーのスロットを、1つの連続した領域にまとめて作る
+  void allocate(const std::vector<std::pair<std::string, const SlotType*>>& keys);
+
   template <typename T>
   void set(const std::string& key, T value) {
     auto* target = slot<T>(key);
     target->value = std::move(value);
     target->bump();
   }
+
   template <typename T>
   const T& get(const std::string& key) {
     return slot<T>(key)->value;
   }
+
   bool has(const std::string& key) const { return index_.count(key) != 0; }
+
   SlotBase* find(const std::string& key) const {
     auto found = index_.find(key);
-    return found == index_.end() ? nullptr : slots_[found->second].get();
+    return found == index_.end() ? nullptr : found->second;
   }
 
+  // キーとスロットの一覧（ビルド時の解析用）
+  const std::unordered_map<std::string, SlotBase*>& slots() const { return index_; }
+
  private:
-  std::vector<std::unique_ptr<SlotBase>> slots_;
-  std::unordered_map<std::string, size_t> index_;
+  struct Block {
+    void* memory;
+    size_t alignment;
+    std::vector<SlotBase*> slots;
+  };
+
+  SlotBase* create(const SlotType& type);
+
+  std::vector<Block> blocks_;
+  std::unordered_map<std::string, SlotBase*> index_;
 };
 
 }  // namespace kodama
