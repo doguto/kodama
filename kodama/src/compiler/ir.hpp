@@ -146,8 +146,6 @@ struct Tree {
 };
 
 struct Module {
-  std::string file;
-
   // 空なら入口を決めずに検査だけした
   std::string entry;
 

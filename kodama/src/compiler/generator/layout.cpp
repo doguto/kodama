@@ -1,10 +1,10 @@
-#include "compiler/analysis.hpp"
+#include "compiler/generator/layout.hpp"
 
 #include <algorithm>
 
 namespace kodama {
 
-void analyze(TreeDefinition& definition) {
+void compute_layout(TreeDefinition& definition) {
   const uint32_t node_count = (uint32_t)definition.size();
 
   // 根からリーフまでの最長チェーンが、どの strand の長さの上限にもなる

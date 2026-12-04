@@ -11,11 +11,29 @@ find_package(Threads REQUIRED)
 
 add_library(kodama
   src/blackboard/blackboard.cpp
-  src/compiler/analysis.cpp
-  src/compiler/analyzer.cpp
+  src/compiler/analyzer/analyzer.cpp
+  src/compiler/analyzer/control_specification.cpp
+  src/compiler/analyzer/diagnostics.cpp
+  src/compiler/analyzer/key_type.cpp
+  src/compiler/analyzer/node/control_analyzer.cpp
+  src/compiler/analyzer/node/decorator_analyzer.cpp
+  src/compiler/analyzer/node/precondition_analyzer.cpp
+  src/compiler/analyzer/node/registered_node_analyzer.cpp
+  src/compiler/analyzer/node/script_analyzer.cpp
+  src/compiler/analyzer/node/subtree_analyzer.cpp
+  src/compiler/analyzer/node/switch_analyzer.cpp
+  src/compiler/analyzer/node_analyzer.cpp
+  src/compiler/analyzer/node_copier.cpp
+  src/compiler/analyzer/scope.cpp
+  src/compiler/analyzer/script_builder.cpp
+  src/compiler/analyzer/script_literal.cpp
+  src/compiler/analyzer/signature_builder.cpp
+  src/compiler/analyzer/tree_analyzer.cpp
+  src/compiler/analyzer/variable_analyzer.cpp
   src/compiler/catalog.cpp
-  src/compiler/generator.cpp
-  src/compiler/optimizer.cpp
+  src/compiler/generator/generator.cpp
+  src/compiler/generator/layout.cpp
+  src/compiler/optimizer/optimizer.cpp
   src/node/builtin.cpp
   src/runtime/executor.cpp
   src/runtime/inbox.cpp

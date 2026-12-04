@@ -32,7 +32,7 @@ struct TreeDefinition {
   // 葉の数（Tree が持つ葉の配列の長さ）
   uint32_t leaf_count = 0;
 
-  // --- analyze() が設定する
+  // --- compute_layout() が設定する
 
   // 根からリーフまでの最長チェーン（strand の容量）
   uint32_t max_depth = 0;

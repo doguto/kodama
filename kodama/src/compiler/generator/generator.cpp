@@ -1,8 +1,8 @@
-#include "compiler/generator.hpp"
+#include "compiler/generator/generator.hpp"
 
 #include <utility>
 
-#include "compiler/analysis.hpp"
+#include "compiler/generator/layout.hpp"
 #include "kodama/node/decorator.hpp"
 #include "script/program.hpp"
 
@@ -112,13 +112,13 @@ std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_
   const ir::Tree& tree = module.trees.find(module.entry)->second;
 
   auto where = [&](const ir::Node& node) {
-    return module.file + ":" + std::to_string(node.location.line) + ":" + std::to_string(node.location.column) + ": " + node.name + ": ";
+    return to_string(node.location) + ": " + node.name + ": ";
   };
 
   Flattener flattener;
   tree.root->accept(flattener);
   flattener.definition.leaf_count = (uint32_t)flattener.plans.size();
-  analyze(flattener.definition);
+  compute_layout(flattener.definition);
 
   // 型は Analyzer で確定・検査済み
   if (!tree.slot_layout.empty()) blackboard->allocate(tree.slot_layout);
@@ -132,8 +132,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_
 
     if (!slot->type->parse(*slot, *variable.initial_value)) {
       throw Error(
-          module.file + ":" + std::to_string(variable.location.line) + ":" + std::to_string(variable.location.column) + ": <Variable " +
-          variable.name + ">: bad initial value '" + *variable.initial_value + "'");
+          to_string(variable.location) + ": <Variable " + variable.name + ">: bad initial value '" + *variable.initial_value + "'");
     }
   }
 

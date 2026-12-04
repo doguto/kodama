@@ -19,9 +19,11 @@ struct Element {
   std::vector<Element> children;
   Location location;
 
-  const std::string* attribute(std::string_view key) const {
-    for (auto& [attribute_name, attribute_value] : attributes)
+  const std::string* get_attribute_value(std::string_view key) const {
+    for (auto& [attribute_name, attribute_value] : attributes) {
       if (attribute_name == key) return &attribute_value;
+    }
+
     return nullptr;
   }
 
