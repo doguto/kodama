@@ -27,6 +27,7 @@ ir::Module Analyzer::analyze(const std::vector<const Element*>& xml_elements, st
     }
 
     for (auto& child : root_element->children) {
+      if (child.name == "Variable") analyzer::fail(child, "<Variable> must be inside <Tree>");
       if (child.name != "Tree") analyzer::fail(child, "expected <Tree>, got <" + child.name + ">");
 
       const std::string* id = child.get_attribute_value("id");
