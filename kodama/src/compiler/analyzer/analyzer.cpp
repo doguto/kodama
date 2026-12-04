@@ -1,4 +1,4 @@
-#include "compiler/analyzer.hpp"
+#include "compiler/analyzer/analyzer.hpp"
 
 #include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/global_context.hpp"

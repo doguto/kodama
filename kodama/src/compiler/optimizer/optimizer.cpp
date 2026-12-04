@@ -1,4 +1,4 @@
-#include "compiler/optimizer.hpp"
+#include "compiler/optimizer/optimizer.hpp"
 
 #include <algorithm>
 

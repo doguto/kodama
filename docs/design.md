@@ -90,11 +90,10 @@ flowchart BT
 | `tree_builder.hpp` | `TreeBuilder`：葉の登録と、定義ファイルから `Tree` を作る入口 |
 | `src/xml/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
 | `src/compiler/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
-| `src/compiler/analyzer.hpp` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論 |
-| `src/compiler/optimizer.hpp` | 最適化のパス（今はスロットの配置だけ） |
-| `src/compiler/generator.hpp` | 平坦化、スロットの確保、葉の生成とポートの接続、スクリプトのコンパイル |
 | `src/compiler/catalog.hpp` | 登録された種別 → 生成関数とポートの一覧の `NodeCatalog` |
-| `src/compiler/analysis.hpp` | 構築時の解析：最大の深さ、Parallel のしきい値、ストランドの割り当て |
+| `src/compiler/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
+| `src/compiler/optimizer/` | 最適化のパス（今はスロットの配置だけ） |
+| `src/compiler/generator/` | 平坦化、スロットの確保、葉の生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値、ストランドの割り当て） |
 | `src/node/builtin.hpp` | 登録不要の葉（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`） |
 | `src/script/ast.hpp` | 式言語の AST（位置付き）と型 |
 | `src/script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |

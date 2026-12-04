@@ -1,7 +1,7 @@
 // Analyzer が作る IR（SubTree の展開・キーの付け替え・書き換え）と、位置付きのエラーを確かめる
 #include <string>
 
-#include "compiler/analyzer.hpp"
+#include "compiler/analyzer/analyzer.hpp"
 #include "helpers.hpp"
 
 using namespace test;

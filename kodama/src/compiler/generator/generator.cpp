@@ -1,8 +1,8 @@
-#include "compiler/generator.hpp"
+#include "compiler/generator/generator.hpp"
 
 #include <utility>
 
-#include "compiler/analysis.hpp"
+#include "compiler/generator/layout.hpp"
 #include "kodama/node/decorator.hpp"
 #include "script/program.hpp"
 
@@ -118,7 +118,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_
   Flattener flattener;
   tree.root->accept(flattener);
   flattener.definition.leaf_count = (uint32_t)flattener.plans.size();
-  analyze(flattener.definition);
+  compute_layout(flattener.definition);
 
   // 型は Analyzer で確定・検査済み
   if (!tree.slot_layout.empty()) blackboard->allocate(tree.slot_layout);

@@ -3,9 +3,9 @@
 #include <fstream>
 #include <sstream>
 
-#include "compiler/analyzer.hpp"
-#include "compiler/generator.hpp"
-#include "compiler/optimizer.hpp"
+#include "compiler/analyzer/analyzer.hpp"
+#include "compiler/generator/generator.hpp"
+#include "compiler/optimizer/optimizer.hpp"
 #include "node/builtin.hpp"
 #include "xml/xml.hpp"
 

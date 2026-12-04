@@ -11,8 +11,7 @@ find_package(Threads REQUIRED)
 
 add_library(kodama
   src/blackboard/blackboard.cpp
-  src/compiler/analysis.cpp
-  src/compiler/analyzer.cpp
+  src/compiler/analyzer/analyzer.cpp
   src/compiler/analyzer/control_specification.cpp
   src/compiler/analyzer/diagnostics.cpp
   src/compiler/analyzer/global_context.cpp
@@ -34,8 +33,9 @@ add_library(kodama
   src/compiler/analyzer/tree_parts.cpp
   src/compiler/analyzer/variable_analyzer.cpp
   src/compiler/catalog.cpp
-  src/compiler/generator.cpp
-  src/compiler/optimizer.cpp
+  src/compiler/generator/generator.cpp
+  src/compiler/generator/layout.cpp
+  src/compiler/optimizer/optimizer.cpp
   src/node/builtin.cpp
   src/runtime/executor.cpp
   src/runtime/inbox.cpp
