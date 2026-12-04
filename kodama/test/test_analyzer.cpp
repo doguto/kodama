@@ -60,8 +60,8 @@ int main() {
       <ReactiveSequence>
         <IsPositive x="{v}"/>
         <Timeout milliseconds="3000"><Repeat cycles="-1"><S name="act"/></Repeat></Timeout>
-      </ReactiveSequence></Tree></Kodama>)");
-    CHECK(module.main == "A");
+      </ReactiveSequence></Tree></Kodama>)", "A");
+    CHECK(module.entry == "A");
 
     auto* root = dynamic_cast<ir::Control*>(module.trees["A"].root.get());
     CHECK(root && root->kind == Kind::ReactiveSequence && root->children.size() == 2);
@@ -82,12 +82,12 @@ int main() {
 
   // SubTree 展開とキーの付け替え
   {
-    auto module = analyze(R"(<Kodama main="Main">
+    auto module = analyze(R"(<Kodama>
   <Tree id="Main">
     <ReactiveSequence name="root">
       <IsPositive x="{battery}"/>
       <Parallel success_count="-1" failure_count="1">
-        <SubTree id="Approach" goal="{target}" gain="3"/>
+        <SubTree id="Approach" goal="{target}" gain="3" last_gain="{@last_gain}"/>
         <Retry attempts="2"><S name="sense"/></Retry>
       </Parallel>
       <SubTree id="Approach" goal="{home}" _autoremap="true"/>
@@ -97,7 +97,7 @@ int main() {
     <Timeout milliseconds="1000">
       <Sequence>
         <Copy in="{goal}" out="{tmp}"/>
-        <Copy in="{gain}" out="{@last_gain}"/>
+        <Copy in="{gain}" out="{last_gain}"/>
         <S/>
       </Sequence>
     </Timeout>
@@ -123,7 +123,7 @@ int main() {
 
   // 非公開キーの番号は <Tree> ごとに 1 から振る
   {
-    auto module = analyze(R"(<Kodama main="M">
+    auto module = analyze(R"(<Kodama>
       <Tree id="M"><Sequence><SubTree id="P"/><SubTree id="Q"/></Sequence></Tree>
       <Tree id="Q"><SubTree id="P"/></Tree>
       <Tree id="P"><Copy in="a" out="{o}"/></Tree></Kodama>)");
@@ -133,7 +133,7 @@ int main() {
 
   // ネストした SubTree: 引数は呼び出し側のスコープで解決する
   {
-    auto module = analyze(R"(<Kodama main="M">
+    auto module = analyze(R"(<Kodama>
       <Tree id="M"><SubTree id="A" p="{x}"/></Tree>
       <Tree id="A"><SubTree id="B" q="{p}"/></Tree>
       <Tree id="B"><Sequence><Copy in="{q}" out="{r}"/></Sequence></Tree></Kodama>)");
@@ -145,8 +145,8 @@ int main() {
 
   // 入口のツリーを選ぶ
   {
-    auto module = analyze("<Kodama main='A'><Tree id='A'><S/></Tree><Tree id='B'><Copy in='1' out='{o}'/></Tree></Kodama>", "B");
-    CHECK(module.main == "B" && module.trees["B"].keys.count("o"));
+    auto module = analyze("<Kodama><Tree id='A'><S/></Tree><Tree id='B'><Copy in='1' out='{o}'/></Tree></Kodama>", "B");
+    CHECK(module.entry == "B" && module.trees["B"].keys.count("o"));
   }
 
   // エラーは位置付き
@@ -157,13 +157,13 @@ int main() {
   CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><Timeout milliseconds=\"1s\"><S/></Timeout></Tree></Kodama>"), "not an integer"));
   CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><Sequence foo=\"1\"><S/></Sequence></Tree></Kodama>"), "no attribute 'foo'"));
   CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><SubTree id=\"B\"/></Tree></Kodama>"), "unknown tree 'B'"));
-  CHECK(has(error_of_xml("<Kodama main=\"A\">"
+  CHECK(has(error_of_xml("<Kodama>"
                          "<Tree id=\"A\"><SubTree id=\"B\"/></Tree>"
                          "<Tree id=\"B\"><SubTree id=\"A\"/></Tree>"
                          "</Kodama>"),
             "recursive SubTree"));
-  CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S/></Tree><Tree id=\"B\"><S/></Tree></Kodama>"), "requires 'main'"));
-  CHECK(has(error_of_xml("<Kodama main=\"Z\"><Tree id=\"A\"><S/></Tree></Kodama>"), "unknown tree 'Z'"));
+  CHECK(has(error_of_xml("<Kodama main=\"A\"><Tree id=\"A\"><S/></Tree></Kodama>"), "<Kodama> has no attribute 'main'"));
+  CHECK(has(error_of([&] { analyze("<Kodama><Tree id=\"A\"><S/></Tree></Kodama>", "Z"); }), "unknown tree 'Z'"));
   CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S/></Tree><Tree id=\"A\"><S/></Tree></Kodama>"), "duplicate tree 'A'"));
   CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S/><S/></Tree></Kodama>"), "exactly one child"));
   CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S a=\"1\" a=\"2\"/></Tree></Kodama>"), "t.xml:1:31: duplicate attribute"));
@@ -172,6 +172,71 @@ int main() {
   CHECK(has(error_of_xml("<root/>"), "root element must be <Kodama>"));
   CHECK(has(error_of_xml("<Kodama><Tree id='A'><Sequence><Nope name='x'/></Sequence></Tree></Kodama>"),
             "t.xml:1:32: unknown node type 'Nope'"));
+
+  // ツリーごとの <Variable>: 非公開キーになれば名前を付け替えて初期値を引き継ぎ、呼び出し側につながれば使わない
+  {
+    auto module = analyze(R"(<Kodama>
+      <Tree id="M">
+        <Variable name="shared" type="int" initial_value="7"/>
+        <Sequence><SubTree id="P" a="{shared}"/><SubTree id="P" b="2.5"/></Sequence>
+      </Tree>
+      <Tree id="P">
+        <Variable name="a" type="int" initial_value="1"/>
+        <Variable name="b" type="float" initial_value="0.5"/>
+        <Script code="a += 1; c := b * 2"/>
+      </Tree></Kodama>)", "M");
+
+    std::vector<std::string> names;
+    for (auto& variable : module.trees["M"].variables) names.push_back(variable.name + "=" + *variable.initial_value);
+    CHECK(names == std::vector<std::string>({"shared=7", "P#1/b=0.5", "P#2/a=1"}));
+    CHECK(*module.trees["M"].keys["P#1/c"]->type == typeid(double));
+    CHECK(module.trees["M"].signature.keys.at("shared").written);
+  }
+
+  // リテラルの引数は呼び出し先のキーの型で読む
+  {
+    auto module = analyze(R"(<Kodama>
+      <Tree id="M"><SubTree id="P" x="2"/></Tree>
+      <Tree id="P"><Variable name="x" type="float"/><Script code="y := x / 4"/></Tree></Kodama>)", "M");
+    CHECK(*module.trees["M"].keys["P#1/y"]->type == typeid(double));
+  }
+
+  // _autoremap は _ で始まるキーをつながない
+  {
+    auto module = analyze(R"(<Kodama>
+      <Tree id="M"><SubTree id="P" _autoremap="true"/></Tree>
+      <Tree id="P"><Sequence><Copy in="a" out="{o}"/><Copy in="a" out="{_t}"/></Sequence></Tree></Kodama>)", "M");
+    auto found = actions(module, "M");
+    CHECK(attributes(*found[0])[1].second == "{o}");
+    CHECK(attributes(*found[1])[1].second == "{P#1/_t}");
+  }
+
+  // 引数は呼び出し先のシグネチャで検査する
+  CHECK(has(error_of_xml("<Kodama><Tree id='M'><SubTree id='P' nope='{x}'/></Tree>"
+                         "<Tree id='P'><Copy in='a' out='{o}'/></Tree></Kodama>"),
+            "t.xml:1:22: tree 'P' has no key 'nope'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='M'><Sequence><SubTree id='P' x='{k}'/><IsPositive x='{k}'/></Sequence></Tree>"
+                         "<Tree id='P'><Copy in='{x}' out='{o}'/></Tree></Kodama>"),
+            "'k' is int here, but string"));
+  {
+    auto module = analyze("<Kodama><Tree id='M'><SubTree id='P' o='{@r}'/></Tree><Tree id='P'><IsPositive x='{o}'/></Tree></Kodama>", "M");
+    CHECK(*module.trees["M"].keys["r"]->type == typeid(int));
+  }
+  CHECK(has(error_of([&] {
+              analyze("<Kodama><Tree id='M'><Sequence><SubTree id='P' o='{@r}'/><Copy in='a' out='{r}'/></Sequence></Tree>"
+                      "<Tree id='P'><IsPositive x='{o}'/></Tree></Kodama>",
+                      "M");
+            }),
+            "'@r' is int here, but"));
+
+  // @ は SubTree の引数でだけ使える
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Copy in='{@x}' out='{o}'/></Tree></Kodama>"), "'@' can only be used in SubTree arguments"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Script code='@x := 1'/></Tree></Kodama>"), "'@' can only be used in SubTree arguments"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Condition if='@x &gt; 1'/></Tree></Kodama>"), "'@' can only be used in SubTree arguments"));
+
+  // <Variable> は <Tree> の中で、ノードより前に置く
+  CHECK(has(error_of_xml("<Kodama><Variable name='v' type='int'/><Tree id='A'><S/></Tree></Kodama>"), "<Variable> must be inside <Tree>"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><S/><Variable name='v' type='int'/></Tree></Kodama>"), "must come before the node"));
 
   // エンティティとコメント
   {

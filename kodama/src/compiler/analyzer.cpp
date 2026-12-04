@@ -1,5 +1,6 @@
 #include "compiler/analyzer.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdlib>
 #include <functional>
@@ -98,13 +99,17 @@ struct Scope {
 
   bool autoremap = false;
 
+  // 展開中のツリーのシグネチャ。リテラルの引数をキーの型で読むのに使う
+  const ir::Signature* signature = nullptr;
+
   std::string resolve(const std::string& key) const {
     if (!key.empty() && key[0] == '@') return "{" + key.substr(1) + "}";
 
     for (auto& [argument_key, argument_value] : arguments)
       if (argument_key == key) return argument_value;
 
-    if (autoremap && parent) return parent->resolve(key);
+    // BT.CPP と同じく、_ で始まるキーは _autoremap でもつながない
+    if (autoremap && parent && (key.empty() || key[0] != '_')) return parent->resolve(key);
 
     return "{" + prefix + key + "}";
   }
@@ -116,12 +121,37 @@ struct Scope {
   }
 };
 
-// ポートが Blackboard のキーを使う箇所
+// ポートか SubTree の引数が、C++ の型の決まったキーを使う箇所。型が nullptr なら未登録の種別のポート
 struct KeyUse {
   std::string key;
   const SlotType* type;
   Location location;
 };
+
+// SubTree の引数が、スクリプトの型だけが決まったキーを使う箇所
+struct ScriptUse {
+  std::string key;
+  script::Type type;
+  Location location;
+};
+
+struct TreeParts {
+  std::vector<const Element*> variables;
+  const Element* body = nullptr;
+};
+
+bool compatible(const ir::Signature::Key& left, const ir::Signature::Key& right) {
+  if (!left.type || !right.type) return true;
+  if (left.exact && right.exact) return *left.type->type == *right.type->type;
+  return script_type_of(*left.type) == script_type_of(*right.type);
+}
+
+std::string describe(const ir::Signature::Key& key) {
+  if (key.exact) return type_name(*key.type);
+  return script::type_name(script_type_of(*key.type));
+}
+
+const std::string at_message = "'@' can only be used in SubTree arguments";
 
 class FileAnalyzer {
  public:
@@ -151,23 +181,54 @@ class FileAnalyzer {
     return count;
   }
 
-  void add_variable(const Element& element);
-
-  ir::Tree expand_tree(const Element& tree) {
-    stack_.clear();
-    calls_.clear();
-    key_uses_.clear();
-    codes_.clear();
-
-    ir::Tree out;
-    out.root = expand(tree, Scope{}, "");
-    out.variables = variables_;
-    return out;
+  // 呼び出し先から順に、ツリーを1本ずつ単体で解析する
+  void analyze_trees() {
+    std::vector<std::string> stack;
+    for (auto& tree : root_.children)
+      if (tree.name == "Tree") visit(tree, stack);
   }
 
-  void infer_types(ir::Tree& tree, const ir::KeyTypeTable& existing_keys, bool final) const;
+  // existing_keys を渡すと入口として扱い、根に求めるキーと Blackboard にすでにあるキーを照らし合わせる
+  ir::Tree expand_tree(const Element& tree, const ir::KeyTypeTable* existing_keys);
 
  private:
+  struct TreeInfo {
+    ir::Signature signature;
+    std::vector<ir::Variable> variables;
+  };
+
+  void visit(const Element& tree, std::vector<std::string>& stack);
+
+  void collect_calls(const Element& element, std::vector<const Element*>& calls) const {
+    for (auto& child : element.children) {
+      if (child.name == "SubTree") calls.push_back(&child);
+      collect_calls(child, calls);
+    }
+  }
+
+  TreeParts parts(const Element& tree) const;
+  TreeInfo analyze_tree(const Element& tree);
+  void add_variable(const Element& element);
+  ir::Signature signature(bool final) const;
+
+  void check_call(const Element& element, const std::string& id, const ir::Signature& callee);
+  void add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location);
+
+  // 呼び出し先のキーと変数を、展開後の名前で集める
+  void map_keys(const Scope& scope, const TreeInfo& callee);
+
+  void reset() {
+    variables_.clear();
+    key_uses_.clear();
+    script_uses_.clear();
+    written_.clear();
+    codes_.clear();
+    root_keys_.clear();
+    calls_.clear();
+    expanded_keys_.clear();
+    expanded_variables_.clear();
+  }
+
   std::vector<Location> locations(const Element& element, std::string_view key) const {
     if (auto* positions = element.positions_of(key)) return *positions;
     return {};
@@ -206,7 +267,6 @@ class FileAnalyzer {
     return out;
   }
 
-  std::unique_ptr<ir::Node> expand(const Element& tree, const Scope& scope, const std::string& path);
   std::unique_ptr<ir::Node> node(const Element& element, const Scope& scope, const std::string& path);
 
   const Element& root_;
@@ -214,21 +274,86 @@ class FileAnalyzer {
   const NodeCatalog& catalog_;
   bool strict_;
 
-  // 再帰 SubTree の検出用
-  std::vector<std::string> stack_;
+  // 解析済みのツリー
+  std::map<std::string, TreeInfo, std::less<>> trees_;
 
-  // Tree の id ごとの呼び出し回数。非公開キーの接頭辞に使う
-  std::map<std::string, int> calls_;
+  // false なら単体の解析で、SubTree は展開せずに引数だけを検査する
+  bool expanding_ = false;
 
+  // 解析中のツリー
   std::vector<ir::Variable> variables_;
-
-  // 展開中のツリーのポートが使うキーと、スクリプト
   std::vector<KeyUse> key_uses_;
+  std::vector<ScriptUse> script_uses_;
+  std::set<std::string, std::less<>> written_;
   std::vector<const script::Code*> codes_;
+  std::map<std::string, ir::Signature::Key, std::less<>> root_keys_;
+
+  // 展開中のツリー。calls_ は Tree の id ごとの呼び出し回数で、非公開キーの接頭辞に使う
+  std::map<std::string, int> calls_;
+  std::map<std::string, ir::Signature::Key, std::less<>> expanded_keys_;
+  std::vector<ir::Variable> expanded_variables_;
 
   // リテラルが読めるかを試すための置き場
   Blackboard scratch_;
 };
+
+void FileAnalyzer::visit(const Element& tree, std::vector<std::string>& stack) {
+  const std::string& id = *tree.attribute("id");
+  if (trees_.count(id)) return;
+
+  stack.push_back(id);
+
+  std::vector<const Element*> calls;
+  collect_calls(tree, calls);
+
+  for (auto* call : calls) {
+    const std::string* callee_id = call->attribute("id");
+    if (!callee_id) continue;
+
+    const Element& callee = this->tree(*callee_id, *call);
+    if (std::find(stack.begin(), stack.end(), *callee_id) != stack.end()) fail(*call, "recursive SubTree '" + *callee_id + "'");
+
+    visit(callee, stack);
+  }
+
+  stack.pop_back();
+  trees_.emplace(id, analyze_tree(tree));
+}
+
+TreeParts FileAnalyzer::parts(const Element& tree) const {
+  const std::string& id = *tree.attribute("id");
+  TreeParts out;
+
+  for (auto& child : tree.children) {
+    if (child.name == "Variable") {
+      if (out.body) fail(child, "<Variable> must come before the node of <Tree id=\"" + id + "\">");
+      out.variables.push_back(&child);
+      continue;
+    }
+
+    if (out.body) fail(tree, "<Tree id=\"" + id + "\"> must have exactly one child node");
+    out.body = &child;
+  }
+
+  if (!out.body) fail(tree, "<Tree id=\"" + id + "\"> must have exactly one child node");
+  return out;
+}
+
+FileAnalyzer::TreeInfo FileAnalyzer::analyze_tree(const Element& tree) {
+  reset();
+  expanding_ = false;
+
+  TreeParts tree_parts = parts(tree);
+  for (auto* element : tree_parts.variables) add_variable(*element);
+
+  // codes_ が指すスクリプトを生かしておくため、シグネチャを作るまで持つ
+  auto body = node(*tree_parts.body, Scope{}, "");
+
+  TreeInfo info;
+  info.signature = signature(strict_);
+  info.variables = std::move(variables_);
+  return info;
+}
 
 void FileAnalyzer::add_variable(const Element& element) {
   ir::Variable variable;
@@ -250,6 +375,7 @@ void FileAnalyzer::add_variable(const Element& element) {
   }
 
   if (variable.name.empty()) fail(element, "<Variable> requires 'name'");
+  if (variable.name[0] == '@') fail(element, at_message);
   if (variable.type == script::Type::Unknown) fail(element, "<Variable> requires 'type'");
   if (!element.children.empty()) fail(element, "<Variable> must not have children");
 
@@ -270,11 +396,166 @@ void FileAnalyzer::add_variable(const Element& element) {
   variables_.push_back(std::move(variable));
 }
 
+void FileAnalyzer::check_call(const Element& element, const std::string& id, const ir::Signature& callee) {
+  bool autoremap = false;
+  std::set<std::string, std::less<>> given;
+
+  for (auto& [attribute_name, attribute_value] : element.attributes) {
+    if (attribute_name == "id" || attribute_name == "name") continue;
+
+    if (attribute_name == "_autoremap") {
+      if (attribute_value != "true" && attribute_value != "false") fail(element, "_autoremap must be true or false");
+      autoremap = attribute_value == "true";
+      continue;
+    }
+
+    auto found = callee.keys.find(attribute_name);
+    if (found == callee.keys.end()) fail(element, "tree '" + id + "' has no key '" + attribute_name + "'");
+
+    given.insert(attribute_name);
+    const ir::Signature::Key& key = found->second;
+
+    if (is_key(attribute_value)) {
+      std::string target = strip_braces(attribute_value);
+
+      if (!target.empty() && target[0] == '@') {
+        add_root_key(target.substr(1), key, element.location);
+        continue;
+      }
+
+      if (key.exact || !key.type) key_uses_.push_back({target, key.type, element.location});
+      else script_uses_.push_back({target, script_type_of(*key.type), element.location});
+
+      if (key.written) written_.insert(target);
+      continue;
+    }
+
+    const std::string description = "key '" + attribute_name + "' of tree '" + id + "'";
+    if (key.written) fail(element, "cannot pass the literal '" + attribute_value + "' to " + description + ", which the tree writes");
+    if (!key.type) continue;
+
+    if (!key.type->parse) fail(element, description + " is " + describe(key) + ", which cannot be written as a literal");
+
+    SlotBase* slot = scratch_.anonymous(*key.type);
+    if (!key.type->parse(*slot, attribute_value)) {
+      fail(element, description + ": cannot read '" + attribute_value + "' as " + describe(key));
+    }
+  }
+
+  for (auto& [key, entry] : callee.root_keys) add_root_key(key, entry, entry.location);
+
+  if (!autoremap) return;
+
+  for (auto& [key, entry] : callee.keys) {
+    if (given.count(key) || key[0] == '_') continue;
+
+    if (entry.exact || !entry.type) key_uses_.push_back({key, entry.type, element.location});
+    else script_uses_.push_back({key, script_type_of(*entry.type), element.location});
+
+    if (entry.written) written_.insert(key);
+  }
+}
+
+void FileAnalyzer::add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location) {
+  ir::Signature::Key added = entry;
+  added.location = location;
+
+  auto [found, inserted] = root_keys_.emplace(key, added);
+  if (inserted) return;
+
+  if (!compatible(found->second, added)) {
+    fail(location, "'@" + key + "' is " + describe(added) + " here, but " + describe(found->second) + " in " + where(found->second.location));
+  }
+
+  found->second.written |= added.written;
+  if (!found->second.type || (added.exact && !found->second.exact)) {
+    found->second.type = added.type;
+    found->second.exact = added.exact;
+  }
+}
+
+void FileAnalyzer::map_keys(const Scope& scope, const TreeInfo& callee) {
+  auto add = [&](const std::string& key, const ir::Signature::Key& entry) {
+    auto [found, inserted] = expanded_keys_.emplace(key, entry);
+    if (!inserted && (!found->second.type || (entry.exact && !found->second.exact))) found->second = entry;
+  };
+
+  for (auto& [key, entry] : callee.signature.keys) {
+    std::string resolved = scope.value("{" + key + "}");
+    if (is_key(resolved)) add(strip_braces(resolved), entry);
+  }
+
+  for (auto& [key, entry] : callee.signature.root_keys) add(key, entry);
+
+  // 呼び出し側につながった変数の初期値は、呼び出し側が決める
+  for (auto& variable : callee.variables) {
+    std::string resolved = scope.value("{" + variable.name + "}");
+    if (resolved != "{" + scope.prefix + variable.name + "}") continue;
+
+    ir::Variable renamed = variable;
+    renamed.name = strip_braces(resolved);
+    expanded_variables_.push_back(std::move(renamed));
+  }
+}
+
+ir::Tree FileAnalyzer::expand_tree(const Element& tree, const ir::KeyTypeTable* existing_keys) {
+  reset();
+  expanding_ = true;
+
+  const TreeInfo& info = trees_.find(*tree.attribute("id"))->second;
+
+  Scope scope;
+  scope.signature = &info.signature;
+  map_keys(scope, info);
+
+  ir::Tree out;
+  out.root = node(*parts(tree).body, scope, "");
+  out.signature = info.signature;
+  out.variables = std::move(expanded_variables_);
+
+  if (existing_keys) {
+    for (auto& [key, entry] : info.signature.root_keys) {
+      auto own = info.signature.keys.find(key);
+      if (own == info.signature.keys.end() || compatible(own->second, entry)) continue;
+
+      fail(entry.location, "'@" + key + "' is " + describe(entry) + " here, but " + describe(own->second) + " in " + where(own->second.location));
+    }
+
+    for (auto& [key, entry] : expanded_keys_) {
+      auto existing = existing_keys->find(key);
+      if (existing == existing_keys->end() || !entry.type) continue;
+
+      ir::Signature::Key slot{existing->second, true, false, {}};
+      if (!compatible(entry, slot)) {
+        fail(entry.location, "'" + key + "' is " + describe(entry) + " here, but " + type_name(*existing->second) + " in the blackboard");
+      }
+
+      // スクリプトの型だけが決まったキーは、既存のスロットの型をそのまま使う
+      entry.type = existing->second;
+      entry.exact = true;
+    }
+  }
+
+  for (auto& [key, entry] : expanded_keys_) {
+    if (!entry.type) continue;
+
+    out.keys[key] = entry.type;
+
+    script::Type type = script_type_of(*entry.type);
+    if (type != script::Type::Unknown) out.environment[key] = {type, true};
+  }
+
+  return out;
+}
+
 void FileAnalyzer::remap(script::Expression& expression, const Scope& scope) const {
   for (auto& child : expression.children) remap(child, scope);
   if (expression.operation != script::Operation::Variable) return;
 
-  std::string resolved = scope.value("{" + expression.text + "}");
+  if (!expression.text.empty() && expression.text[0] == '@') fail(expression.location, at_message);
+
+  const std::string original = expression.text;
+  std::string resolved = scope.value("{" + original + "}");
   if (is_key(resolved)) {
     expression.text = strip_braces(resolved);
     return;
@@ -284,23 +565,33 @@ void FileAnalyzer::remap(script::Expression& expression, const Scope& scope) con
   expression.text.clear();
 
   const char* resolved_end = resolved.data() + resolved.size();
-  int64_t integer_value;
+  int64_t integer_value = 0;
   auto [parsed_end, error_code] = std::from_chars(resolved.data(), resolved_end, integer_value);
+  const bool is_integer = !resolved.empty() && error_code == std::errc() && parsed_end == resolved_end;
   char* end = nullptr;
   double double_value = std::strtod(resolved.c_str(), &end);
+  const bool is_float = !resolved.empty() && end == resolved_end;
 
-  if (resolved == "true" || resolved == "false") {
-    expression.literal_type = script::Type::Boolean;
-    expression.boolean = resolved == "true";
-  } else if (!resolved.empty() && error_code == std::errc() && parsed_end == resolved_end) {
-    expression.literal_type = script::Type::Integer;
-    expression.integer = integer_value;
-  } else if (!resolved.empty() && end == resolved_end) {
-    expression.literal_type = script::Type::Float;
-    expression.number = double_value;
-  } else {
-    expression.literal_type = script::Type::String;
-    expression.text = resolved;
+  // 引数の型は呼び出し先のキーの型。分からなければ書き方から決める
+  script::Type type = script::Type::Unknown;
+  if (scope.signature) {
+    auto found = scope.signature->keys.find(original);
+    if (found != scope.signature->keys.end() && found->second.type) type = script_type_of(*found->second.type);
+  }
+
+  if (type == script::Type::Unknown) {
+    if (resolved == "true" || resolved == "false") type = script::Type::Boolean;
+    else if (is_integer) type = script::Type::Integer;
+    else if (is_float) type = script::Type::Float;
+    else type = script::Type::String;
+  }
+
+  expression.literal_type = type;
+  switch (type) {
+    case script::Type::Boolean: expression.boolean = resolved == "true" || resolved == "1"; break;
+    case script::Type::Integer: expression.integer = integer_value; break;
+    case script::Type::Float: expression.number = double_value; break;
+    default: expression.text = resolved; break;
   }
 }
 
@@ -314,6 +605,8 @@ std::shared_ptr<script::Code> FileAnalyzer::code(const Element& element, const c
   if (condition) remap(code->condition, scope);
 
   for (auto& statement : code->statements) {
+    if (!statement.variable.empty() && statement.variable[0] == '@') fail(statement.location, at_message);
+
     remap(statement.value, scope);
 
     std::string resolved = scope.value("{" + statement.variable + "}");
@@ -324,6 +617,7 @@ std::shared_ptr<script::Code> FileAnalyzer::code(const Element& element, const c
     }
 
     statement.variable = strip_braces(resolved);
+    written_.insert(statement.variable);
   }
 
   codes_.push_back(code.get());
@@ -421,10 +715,13 @@ ir::Ports FileAnalyzer::ports(const Element& element, const NodeSchema* schema, 
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
     if (attribute_name == "name") continue;
+    if (is_key(attribute_value) && attribute_value[1] == '@') fail(element, at_message);
 
     ir::Argument argument = argument_of(scope.value(attribute_value));
 
-    if (schema) {
+    if (!schema) {
+      if (argument.form == ir::Argument::Form::Key) key_uses_.push_back({argument.text, nullptr, element.location});
+    } else {
       const NodeSchema::Port* port = schema->port(attribute_name);
       if (!port) fail(element, "<" + element.name + "> has no port '" + attribute_name + "'");
 
@@ -432,6 +729,7 @@ ir::Ports FileAnalyzer::ports(const Element& element, const NodeSchema* schema, 
 
       if (argument.form == ir::Argument::Form::Key) {
         key_uses_.push_back({argument.text, port->type, element.location});
+        if (port->output) written_.insert(argument.text);
       } else if (port->output) {
         fail(element, description + " is an output and needs a {key}");
       } else if (!port->type->parse) {
@@ -457,20 +755,6 @@ ir::Ports FileAnalyzer::ports(const Element& element, const NodeSchema* schema, 
   return out;
 }
 
-std::unique_ptr<ir::Node> FileAnalyzer::expand(const Element& tree, const Scope& scope, const std::string& path) {
-  const std::string& id = *tree.attribute("id");
-
-  for (auto& active : stack_)
-    if (active == id) fail(tree, "recursive SubTree '" + id + "'");
-
-  if (tree.children.size() != 1) fail(tree, "<Tree id=\"" + id + "\"> must have exactly one child");
-
-  stack_.push_back(id);
-  auto out = node(tree.children[0], scope, path);
-  stack_.pop_back();
-  return out;
-}
-
 std::unique_ptr<ir::Node> FileAnalyzer::node(const Element& element, const Scope& scope, const std::string& path) {
   const std::string* given_name = element.attribute("name");
   std::string name = path + (given_name ? *given_name : element.name);
@@ -480,17 +764,31 @@ std::unique_ptr<ir::Node> FileAnalyzer::node(const Element& element, const Scope
     if (!id) fail(element, "<SubTree> requires 'id'");
     if (!element.children.empty()) fail(element, "<SubTree> must not have children");
 
+    const Element& callee = tree(*id, element);
+    const TreeInfo& info = trees_.find(*id)->second;
+
+    if (!expanding_) {
+      check_call(element, *id, info.signature);
+
+      // 単体の解析では呼び出し先の中身を見ないので、場所だけ埋める
+      auto out = std::make_unique<ir::Action>();
+      out->name = name;
+      out->location = element.location;
+      out->type = element.name;
+      return out;
+    }
+
     const std::string& call_name = given_name ? *given_name : *id;
 
     Scope inner;
     inner.parent = &scope;
     inner.prefix = scope.prefix + call_name + "#" + std::to_string(++calls_[*id]) + "/";
+    inner.signature = &info.signature;
 
     for (auto& [attribute_name, attribute_value] : element.attributes) {
       if (attribute_name == "id" || attribute_name == "name") continue;
 
       if (attribute_name == "_autoremap") {
-        if (attribute_value != "true" && attribute_value != "false") fail(element, "_autoremap must be true or false");
         inner.autoremap = attribute_value == "true";
         continue;
       }
@@ -498,7 +796,8 @@ std::unique_ptr<ir::Node> FileAnalyzer::node(const Element& element, const Scope
       inner.arguments.emplace_back(attribute_name, scope.value(attribute_value));
     }
 
-    return expand(tree(*id, element), inner, path + call_name + "/");
+    map_keys(inner, info);
+    return node(*parts(callee).body, inner, path + call_name + "/");
   }
 
   if (const ControlSpecification* specification = control(element.name)) {
@@ -622,56 +921,64 @@ std::unique_ptr<ir::Node> FileAnalyzer::node(const Element& element, const Scope
   return out;
 }
 
-void FileAnalyzer::infer_types(ir::Tree& tree, const ir::KeyTypeTable& existing_keys, bool final) const {
-  // キーの C++ の型と、それを決めた場所
+ir::Signature FileAnalyzer::signature(bool final) const {
+  // C++ の型まで決まったキーと、それを決めた場所
   struct Known {
     const SlotType* type;
-    std::string source;
+    Location location;
   };
   std::map<std::string, Known, std::less<>> known;
-
-  auto existing = [&](const std::string& key) {
-    if (known.count(key)) return;
-    auto found = existing_keys.find(key);
-    if (found != existing_keys.end()) known[key] = {found->second, "the blackboard"};
-  };
+  std::map<std::string, Location, std::less<>> first_seen;
 
   for (auto& use : key_uses_) {
-    existing(use.key);
+    first_seen.emplace(use.key, use.location);
+    if (!use.type) continue;
 
     auto found = known.find(use.key);
     if (found == known.end()) {
-      known[use.key] = {use.type, where(use.location)};
+      known[use.key] = {use.type, use.location};
       continue;
     }
 
     if (*found->second.type->type != *use.type->type) {
       fail(
           use.location,
-          "'" + use.key + "' is " + type_name(*use.type) + " here, but " + type_name(*found->second.type) + " in " + found->second.source);
+          "'" + use.key + "' is " + type_name(*use.type) + " here, but " + type_name(*found->second.type) + " in " +
+              where(found->second.location));
     }
   }
 
   script::Environment environment;
 
-  for (auto& variable : tree.variables) {
-    existing(variable.name);
+  // 外からスクリプトの型が決まるキー（<Variable> と、呼び出し先のスクリプトだけが使うキー）
+  auto declare = [&](const std::string& name, script::Type type, Location location, const std::string& head) {
+    first_seen.emplace(name, location);
 
-    auto found = known.find(variable.name);
-    if (found != known.end() && script_type_of(*found->second.type) != variable.type) {
-      fail(
-          variable.location,
-          "<Variable " + variable.name + "> is declared " + script::type_name(variable.type) + ", but it is " +
-              type_name(*found->second.type) + " in " + found->second.source);
+    auto found = known.find(name);
+    if (found != known.end() && script_type_of(*found->second.type) != type) {
+      fail(location, head + ", but it is " + type_name(*found->second.type) + " in " + where(found->second.location));
     }
 
-    environment[variable.name] = {variable.type, true};
+    auto previous = environment.find(name);
+    if (previous != environment.end() && previous->second.type != type) {
+      fail(location, head + ", but it is " + script::type_name(previous->second.type) + " in " + where(first_seen.at(name)));
+    }
+
+    environment[name] = {type, true};
+  };
+
+  for (auto& variable : variables_) {
+    declare(variable.name, variable.type, variable.location, "<Variable " + variable.name + "> is declared " + script::type_name(variable.type));
+  }
+
+  for (auto& use : script_uses_) {
+    declare(use.key, use.type, use.location, "'" + use.key + "' is " + script::type_name(use.type) + " here");
   }
 
   for (auto* code : codes_) {
     std::function<void(const script::Expression&)> walk;
     auto check = [&](const std::string& name, Location location) {
-      existing(name);
+      first_seen.emplace(name, location);
 
       auto found = known.find(name);
       if (found == known.end()) return;
@@ -697,12 +1004,19 @@ void FileAnalyzer::infer_types(ir::Tree& tree, const ir::KeyTypeTable& existing_
 
   script::infer(codes_, environment, final);
 
-  for (auto& [key, entry] : known) tree.keys[key] = entry.type;
-  for (auto& [name, variable] : environment) {
-    if (!tree.keys.count(name) && variable.type != script::Type::Unknown) tree.keys[name] = &canonical_type(variable.type);
-  }
+  ir::Signature out;
+  auto add = [&](const std::string& key, const SlotType* type, bool exact) {
+    out.keys.emplace(key, ir::Signature::Key{type, exact, written_.count(key) > 0, first_seen.count(key) ? first_seen.at(key) : Location{}});
+  };
 
-  tree.environment = std::move(environment);
+  for (auto& [key, entry] : known) add(key, entry.type, true);
+  for (auto& [name, variable] : environment) {
+    add(name, variable.type != script::Type::Unknown ? &canonical_type(variable.type) : nullptr, false);
+  }
+  for (auto& [key, location] : first_seen) add(key, nullptr, false);
+
+  out.root_keys = root_keys_;
+  return out;
 }
 
 }  // namespace
@@ -711,67 +1025,41 @@ ir::Module Analyzer::analyze(const Element& root, const std::string& file, std::
   FileAnalyzer analyzer(root, file, catalog_, options_.strict);
   if (root.name != "Kodama") analyzer.fail(root, "root element must be <Kodama>");
 
+  for (auto& [attribute_name, attribute_value] : root.attributes) {
+    analyzer.fail(root, "<Kodama> has no attribute '" + attribute_name + "'");
+  }
+
   for (auto& child : root.children) {
-    if (child.name == "Variable") {
-      analyzer.add_variable(child);
-      continue;
+    if (child.name == "Variable") analyzer.fail(child, "<Variable> must be inside <Tree>");
+    if (child.name != "Tree") analyzer.fail(child, "expected <Tree>, got <" + child.name + ">");
+
+    const std::string* id = child.attribute("id");
+    if (!id || id->empty()) analyzer.fail(child, "<Tree> requires 'id'");
+
+    for (auto& [attribute_name, attribute_value] : child.attributes) {
+      if (attribute_name != "id") analyzer.fail(child, "<Tree> has no attribute '" + attribute_name + "'");
     }
 
-    if (child.name == "Tree") {
-      const std::string* id = child.attribute("id");
-      if (!id || id->empty()) analyzer.fail(child, "<Tree> requires 'id'");
-
-      for (auto& [attribute_name, attribute_value] : child.attributes) {
-        if (attribute_name != "id") analyzer.fail(child, "<Tree> has no attribute '" + attribute_name + "'");
-      }
-
-      for (auto& other : root.children) {
-        if (&other == &child) break;
-        if (other.name == "Tree" && *other.attribute("id") == *id) analyzer.fail(child, "duplicate tree '" + *id + "'");
-      }
-
-      continue;
+    for (auto& other : root.children) {
+      if (&other == &child) break;
+      if (*other.attribute("id") == *id) analyzer.fail(child, "duplicate tree '" + *id + "'");
     }
-
-    analyzer.fail(child, "expected <Tree> or <Variable>, got <" + child.name + ">");
   }
 
   if (analyzer.tree_count() == 0) analyzer.fail(root, "no <Tree> defined");
+  if (!entry.empty()) analyzer.tree(entry, root);
+
+  analyzer.analyze_trees();
 
   ir::Module module;
   module.file = file;
-
-  for (auto& [attribute_name, attribute_value] : root.attributes) {
-    if (attribute_name == "main") module.main = attribute_value;
-    else analyzer.fail(root, "<Kodama> has no attribute '" + attribute_name + "'");
-  }
-
-  if (module.main.empty()) {
-    if (analyzer.tree_count() > 1) analyzer.fail(root, "<Kodama> requires 'main' when it has several trees");
-
-    for (auto& tree : root.children) {
-      if (tree.name == "Tree") module.main = *tree.attribute("id");
-    }
-  }
-
-  // main が存在しない id ならここでエラーにする
-  analyzer.tree(module.main, root);
-
-  const std::string entry_id = entry.empty() ? module.main : std::string(entry);
-  analyzer.tree(entry_id, root);
+  module.entry = std::string(entry);
 
   for (auto& tree : root.children) {
-    if (tree.name != "Tree") continue;
-
     const std::string& id = *tree.attribute("id");
-    ir::Tree expanded = analyzer.expand_tree(tree);
-
-    // 入口でないツリーは SubTree として呼ばれる前提なので、型の決まらない変数を許す
-    analyzer.infer_types(expanded, existing_keys_, options_.strict && id == entry_id);
-    module.trees.emplace(id, std::move(expanded));
+    module.trees.emplace(id, analyzer.expand_tree(tree, id == entry ? &existing_keys_ : nullptr));
   }
 
-  module.main = entry_id;
   return module;
 }
 

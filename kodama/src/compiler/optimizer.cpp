@@ -5,7 +5,7 @@
 namespace kodama {
 
 void SlotLayout::run(ir::Module& module) {
-  ir::Tree& tree = module.trees.find(module.main)->second;
+  ir::Tree& tree = module.trees.find(module.entry)->second;
 
   tree.slot_layout.clear();
   for (auto& [key, type] : tree.keys) {

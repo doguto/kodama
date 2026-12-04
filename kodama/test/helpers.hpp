@@ -128,10 +128,10 @@ struct Fixture : Collector {
   // <Kodama><Tree> で包んで作る
   std::unique_ptr<Tree> build(
       const std::string& body, std::shared_ptr<Blackboard> blackboard = nullptr, const std::string& variables = "") {
-    return build_file("<Kodama>" + variables + "<Tree id='T'>" + body + "</Tree></Kodama>", std::move(blackboard));
+    return build_file("<Kodama><Tree id='T'>" + variables + body + "</Tree></Kodama>", "T", std::move(blackboard));
   }
 
-  std::unique_ptr<Tree> build_file(const std::string& xml, std::shared_ptr<Blackboard> blackboard = nullptr, std::string_view id = {}) {
+  std::unique_ptr<Tree> build_file(const std::string& xml, std::string_view id, std::shared_ptr<Blackboard> blackboard = nullptr) {
     Collector* previous = Collector::current;
     Collector::current = this;
     try {

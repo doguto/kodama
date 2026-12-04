@@ -18,8 +18,8 @@ struct VariableType {
 using Environment = std::map<std::string, VariableType, std::less<>>;
 
 // 代入から変数の型を不動点まで推論し、すべての式と代入を型検査する。
-//   final = false（定義ファイル読み込み時）: 型の決まらない変数は葉のポート由来かもしれないので保留
-//   final = true （Tree 生成時）: 型の決まらない変数はエラー
+//   final = false（登録内容を知らない検査ツール）: 型の決まらない変数は未登録の葉のポート由来かもしれないので保留
+//   final = true : 型の決まらない変数はエラー
 // 推論では int に float を代入すると float に広げる。それ以外の食い違いはエラー。
 void infer(const std::vector<const Code*>& codes, Environment& environment, bool final);
 

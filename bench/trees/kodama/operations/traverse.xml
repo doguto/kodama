@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!-- ツリーをたどるコスト。Leaf は葉1個、Wide* は Sequence の下に Noop を N 個、Deep* は Sequence を N 段入れ子にして葉が Noop -->
-<Kodama main="Leaf">
+<Kodama>
   <Tree id="Leaf">
     <Noop/>
   </Tree>

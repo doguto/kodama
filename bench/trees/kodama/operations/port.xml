@@ -1,10 +1,9 @@
 <?xml version="1.0"?>
 <!-- ポートの読み書き -->
-<Kodama main="ReadBlackboard">
-  <Variable name="k" type="int" initial_value="42"/>
-  <Variable name="written" type="int" initial_value="0"/>
-
+<Kodama>
   <Tree id="ReadBlackboard">
+    <Variable name="k" type="int" initial_value="42"/>
+
     <ReadInteger in="{k}"/>
   </Tree>
 
@@ -13,6 +12,8 @@
   </Tree>
 
   <Tree id="Write">
+    <Variable name="written" type="int" initial_value="0"/>
+
     <WriteInteger out="{written}"/>
   </Tree>
 </Kodama>

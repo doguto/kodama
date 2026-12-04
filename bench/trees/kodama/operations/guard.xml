@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <!-- N 個の条件のあとに Running のアクションを置く -->
-<Kodama main="Sequence1">
-  <Variable name="x" type="int" initial_value="1"/>
-
+<Kodama>
   <Tree id="Sequence1">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <Sequence>
       <IsPositive x="{x}"/>
       <Running/>
@@ -11,6 +11,8 @@
   </Tree>
 
   <Tree id="Sequence16">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <Sequence>
       <IsPositive x="{x}"/>
       <IsPositive x="{x}"/>
@@ -33,6 +35,8 @@
   </Tree>
 
   <Tree id="Sequence64">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <Sequence>
       <IsPositive x="{x}"/>
       <IsPositive x="{x}"/>
@@ -103,6 +107,8 @@
   </Tree>
 
   <Tree id="Sequence256">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <Sequence>
       <IsPositive x="{x}"/>
       <IsPositive x="{x}"/>
@@ -365,6 +371,8 @@
   </Tree>
 
   <Tree id="ReactivePure1">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <ReactiveSequence>
       <IsPositive x="{x}"/>
       <Running/>
@@ -372,6 +380,8 @@
   </Tree>
 
   <Tree id="ReactivePure16">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <ReactiveSequence>
       <IsPositive x="{x}"/>
       <IsPositive x="{x}"/>
@@ -394,6 +404,8 @@
   </Tree>
 
   <Tree id="ReactivePure64">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <ReactiveSequence>
       <IsPositive x="{x}"/>
       <IsPositive x="{x}"/>
@@ -464,6 +476,8 @@
   </Tree>
 
   <Tree id="ReactivePure256">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <ReactiveSequence>
       <IsPositive x="{x}"/>
       <IsPositive x="{x}"/>
@@ -726,6 +740,8 @@
   </Tree>
 
   <Tree id="ReactiveImpure1">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <ReactiveSequence>
       <IsPositiveImpure x="{x}"/>
       <Running/>
@@ -733,6 +749,8 @@
   </Tree>
 
   <Tree id="ReactiveImpure16">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <ReactiveSequence>
       <IsPositiveImpure x="{x}"/>
       <IsPositiveImpure x="{x}"/>
@@ -755,6 +773,8 @@
   </Tree>
 
   <Tree id="ReactiveImpure64">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <ReactiveSequence>
       <IsPositiveImpure x="{x}"/>
       <IsPositiveImpure x="{x}"/>
@@ -825,6 +845,8 @@
   </Tree>
 
   <Tree id="ReactiveImpure256">
+    <Variable name="x" type="int" initial_value="1"/>
+
     <ReactiveSequence>
       <IsPositiveImpure x="{x}"/>
       <IsPositiveImpure x="{x}"/>

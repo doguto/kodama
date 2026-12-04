@@ -125,7 +125,7 @@ int main() {
 
     // <Variable> とポートの型の食い違い
     CHECK(has(error_of([&] { fixture.build("<Add a='{v}' out='{o}'/>", nullptr, "<Variable name='v' type='float'/>"); }),
-              "t.xml:1:9: <Variable v> is declared float, but it is int in t.xml:1:55"));
+              "t.xml:1:22: <Variable v> is declared float, but it is int in t.xml:1:55"));
 
     // スクリプトで扱えない型
     CHECK(has(error_of([&] { fixture.build("<Sequence><WritePose pose='{p}'/><Condition if='p == 1'/></Sequence>"); }),
