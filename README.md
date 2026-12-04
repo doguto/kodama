@@ -1,6 +1,12 @@
 # kodama
 
-ロボット向けの高速な Behavior Tree ライブラリ。BehaviorTree.CPP の設計を見直し、1tick あたりのコストを数十分の一にすることを目指す。
+ロボット向けの高速な Behavior Tree ライブラリ
+
+## BehaviorTree.CPP との比較
+
+![Tick latency on a typical robot tree](bench/results/tick_latency.svg)
+
+典型的なロボットのツリー（66ノード、Reactive 条件30個、センサ値が10 tick に1回変わり、ときどき緊急停止で作業が中断される）を20万 tick 回したときの1 tick あたりの時間。WSL2（Intel Core i7-13700H）で、同じバイナリ内で両方を計測した。ほかのケースのグラフは [`bench/README.md`](bench/README.md)、数値は [`bench/results/latest.csv`](bench/results/latest.csv)。
 
 ## 特徴
 
@@ -11,12 +17,6 @@
 - 時刻は tick 中に必要になったときだけ1回取る。`Timeout`・`Delay` はスレッドを使わない
 - tick は1スレッドで回す。他のスレッドからは `post()` と `wake()` で伝える
 - コアはヘッダ1本で、ROS に依存しない（C++20）
-
-## BehaviorTree.CPP との比較
-
-![Tick latency on a typical robot tree](bench/results/tick_latency.svg)
-
-典型的なロボットのツリー（66ノード、Reactive 条件30個、センサ値が10 tick に1回変わり、ときどき緊急停止で作業が中断される）を20万 tick 回したときの1 tick あたりの時間。WSL2（Intel Core i7-13700H）で、同じバイナリ内で両方を計測した。ほかのケースのグラフは [`bench/README.md`](bench/README.md)、数値は [`bench/results/latest.csv`](bench/results/latest.csv)。
 
 ## ビルド
 
@@ -183,33 +183,6 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 | `a == b && c == 200 && d == 0` | 26 ns | 367 ns |
 | `n := n - 1` | 8 ns | 164 ns |
 
-## ディレクトリ構成
-
-```
-kodama/                 コア（ROS 非依存）
-  include/kodama/
-    core/               Status・Error・Location、文字列から値への変換
-    blackboard/         スロット、Blackboard、ポート（In / Out）
-    node/               葉ノードの API（Leaf・Decorator・Context）
-    detail/             API ではないが、Tree のインラインの tick から使うので公開している部分
-      tree/             実行用に平坦化したツリー（TreeDefinition）と Kind
-      runtime/          実行（Executor・Strand）、キャッシュ、Reactive の印、post / wake
-    trace/              Tracer
-    tree.hpp            Tree（実行インスタンス）
-    tree_builder.hpp    TreeBuilder（定義ファイルから Tree を作る入口）
-    kodama.hpp          全部まとめて読むためのヘッダ
-  src/                  実装と内部ヘッダ
-    xml/                定義ファイル用の小さな XML パーサ
-    compiler/           Analyzer・Optimizer・Generator と、その間の IR（docs/build_pipeline.md）
-    script/             式言語（パーサ・意味解析・命令列）
-    node/               組み込みの葉
-  tools/                kodama_check（定義ファイルの検査）
-  cmake/                kodama_check_trees()
-  test/                 モジュールごとのテストと、参照実装との差分テスト
-bench/                  BehaviorTree.CPP との比較ベンチ（特定の操作と、実用的なツリー）
-example/                例のプロジェクト（配達ロボット）
-docs/                   設計メモ
-```
 
 ## ロードマップ
 
