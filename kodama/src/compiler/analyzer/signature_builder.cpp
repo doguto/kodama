@@ -3,6 +3,7 @@
 #include <functional>
 #include <map>
 
+#include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/key_type.hpp"
 #include "compiler/type_name.hpp"
 #include "script/check.hpp"
@@ -10,7 +11,6 @@
 namespace kodama::analyzer {
 
 ir::Signature SignatureBuilder::build() const {
-  const SourceFile& source = context_.source();
   const KeyUsage& usage = context_.usage;
 
   // C++ の型まで決まったキーと、それを決めた場所
@@ -32,10 +32,10 @@ ir::Signature SignatureBuilder::build() const {
     }
 
     if (*found->second.type->type != *use.type->type) {
-      source.fail(
+      fail(
           use.location,
           "'" + use.key + "' is " + type_name(*use.type) + " here, but " + type_name(*found->second.type) + " in " +
-              source.where(found->second.location));
+              to_string(found->second.location));
     }
   }
 
@@ -47,12 +47,12 @@ ir::Signature SignatureBuilder::build() const {
 
     auto found = known.find(name);
     if (found != known.end() && script_type_of(*found->second.type) != type) {
-      source.fail(location, head + ", but it is " + type_name(*found->second.type) + " in " + source.where(found->second.location));
+      fail(location, head + ", but it is " + type_name(*found->second.type) + " in " + to_string(found->second.location));
     }
 
     auto previous = environment.find(name);
     if (previous != environment.end() && previous->second.type != type) {
-      source.fail(location, head + ", but it is " + script::type_name(previous->second.type) + " in " + source.where(first_seen.at(name)));
+      fail(location, head + ", but it is " + script::type_name(previous->second.type) + " in " + to_string(first_seen.at(name)));
     }
 
     environment[name] = {type, true};
@@ -76,7 +76,7 @@ ir::Signature SignatureBuilder::build() const {
 
       script::Type type = script_type_of(*found->second.type);
       if (type == script::Type::Unknown) {
-        source.fail(location, "'" + name + "' is " + type_name(*found->second.type) + ", which scripts cannot use");
+        fail(location, "'" + name + "' is " + type_name(*found->second.type) + ", which scripts cannot use");
       }
       environment[name] = {type, true};
     };
@@ -93,7 +93,7 @@ ir::Signature SignatureBuilder::build() const {
     }
   }
 
-  script::infer(usage.codes, environment, context_.file.strict);
+  script::infer(usage.codes, environment, context_.global.strict);
 
   ir::Signature out;
   auto add = [&](const std::string& key, const SlotType* type, bool exact) {

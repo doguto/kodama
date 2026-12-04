@@ -49,7 +49,7 @@ int main() {
   catalog.add<Copy>("Copy");
 
   auto analyze = [&](const std::string& xml, std::string_view entry = {}) {
-    return Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), "t.xml", entry);
+    return Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), entry);
   };
 
   auto error_of_xml = [&](const std::string& xml) { return error_of([&] { analyze(xml); }); };
@@ -247,8 +247,35 @@ int main() {
   // 登録内容を知らない検査ツール用: 未登録の種別のポートは検査しない
   {
     auto module = Analyzer(catalog, {}, {false}).analyze(
-        xml::parse("<Kodama><Tree id='A'><Sequence><Nope a='{k}'/><Condition if='k &gt; 0'/></Sequence></Tree></Kodama>", "t.xml"), "t.xml");
+        xml::parse("<Kodama><Tree id='A'><Sequence><Nope a='{k}'/><Condition if='k &gt; 0'/></Sequence></Tree></Kodama>", "t.xml"));
     CHECK(actions(module, "A")[0]->type == "Nope");
+  }
+
+  // 複数の定義ファイル: SubTree はファイルをまたいで引け、エラーは要素のあるファイルを指す
+  {
+    auto analyze_files = [&](const std::string& main_xml, const std::string& move_xml, std::string_view entry = {}) {
+      xml::Element main_document = xml::parse(main_xml, "main.xml");
+      xml::Element move_document = xml::parse(move_xml, "move.xml");
+      return Analyzer(catalog, {}, {}).analyze({&main_document, &move_document}, entry);
+    };
+
+    auto module = analyze_files(
+        "<Kodama><Tree id='Main'><SubTree id='Move' in='{goal}'/></Tree></Kodama>",
+        "<Kodama><Tree id='Move'><Copy in='{in}' out='{result}'/></Tree></Kodama>", "Main");
+    auto main_actions = actions(module, "Main");
+    CHECK(main_actions.size() == 1 && main_actions[0]->type == "Copy");
+    CHECK((attributes(*main_actions[0]) == Attributes{{"in", "{goal}"}, {"out", "{Move#1/result}"}}));
+
+    CHECK(has(error_of([&] {
+                analyze_files(
+                    "<Kodama><Tree id='Main'><SubTree id='Move'/></Tree></Kodama>", "<Kodama><Tree id='Move'><Nope/></Tree></Kodama>", "Main");
+              }),
+              "move.xml:1:25: unknown node type 'Nope'"));
+
+    CHECK(has(error_of([&] {
+                analyze_files("<Kodama><Tree id='A'><S/></Tree></Kodama>", "<Kodama><Tree id='A'><S/></Tree></Kodama>");
+              }),
+              "move.xml:1:9: duplicate tree 'A', already defined in main.xml:1:9"));
   }
 
   return report();

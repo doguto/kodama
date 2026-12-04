@@ -1,13 +1,14 @@
 #include "compiler/analyzer/node/control_analyzer.hpp"
 
+#include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/node_analyzer.hpp"
 
 namespace kodama::analyzer {
 
 std::unique_ptr<ir::Node> ControlAnalyzer::analyze(
     const xml::Element& element, const ControlSpecification& specification, const Scope& scope, const std::string& path, const std::string& name) {
-  const ControlParameters parameters = read_parameters(context_.source(), element, specification);
-  if (element.children.empty()) context_.source().fail(element, "<" + element.name + "> must have at least one child");
+  const ControlParameters parameters = read_parameters(element, specification);
+  if (element.children.empty()) fail(element, "<" + element.name + "> must have at least one child");
 
   auto out = std::make_unique<ir::Control>();
   out->name = name;

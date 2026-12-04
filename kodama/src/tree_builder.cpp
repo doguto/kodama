@@ -47,7 +47,7 @@ std::unique_ptr<Tree> TreeBuilder::build_from_text(
   }
 
   Analyzer analyzer(*catalog_, std::move(existing_keys), {});
-  ir::Module module = analyzer.analyze(root, file, id);
+  ir::Module module = analyzer.analyze(root, id);
 
   Optimizer optimizer;
   optimizer.add(std::make_unique<SlotLayout>(*blackboard));

@@ -2,7 +2,6 @@
 #include <cstdint>
 #include <string_view>
 
-#include "compiler/analyzer/source_file.hpp"
 #include "kodama/detail/tree/kind.hpp"
 #include "xml/xml.hpp"
 
@@ -32,6 +31,6 @@ struct ControlParameters {
 };
 
 // 整数パラメータの属性を読む。それ以外の属性（name を除く）はエラー
-ControlParameters read_parameters(const SourceFile& source, const xml::Element& element, const ControlSpecification& specification);
+ControlParameters read_parameters(const xml::Element& element, const ControlSpecification& specification);
 
 }  // namespace kodama::analyzer

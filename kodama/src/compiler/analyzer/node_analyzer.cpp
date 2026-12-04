@@ -1,6 +1,7 @@
 #include "compiler/analyzer/node_analyzer.hpp"
 
 #include "compiler/analyzer/control_specification.hpp"
+#include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/node/control_analyzer.hpp"
 #include "compiler/analyzer/node/decorator_analyzer.hpp"
 #include "compiler/analyzer/node/precondition_analyzer.hpp"
@@ -29,7 +30,7 @@ std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element, const Sc
   if (element.name == "Precondition") return PreconditionAnalyzer(context_).analyze(element, scope, path, name);
 
   if (element.name == "Tree" || element.name == "Kodama" || element.name == "Variable") {
-    context_.source().fail(element, "<" + element.name + "> is not allowed here");
+    fail(element, "<" + element.name + "> is not allowed here");
   }
 
   return RegisteredNodeAnalyzer(context_).analyze(element, scope, path, name);

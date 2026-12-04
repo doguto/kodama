@@ -77,7 +77,7 @@ class Parser {
       return result;
     }
 
-    return {1, static_cast<int>(at) + 1};
+    return {1, static_cast<int>(at) + 1, nullptr};
   }
 
   [[noreturn]] void fail(size_t at, const std::string& message) const {

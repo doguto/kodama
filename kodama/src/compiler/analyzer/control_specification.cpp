@@ -4,19 +4,21 @@
 #include <string>
 #include <utility>
 
+#include "compiler/analyzer/diagnostics.hpp"
+
 namespace kodama::analyzer {
 
 using xml::Element;
 
 namespace {
 
-int32_t integer(const SourceFile& source, const Element& element, const std::string& key, const std::string& text) {
+int32_t integer(const Element& element, const std::string& key, const std::string& text) {
   int32_t out = 0;
   const char* text_end = text.data() + text.size();
   auto [parsed_end, error_code] = std::from_chars(text.data(), text_end, out);
 
   if (error_code != std::errc() || parsed_end != text_end) {
-    source.fail(element, "<" + element.name + "> " + key + "=\"" + text + "\" is not an integer");
+    fail(element, "<" + element.name + "> " + key + "=\"" + text + "\" is not an integer");
   }
 
   return out;
@@ -51,7 +53,7 @@ const ControlSpecification* control_specification(std::string_view tag) {
   return nullptr;
 }
 
-ControlParameters read_parameters(const SourceFile& source, const Element& element, const ControlSpecification& specification) {
+ControlParameters read_parameters(const Element& element, const ControlSpecification& specification) {
   ControlParameters out{specification.first_default, specification.second_default};
   bool has_first = false;
 
@@ -64,17 +66,17 @@ ControlParameters read_parameters(const SourceFile& source, const Element& eleme
     const bool is_second = specification.second_parameter && attribute_name == specification.second_parameter;
 
     if (is_first) {
-      out.first = integer(source, element, attribute_name, attribute_value);
+      out.first = integer(element, attribute_name, attribute_value);
       has_first = true;
     } else if (is_second) {
-      out.second = integer(source, element, attribute_name, attribute_value);
+      out.second = integer(element, attribute_name, attribute_value);
     } else {
-      source.fail(element, "<" + element.name + "> has no attribute '" + attribute_name + "'");
+      fail(element, "<" + element.name + "> has no attribute '" + attribute_name + "'");
     }
   }
 
   if (specification.first_required && !has_first) {
-    source.fail(element, "<" + element.name + "> requires '" + specification.first_parameter + "'");
+    fail(element, "<" + element.name + "> requires '" + specification.first_parameter + "'");
   }
 
   return out;

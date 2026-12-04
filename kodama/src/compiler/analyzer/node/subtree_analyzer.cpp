@@ -2,8 +2,10 @@
 
 #include <set>
 
+#include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/key_type.hpp"
 #include "compiler/analyzer/node_analyzer.hpp"
+#include "compiler/analyzer/tree_parts.hpp"
 
 namespace kodama::analyzer {
 
@@ -11,19 +13,18 @@ using xml::Element;
 
 std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element, const Scope& scope, const std::string& path, const std::string& name) {
   const std::string* id = element.attribute("id");
-  if (!id) context_.source().fail(element, "<SubTree> requires 'id'");
-  if (!element.children.empty()) context_.source().fail(element, "<SubTree> must not have children");
+  if (!id) fail(element, "<SubTree> requires 'id'");
+  if (!element.children.empty()) fail(element, "<SubTree> must not have children");
 
-  context_.source().tree(*id, element);
+  context_.global.tree(*id, element);
 
   if (context_.expansion) return expand(element, *id, scope, path);
   return check(element, *id, name);
 }
 
 std::unique_ptr<ir::Node> SubTreeAnalyzer::check(const Element& element, const std::string& id, const std::string& name) {
-  const SourceFile& source = context_.source();
   KeyUsage& usage = context_.usage;
-  const ir::Signature& callee = context_.file.trees.find(id)->second.signature;
+  const ir::Signature& callee = context_.global.trees.find(id)->second.signature;
 
   bool autoremap = false;
   std::set<std::string, std::less<>> given;
@@ -32,13 +33,13 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::check(const Element& element, const s
     if (attribute_name == "id" || attribute_name == "name") continue;
 
     if (attribute_name == "_autoremap") {
-      if (attribute_value != "true" && attribute_value != "false") source.fail(element, "_autoremap must be true or false");
+      if (attribute_value != "true" && attribute_value != "false") fail(element, "_autoremap must be true or false");
       autoremap = attribute_value == "true";
       continue;
     }
 
     auto found = callee.keys.find(attribute_name);
-    if (found == callee.keys.end()) source.fail(element, "tree '" + id + "' has no key '" + attribute_name + "'");
+    if (found == callee.keys.end()) fail(element, "tree '" + id + "' has no key '" + attribute_name + "'");
 
     given.insert(attribute_name);
     const ir::Signature::Key& key = found->second;
@@ -59,13 +60,13 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::check(const Element& element, const s
     }
 
     const std::string description = "key '" + attribute_name + "' of tree '" + id + "'";
-    if (key.written) source.fail(element, "cannot pass the literal '" + attribute_value + "' to " + description + ", which the tree writes");
+    if (key.written) fail(element, "cannot pass the literal '" + attribute_value + "' to " + description + ", which the tree writes");
     if (!key.type) continue;
 
-    if (!key.type->parse) source.fail(element, description + " is " + describe(key) + ", which cannot be written as a literal");
+    if (!key.type->parse) fail(element, description + " is " + describe(key) + ", which cannot be written as a literal");
 
-    if (!context_.file.literals.readable(*key.type, attribute_value)) {
-      source.fail(element, description + ": cannot read '" + attribute_value + "' as " + describe(key));
+    if (!context_.global.literals.readable(*key.type, attribute_value)) {
+      fail(element, description + ": cannot read '" + attribute_value + "' as " + describe(key));
     }
   }
 
@@ -92,7 +93,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::check(const Element& element, const s
 
 std::unique_ptr<ir::Node> SubTreeAnalyzer::expand(const Element& element, const std::string& id, const Scope& scope, const std::string& path) {
   Expansion& expansion = *context_.expansion;
-  const TreeInfo& info = context_.file.trees.find(id)->second;
+  const TreeInfo& info = context_.global.trees.find(id)->second;
   const std::string* given_name = element.attribute("name");
   const std::string& call_name = given_name ? *given_name : id;
 
@@ -114,8 +115,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::expand(const Element& element, const 
 
   expansion.bind(inner, info);
 
-  const SourceFile& source = context_.source();
-  return NodeAnalyzer(context_).analyze(*source.parts(source.tree(id, element)).body, inner, path + call_name + "/");
+  return NodeAnalyzer(context_).analyze(*tree_parts(context_.global.tree(id, element)).body, inner, path + call_name + "/");
 }
 
 void SubTreeAnalyzer::add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location) {
@@ -126,9 +126,9 @@ void SubTreeAnalyzer::add_root_key(const std::string& key, const ir::Signature::
   if (inserted) return;
 
   if (!compatible(found->second, added)) {
-    context_.source().fail(
+    fail(
         location,
-        "'@" + key + "' is " + describe(added) + " here, but " + describe(found->second) + " in " + context_.source().where(found->second.location));
+        "'@" + key + "' is " + describe(added) + " here, but " + describe(found->second) + " in " + to_string(found->second.location));
   }
 
   found->second.written |= added.written;

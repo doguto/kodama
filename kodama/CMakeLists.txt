@@ -14,7 +14,9 @@ add_library(kodama
   src/compiler/analysis.cpp
   src/compiler/analyzer.cpp
   src/compiler/analyzer/control_specification.cpp
+  src/compiler/analyzer/diagnostics.cpp
   src/compiler/analyzer/expansion.cpp
+  src/compiler/analyzer/global_context.cpp
   src/compiler/analyzer/key_type.cpp
   src/compiler/analyzer/node/control_analyzer.cpp
   src/compiler/analyzer/node/decorator_analyzer.cpp
@@ -27,8 +29,8 @@ add_library(kodama
   src/compiler/analyzer/scope.cpp
   src/compiler/analyzer/script_builder.cpp
   src/compiler/analyzer/signature_builder.cpp
-  src/compiler/analyzer/source_file.cpp
   src/compiler/analyzer/tree_analyzer.cpp
+  src/compiler/analyzer/tree_parts.cpp
   src/compiler/analyzer/variable_analyzer.cpp
   src/compiler/catalog.cpp
   src/compiler/generator.cpp

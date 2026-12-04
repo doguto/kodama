@@ -1,5 +1,6 @@
 #include "compiler/analyzer/node/script_analyzer.hpp"
 
+#include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/script_builder.hpp"
 
 namespace kodama::analyzer {
@@ -8,8 +9,8 @@ std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element, c
   const bool is_condition = element.name == "Condition";
   const char* key = is_condition ? "if" : "code";
 
-  context_.source().allow_attributes(element, {key});
-  if (!element.children.empty()) context_.source().fail(element, "<" + element.name + "> must not have children");
+  allow_attributes(element, {key});
+  if (!element.children.empty()) fail(element, "<" + element.name + "> must not have children");
 
   auto out = std::make_unique<ir::Script>();
   out->name = name;

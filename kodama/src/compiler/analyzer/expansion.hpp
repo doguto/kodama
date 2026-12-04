@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "compiler/analyzer/file_context.hpp"
+#include "compiler/analyzer/global_context.hpp"
 #include "compiler/analyzer/scope.hpp"
 #include "compiler/ir.hpp"
 

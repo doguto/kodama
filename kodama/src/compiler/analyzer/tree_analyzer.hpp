@@ -1,6 +1,6 @@
 #pragma once
 #include "compiler/analyzer/expansion.hpp"
-#include "compiler/analyzer/file_context.hpp"
+#include "compiler/analyzer/global_context.hpp"
 #include "compiler/ir.hpp"
 #include "xml/xml.hpp"
 
@@ -9,7 +9,7 @@ namespace kodama::analyzer {
 // <Tree> 1本を受け持つ。中身の要素は NodeAnalyzer に任せる
 class TreeAnalyzer {
  public:
-  explicit TreeAnalyzer(FileContext& context) : context_(context) {}
+  explicit TreeAnalyzer(GlobalContext& context) : context_(context) {}
 
   // 単体で検査してから SubTree を展開する。
   // existing_keys を渡すと入口として扱い、根に求めるキーと Blackboard にすでにあるキーを照らし合わせる
@@ -23,7 +23,7 @@ class TreeAnalyzer {
 
   void check_entry(const TreeInfo& info, Expansion& expansion, const ir::KeyTypeTable& existing_keys);
 
-  FileContext& context_;
+  GlobalContext& context_;
 };
 
 }  // namespace kodama::analyzer

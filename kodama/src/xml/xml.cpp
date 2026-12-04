@@ -1,5 +1,7 @@
 #include "xml/xml.hpp"
 
+#include <memory>
+
 #include "kodama/core/status.hpp"
 
 namespace kodama::xml {
@@ -8,7 +10,7 @@ namespace {
 
 class Parser {
  public:
-  Parser(std::string_view text, const std::string& file, bool skip_text) : text_(text), file_(file), skip_text_(skip_text) {}
+  Parser(std::string_view text, const std::string& file, bool skip_text) : text_(text), file_(file), file_name_(std::make_shared<const std::string>(file)), skip_text_(skip_text) {}
 
   Element document() {
     skip_misc();
@@ -23,6 +25,8 @@ class Parser {
   }
 
  private:
+  Location here() const { return {line_, column_, file_name_}; }
+
   [[noreturn]] void fail(const std::string& message) const {
     throw Error(file_ + ":" + std::to_string(line_) + ":" + std::to_string(column_) + ": " + message);
   }
@@ -94,7 +98,7 @@ class Parser {
     while (!at_end() && peek() != quote) {
       if (peek() == '<') fail("'<' in attribute value");
 
-      positions.push_back({line_, column_});
+      positions.push_back(here());
       if (peek() == '&') {
         out += entity();
       } else {
@@ -127,7 +131,7 @@ class Parser {
     if (peek() != '<') fail("expected '<'");
 
     Element result;
-    result.location = {line_, column_};
+    result.location = here();
     advance();
     result.name = name();
 
@@ -195,6 +199,10 @@ class Parser {
 
   std::string_view text_;
   const std::string& file_;
+
+  // 読んだ要素の Location がみな指す
+  std::shared_ptr<const std::string> file_name_;
+
   size_t position_ = 0;
   int line_ = 1, column_ = 1;
   bool skip_text_ = false;

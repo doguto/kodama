@@ -3,6 +3,7 @@
 #include <charconv>
 #include <cstdlib>
 
+#include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/key_type.hpp"
 #include "script/parser.hpp"
 
@@ -11,6 +12,8 @@ namespace kodama::analyzer {
 using xml::Element;
 
 namespace {
+
+std::string file_of(const Location& location) { return location.file ? *location.file : std::string(); }
 
 std::vector<Location> locations(const Element& element, std::string_view key) {
   if (auto* positions = element.positions_of(key)) return *positions;
@@ -21,21 +24,21 @@ std::vector<Location> locations(const Element& element, std::string_view key) {
 
 std::shared_ptr<script::Code> ScriptBuilder::code(const Element& element, const char* key, bool condition, const Scope& scope) {
   const std::string* source = element.attribute(key);
-  if (!source) context_.source().fail(element, "<" + element.name + "> requires '" + key + "'");
+  if (!source) fail(element, "<" + element.name + "> requires '" + key + "'");
 
-  auto code = condition ? script::parse_condition(*source, context_.source().file(), locations(element, key))
-                        : script::parse_script(*source, context_.source().file(), locations(element, key));
+  auto code = condition ? script::parse_condition(*source, file_of(element.location), locations(element, key))
+                        : script::parse_script(*source, file_of(element.location), locations(element, key));
 
   if (condition) remap(code->condition, scope);
 
   for (auto& statement : code->statements) {
-    if (!statement.variable.empty() && statement.variable[0] == '@') context_.source().fail(statement.location, at_message);
+    if (!statement.variable.empty() && statement.variable[0] == '@') fail(statement.location, at_message);
 
     remap(statement.value, scope);
 
     std::string resolved = scope.value("{" + statement.variable + "}");
     if (!is_key(resolved)) {
-      context_.source().fail(
+      fail(
           statement.location,
           "cannot assign to '" + statement.variable + "': the SubTree argument is the literal '" + resolved + "'");
     }
@@ -51,7 +54,7 @@ std::shared_ptr<script::Code> ScriptBuilder::code(const Element& element, const 
 std::shared_ptr<script::Code> ScriptBuilder::case_condition(
     const std::string& variable, const std::string& case_value, const Scope& scope, Location location) {
   auto code = std::make_shared<script::Code>();
-  code->file = context_.source().file();
+  code->file = file_of(location);
   code->is_condition = true;
   code->condition.operation = script::Operation::Equal;
   code->condition.location = location;
@@ -74,7 +77,7 @@ void ScriptBuilder::remap(script::Expression& expression, const Scope& scope) co
   for (auto& child : expression.children) remap(child, scope);
   if (expression.operation != script::Operation::Variable) return;
 
-  if (!expression.text.empty() && expression.text[0] == '@') context_.source().fail(expression.location, at_message);
+  if (!expression.text.empty() && expression.text[0] == '@') fail(expression.location, at_message);
 
   const std::string original = expression.text;
   std::string resolved = scope.value("{" + original + "}");

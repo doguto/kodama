@@ -112,7 +112,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_
   const ir::Tree& tree = module.trees.find(module.entry)->second;
 
   auto where = [&](const ir::Node& node) {
-    return module.file + ":" + std::to_string(node.location.line) + ":" + std::to_string(node.location.column) + ": " + node.name + ": ";
+    return to_string(node.location) + ": " + node.name + ": ";
   };
 
   Flattener flattener;
@@ -132,8 +132,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_
 
     if (!slot->type->parse(*slot, *variable.initial_value)) {
       throw Error(
-          module.file + ":" + std::to_string(variable.location.line) + ":" + std::to_string(variable.location.column) + ": <Variable " +
-          variable.name + ">: bad initial value '" + *variable.initial_value + "'");
+          to_string(variable.location) + ": <Variable " + variable.name + ">: bad initial value '" + *variable.initial_value + "'");
     }
   }
 

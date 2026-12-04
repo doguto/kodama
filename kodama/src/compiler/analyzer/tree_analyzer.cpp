@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <vector>
 
+#include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/key_type.hpp"
 #include "compiler/analyzer/node_analyzer.hpp"
 #include "compiler/analyzer/signature_builder.hpp"
 #include "compiler/analyzer/tree_context.hpp"
+#include "compiler/analyzer/tree_parts.hpp"
 #include "compiler/analyzer/variable_analyzer.hpp"
 #include "compiler/type_name.hpp"
 
@@ -31,7 +33,6 @@ ir::Tree TreeAnalyzer::analyze(const Element& tree, const ir::KeyTypeTable* exis
 }
 
 const TreeInfo& TreeAnalyzer::check(const Element& tree) {
-  const SourceFile& source = context_.source;
   const std::string& id = *tree.attribute("id");
   if (auto found = context_.trees.find(id); found != context_.trees.end()) return found->second;
 
@@ -44,9 +45,9 @@ const TreeInfo& TreeAnalyzer::check(const Element& tree) {
     const std::string* callee_id = call->attribute("id");
     if (!callee_id) continue;
 
-    const Element& callee = source.tree(*callee_id, *call);
+    const Element& callee = context_.tree(*callee_id, *call);
     if (std::find(context_.call_stack.begin(), context_.call_stack.end(), *callee_id) != context_.call_stack.end()) {
-      source.fail(*call, "recursive SubTree '" + *callee_id + "'");
+      fail(*call, "recursive SubTree '" + *callee_id + "'");
     }
 
     TreeAnalyzer(context_).check(callee);
@@ -55,7 +56,7 @@ const TreeInfo& TreeAnalyzer::check(const Element& tree) {
   context_.call_stack.pop_back();
 
   TreeContext tree_context(context_);
-  TreeParts parts = source.parts(tree);
+  TreeParts parts = tree_parts(tree);
   for (auto* element : parts.variables) VariableAnalyzer(tree_context).analyze(*element);
 
   // usage.codes が指すスクリプトを生かしておくため、シグネチャを作るまで持つ
@@ -76,7 +77,7 @@ ir::Tree TreeAnalyzer::expand(const Element& tree, const TreeInfo& info, const i
   expansion.bind(scope, info);
 
   ir::Tree out;
-  out.root = NodeAnalyzer(tree_context).analyze(*context_.source.parts(tree).body, scope, "");
+  out.root = NodeAnalyzer(tree_context).analyze(*tree_parts(tree).body, scope, "");
   out.signature = info.signature;
   out.variables = std::move(expansion.variables);
 
@@ -95,14 +96,13 @@ ir::Tree TreeAnalyzer::expand(const Element& tree, const TreeInfo& info, const i
 }
 
 void TreeAnalyzer::check_entry(const TreeInfo& info, Expansion& expansion, const ir::KeyTypeTable& existing_keys) {
-  const SourceFile& source = context_.source;
 
   for (auto& [key, entry] : info.signature.root_keys) {
     auto own = info.signature.keys.find(key);
     if (own == info.signature.keys.end() || compatible(own->second, entry)) continue;
 
-    source.fail(
-        entry.location, "'@" + key + "' is " + describe(entry) + " here, but " + describe(own->second) + " in " + source.where(own->second.location));
+    fail(
+        entry.location, "'@" + key + "' is " + describe(entry) + " here, but " + describe(own->second) + " in " + to_string(own->second.location));
   }
 
   for (auto& [key, entry] : expansion.keys) {
@@ -111,7 +111,7 @@ void TreeAnalyzer::check_entry(const TreeInfo& info, Expansion& expansion, const
 
     ir::Signature::Key slot{existing->second, true, false, {}};
     if (!compatible(entry, slot)) {
-      source.fail(entry.location, "'" + key + "' is " + describe(entry) + " here, but " + type_name(*existing->second) + " in the blackboard");
+      fail(entry.location, "'" + key + "' is " + describe(entry) + " here, but " + type_name(*existing->second) + " in the blackboard");
     }
 
     // スクリプトの型だけが決まったキーは、既存のスロットの型をそのまま使う

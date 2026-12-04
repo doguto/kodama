@@ -2,6 +2,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "compiler/catalog.hpp"
 #include "compiler/ir.hpp"
@@ -22,8 +23,11 @@ class Analyzer {
   Analyzer(const NodeCatalog& catalog, ir::KeyTypeTable existing_keys, Options options)
       : catalog_(catalog), existing_keys_(std::move(existing_keys)), options_(options) {}
 
+  // documents は定義ファイルごとの <Kodama>。ツリーの id はファイルをまたいで一意でなければならない。
   // entry が空なら入口を決めず、すべてのツリーを検査だけする（検査ツール用）
-  ir::Module analyze(const xml::Element& root, const std::string& file, std::string_view entry = {});
+  ir::Module analyze(const std::vector<const xml::Element*>& documents, std::string_view entry = {});
+
+  ir::Module analyze(const xml::Element& document, std::string_view entry = {}) { return analyze({&document}, entry); }
 
  private:
   const NodeCatalog& catalog_;
