@@ -2,7 +2,6 @@
 #include <memory>
 #include <string>
 
-#include "compiler/analyzer/scope.hpp"
 #include "compiler/analyzer/tree_context.hpp"
 #include "compiler/ir.hpp"
 #include "xml/xml.hpp"
@@ -14,7 +13,7 @@ class NodeAnalyzer {
  public:
   explicit NodeAnalyzer(TreeContext& context) : context_(context) {}
 
-  std::unique_ptr<ir::Node> analyze(const xml::Element& element, const Scope& scope, const std::string& path);
+  std::unique_ptr<ir::Node> analyze(const xml::Element& element);
 
  private:
   TreeContext& context_;

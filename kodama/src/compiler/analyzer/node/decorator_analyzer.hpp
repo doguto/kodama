@@ -3,7 +3,6 @@
 #include <string>
 
 #include "compiler/analyzer/control_specification.hpp"
-#include "compiler/analyzer/scope.hpp"
 #include "compiler/analyzer/tree_context.hpp"
 #include "compiler/ir.hpp"
 #include "xml/xml.hpp"
@@ -16,7 +15,7 @@ class DecoratorAnalyzer {
   explicit DecoratorAnalyzer(TreeContext& context) : context_(context) {}
 
   std::unique_ptr<ir::Node> analyze(
-      const xml::Element& element, const ControlSpecification& specification, const Scope& scope, const std::string& path, const std::string& name);
+      const xml::Element& element, const ControlSpecification& specification, const std::string& name);
 
  private:
   TreeContext& context_;

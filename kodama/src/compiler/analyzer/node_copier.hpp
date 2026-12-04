@@ -1,0 +1,31 @@
+#pragma once
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "compiler/ir.hpp"
+
+namespace kodama::analyzer {
+
+// 展開済みの木を複製し、キーを付け替える
+class NodeCopier {
+ public:
+  // resolve はキーを "{新しいキー}" かリテラルにする。
+  // リテラルになったスクリプトの変数は、signature にあるそのキーの型で読む（無ければ書き方から決める）
+  NodeCopier(std::function<std::string(const std::string&)> resolve, const ir::Signature* signature, std::string name_prefix)
+      : resolve_(std::move(resolve)), signature_(signature), name_prefix_(std::move(name_prefix)) {}
+
+  std::unique_ptr<ir::Node> copy(const ir::Node& node) const;
+
+ private:
+  void copy_base(const ir::Node& from, ir::Node& to) const;
+  ir::Ports copy_ports(const ir::Ports& ports) const;
+  std::shared_ptr<script::Code> copy_code(const std::shared_ptr<script::Code>& code) const;
+  void rename(script::Expression& expression) const;
+
+  std::function<std::string(const std::string&)> resolve_;
+  const ir::Signature* signature_;
+  std::string name_prefix_;
+};
+
+}  // namespace kodama::analyzer

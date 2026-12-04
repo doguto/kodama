@@ -2,13 +2,14 @@
 
 #include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/node_analyzer.hpp"
+#include "compiler/analyzer/scope.hpp"
 #include "compiler/type_name.hpp"
 
 namespace kodama::analyzer {
 
 using xml::Element;
 
-std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element, const Scope& scope, const std::string& path, const std::string& name) {
+std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element, const std::string& name) {
 
   const NodeSchema* schema = context_.global.catalog.find(element.name);
   if (!schema && context_.global.strict) fail(element, "unknown node type '" + element.name + "'");
@@ -22,8 +23,8 @@ std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element
     out->location = element.location;
     out->kind = Kind::CustomDecorator;
     out->type = element.name;
-    out->ports = ports(element, schema, scope);
-    out->child = NodeAnalyzer(context_).analyze(element.children[0], scope, path);
+    out->ports = ports(element, schema);
+    out->child = NodeAnalyzer(context_).analyze(element.children[0]);
     return out;
   }
 
@@ -33,11 +34,11 @@ std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element
   out->name = name;
   out->location = element.location;
   out->type = element.name;
-  out->ports = ports(element, schema, scope);
+  out->ports = ports(element, schema);
   return out;
 }
 
-ir::Ports RegisteredNodeAnalyzer::ports(const Element& element, const NodeSchema* schema, const Scope& scope) {
+ir::Ports RegisteredNodeAnalyzer::ports(const Element& element, const NodeSchema* schema) {
   KeyUsage& usage = context_.usage;
   ir::Ports out;
 
@@ -45,7 +46,7 @@ ir::Ports RegisteredNodeAnalyzer::ports(const Element& element, const NodeSchema
     if (attribute_name == "name") continue;
     if (is_key(attribute_value) && attribute_value[1] == '@') fail(element, at_message);
 
-    ir::Argument argument = argument_of(scope.value(attribute_value));
+    ir::Argument argument = argument_of(attribute_value);
 
     if (!schema) {
       if (argument.form == ir::Argument::Form::Key) usage.key_uses.push_back({argument.text, nullptr, element.location});

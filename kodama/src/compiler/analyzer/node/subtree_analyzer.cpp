@@ -5,30 +5,31 @@
 
 #include "compiler/analyzer/diagnostics.hpp"
 #include "compiler/analyzer/key_type.hpp"
-#include "compiler/analyzer/node_analyzer.hpp"
+#include "compiler/analyzer/node_copier.hpp"
+#include "compiler/analyzer/scope.hpp"
 #include "compiler/analyzer/tree_analyzer.hpp"
-#include "compiler/analyzer/tree_parts.hpp"
 
 namespace kodama::analyzer {
 
 using xml::Element;
 
-std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element, const Scope& scope, const std::string& path, const std::string& name) {
+std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
   const std::string* id = element.attribute("id");
   if (!id) fail(element, "<SubTree> requires 'id'");
   if (!element.children.empty()) fail(element, "<SubTree> must not have children");
 
-  if (context_.expansion) return expand(element, *id, scope, path);
-  return check(element, *id, name);
-}
-
-std::unique_ptr<ir::Node> SubTreeAnalyzer::check(const Element& element, const std::string& id, const std::string& name) {
   GlobalContext& global = context_.global;
   const std::vector<std::string>& call_stack = global.call_stack;
-  if (std::find(call_stack.begin(), call_stack.end(), id) != call_stack.end()) fail(element, "recursive SubTree '" + id + "'");
+  if (std::find(call_stack.begin(), call_stack.end(), *id) != call_stack.end()) fail(element, "recursive SubTree '" + *id + "'");
 
+  const AnalyzedTree& callee = TreeAnalyzer(global).analyze_tree(global.tree(*id, element));
+  check(element, *id, callee.signature);
+  const std::string* given_name = element.attribute("name");
+  return inline_callee(element, *id, given_name ? *given_name : *id, callee);
+}
+
+void SubTreeAnalyzer::check(const Element& element, const std::string& id, const ir::Signature& callee) {
   KeyUsage& usage = context_.usage;
-  const ir::Signature& callee = TreeAnalyzer(global).analyze_signature(global.tree(id, element)).signature;
 
   bool autoremap = false;
   std::set<std::string, std::less<>> given;
@@ -86,40 +87,42 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::check(const Element& element, const s
       if (entry.written) usage.written.insert(key);
     }
   }
-
-  // 呼び出し先の中身は見ないので、場所だけ埋める
-  auto out = std::make_unique<ir::Action>();
-  out->name = name;
-  out->location = element.location;
-  out->type = element.name;
-  return out;
 }
 
-std::unique_ptr<ir::Node> SubTreeAnalyzer::expand(const Element& element, const std::string& id, const Scope& scope, const std::string& path) {
-  Expansion& expansion = *context_.expansion;
-  const TreeInfo& info = context_.global.trees.find(id)->second;
-  const std::string* given_name = element.attribute("name");
-  const std::string& call_name = given_name ? *given_name : id;
-
-  Scope inner;
-  inner.parent = &scope;
-  inner.prefix = scope.prefix + call_name + "#" + std::to_string(++expansion.calls[id]) + "/";
-  inner.signature = &info.signature;
+std::unique_ptr<ir::Node> SubTreeAnalyzer::inline_callee(
+    const Element& element, const std::string& id, const std::string& name, const AnalyzedTree& callee) {
+  Scope scope;
+  scope.prefix = name + "#" + std::to_string(++context_.calls[id]) + "/";
+  scope.signature = &callee.signature;
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
     if (attribute_name == "id" || attribute_name == "name") continue;
 
     if (attribute_name == "_autoremap") {
-      inner.autoremap = attribute_value == "true";
+      scope.autoremap = attribute_value == "true";
       continue;
     }
 
-    inner.arguments.emplace_back(attribute_name, scope.value(attribute_value));
+    scope.arguments.emplace_back(attribute_name, attribute_value);
   }
 
-  expansion.bind(inner, info);
+  for (auto& [key, entry] : callee.keys) {
+    std::string resolved = scope.resolve(key);
+    if (is_key(resolved)) merge_key(context_.inlined_keys, strip_braces(resolved), entry);
+  }
 
-  return NodeAnalyzer(context_).analyze(*tree_parts(context_.global.tree(id, element)).body, inner, path + call_name + "/");
+  // 呼び出し側につながった変数の初期値は、呼び出し側が決める
+  for (auto& variable : callee.variables) {
+    std::string resolved = scope.resolve(variable.name);
+    if (resolved != "{" + scope.prefix + variable.name + "}") continue;
+
+    ir::Variable renamed = variable;
+    renamed.name = strip_braces(resolved);
+    context_.inlined_variables.push_back(std::move(renamed));
+  }
+
+  NodeCopier copier([&](const std::string& key) { return scope.resolve(key); }, &callee.signature, name + "/");
+  return copier.copy(*callee.root);
 }
 
 void SubTreeAnalyzer::add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location) {

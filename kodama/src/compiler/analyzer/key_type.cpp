@@ -24,6 +24,11 @@ bool compatible(const ir::Signature::Key& left, const ir::Signature::Key& right)
   return script_type_of(*left.type) == script_type_of(*right.type);
 }
 
+void merge_key(std::map<std::string, ir::Signature::Key, std::less<>>& keys, const std::string& key, const ir::Signature::Key& entry) {
+  auto [found, inserted] = keys.emplace(key, entry);
+  if (!inserted && (!found->second.type || (entry.exact && !found->second.exact))) found->second = entry;
+}
+
 std::string describe(const ir::Signature::Key& key) {
   if (key.exact) return type_name(*key.type);
   return script::type_name(script_type_of(*key.type));

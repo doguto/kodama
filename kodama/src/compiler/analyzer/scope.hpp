@@ -18,25 +18,21 @@ inline ir::Argument argument_of(const std::string& resolved) {
   return {ir::Argument::Form::Literal, resolved};
 }
 
-// SubTree の呼び出しごとのキー解決
+// SubTree の呼び出し1回で、呼び出し先のキーを呼び出し側のキーに写す
 struct Scope {
-  const Scope* parent = nullptr;
-
-  // 呼び出しごとに非公開キーを分けるための接頭辞（根は空）
+  // 呼び出しごとに非公開キーを分けるための接頭辞
   std::string prefix;
 
-  // 内側のキー -> 解決済みの値
+  // 呼び出し先のキー -> 属性に書かれた値（"{key}"・"{@key}"・リテラル）
   std::vector<std::pair<std::string, std::string>> arguments;
 
   bool autoremap = false;
 
-  // 展開中のツリーのシグネチャ。リテラルの引数をキーの型で読むのに使う
   const ir::Signature* signature = nullptr;
 
+  // 呼び出し先の展開済みの木のキーを、"{呼び出し側のキー}" かリテラルにする。
+  // 根に求めるキー（"@key"）はそのまま、呼び出し先のさらに奥の非公開キーには接頭辞を重ねる
   std::string resolve(const std::string& key) const;
-
-  // "{key}" ならキーを解決、それ以外はリテラルのまま
-  std::string value(const std::string& raw) const;
 };
 
 }  // namespace kodama::analyzer

@@ -2,7 +2,6 @@
 #include <memory>
 #include <string>
 
-#include "compiler/analyzer/scope.hpp"
 #include "compiler/analyzer/tree_context.hpp"
 #include "compiler/catalog.hpp"
 #include "compiler/ir.hpp"
@@ -15,11 +14,11 @@ class RegisteredNodeAnalyzer {
  public:
   explicit RegisteredNodeAnalyzer(TreeContext& context) : context_(context) {}
 
-  std::unique_ptr<ir::Node> analyze(const xml::Element& element, const Scope& scope, const std::string& path, const std::string& name);
+  std::unique_ptr<ir::Node> analyze(const xml::Element& element, const std::string& name);
 
  private:
   // schema が nullptr なら未登録の種別で、ポートの型は検査しない
-  ir::Ports ports(const xml::Element& element, const NodeSchema* schema, const Scope& scope);
+  ir::Ports ports(const xml::Element& element, const NodeSchema* schema);
 
   TreeContext& context_;
 };

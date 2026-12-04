@@ -5,7 +5,7 @@
 
 namespace kodama::analyzer {
 
-std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element, const Scope& scope, const std::string& name) {
+std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element, const std::string& name) {
   const bool is_condition = element.name == "Condition";
   const char* key = is_condition ? "if" : "code";
 
@@ -15,7 +15,7 @@ std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element, c
   auto out = std::make_unique<ir::Script>();
   out->name = name;
   out->location = element.location;
-  out->code = ScriptBuilder(context_).code(element, key, is_condition, scope);
+  out->code = ScriptBuilder(context_).code(element, key, is_condition);
   return out;
 }
 

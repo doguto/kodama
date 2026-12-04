@@ -1,5 +1,6 @@
 #pragma once
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,9 +12,17 @@
 
 namespace kodama::analyzer {
 
-// ツリーを単体で検査した結果
-struct TreeInfo {
+// ツリーを1回解析した結果。呼び出し側はこれを複製し、キーを付け替えて埋め込む。
+// キーはこのツリーでの名前で、呼び出し先の非公開キーは "呼び出し名#n/key"、根に求めるキーは "@key"
+struct AnalyzedTree {
   ir::Signature signature;
+
+  // SubTree は展開済み
+  std::unique_ptr<ir::Node> root;
+
+  std::map<std::string, ir::Signature::Key, std::less<>> keys;
+
+  // 自分の <Variable> と、非公開キーになった呼び出し先の変数
   std::vector<ir::Variable> variables;
 };
 
@@ -32,10 +41,10 @@ struct GlobalContext {
   // すべての定義ファイルの <Tree>。id はファイルをまたいで一意
   std::map<std::string, const xml::Element*, std::less<>> definitions;
 
-  // 単体の検査を終えたツリー。呼び出し先から順に埋まる
-  std::map<std::string, TreeInfo, std::less<>> trees;
+  // 解析を終えたツリー。SubTree に当たったときに呼び出し先が加わる
+  std::map<std::string, AnalyzedTree, std::less<>> trees;
 
-  // 検査中のツリーの id の並び。再帰呼び出しを見つけるのに使う
+  // 解析中のツリーの id の並び。再帰呼び出しを見つけるのに使う
   std::vector<std::string> call_stack;
 
   LiteralReader literals;

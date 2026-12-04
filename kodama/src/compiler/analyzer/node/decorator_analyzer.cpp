@@ -6,7 +6,7 @@
 namespace kodama::analyzer {
 
 std::unique_ptr<ir::Node> DecoratorAnalyzer::analyze(
-    const xml::Element& element, const ControlSpecification& specification, const Scope& scope, const std::string& path, const std::string& name) {
+    const xml::Element& element, const ControlSpecification& specification, const std::string& name) {
   const ControlParameters parameters = read_parameters(element, specification);
   if (element.children.size() != 1) fail(element, "<" + element.name + "> must have exactly one child");
 
@@ -16,7 +16,7 @@ std::unique_ptr<ir::Node> DecoratorAnalyzer::analyze(
   out->kind = specification.kind;
   out->parameter = parameters.first;
   out->second_parameter = parameters.second;
-  out->child = NodeAnalyzer(context_).analyze(element.children[0], scope, path);
+  out->child = NodeAnalyzer(context_).analyze(element.children[0]);
   return out;
 }
 

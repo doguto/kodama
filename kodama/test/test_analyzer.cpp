@@ -201,6 +201,39 @@ int main() {
     CHECK(*module.trees["M"].keys["P#1/y"]->type == typeid(double));
   }
 
+  // 呼び出し先の展開済みの木を使い回しても、入れ子の付け替えは呼び出しごとに分かれる
+  {
+    auto module = analyze(R"(<Kodama>
+      <Tree id="M"><Sequence><SubTree id="C"/><SubTree id="A" x="5"/><SubTree id="A" x="{n}"/></Sequence></Tree>
+      <Tree id="C"><Sequence><Copy in="a" out="{y}"/><SubTree id="R"/></Sequence></Tree>
+      <Tree id="R"><SubTree id="W" r="{@y}"/></Tree>
+      <Tree id="W"><Copy in="b" out="{r}"/></Tree>
+      <Tree id="A"><SubTree id="B" r="{x}"/></Tree>
+      <Tree id="B"><Sequence><Copy in="{r}" out="{o}"/><Script code="w := o"/></Sequence></Tree></Kodama>)", "M");
+
+    auto found = actions(module, "M");
+    CHECK(found.size() == 4);
+
+    // C の y は非公開、R から {@y} で渡した y は根
+    CHECK(attributes(*found[0])[1].second == "{C#1/y}");
+    CHECK(attributes(*found[1])[1].second == "{y}");
+    CHECK(found[1]->name == "C/R/W/Copy");
+
+    // 番号は呼び出し側の <Tree> ごとに振り、リテラルと {key} は呼び出しごとに渡る
+    CHECK((attributes(*found[2]) == Attributes{{"in", "5"}, {"out", "{A#1/B#1/o}"}}));
+    CHECK((attributes(*found[3]) == Attributes{{"in", "{n}"}, {"out", "{A#2/B#1/o}"}}));
+    CHECK(module.trees["M"].keys.count("A#1/B#1/w") && module.trees["M"].keys.count("A#2/B#1/w"));
+  }
+
+  // リテラルの引数は、入れ子の SubTree の先のスクリプトでも呼び出し先のキーの型で読む
+  {
+    auto module = analyze(R"(<Kodama>
+      <Tree id="M"><SubTree id="A" x="2"/></Tree>
+      <Tree id="A"><SubTree id="B" v="{x}"/></Tree>
+      <Tree id="B"><Variable name="v" type="float"/><Script code="w := v / 4"/></Tree></Kodama>)", "M");
+    CHECK(*module.trees["M"].keys["A#1/B#1/w"]->type == typeid(double));
+  }
+
   // _autoremap は _ で始まるキーをつながない
   {
     auto module = analyze(R"(<Kodama>

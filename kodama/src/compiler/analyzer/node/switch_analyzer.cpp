@@ -9,7 +9,7 @@
 
 namespace kodama::analyzer {
 
-std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, const Scope& scope, const std::string& path, const std::string& name) {
+std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, const std::string& name) {
 
   int expect = -1;
   if (element.name != "Switch") {
@@ -51,8 +51,8 @@ std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, c
   out->kind = Kind::Switch;
   out->parameter = (int32_t)cases.size();
 
-  for (auto* case_value : cases) out->cases.push_back(ScriptBuilder(context_).case_condition(*variable, *case_value, scope, element.location));
-  for (auto& child : element.children) out->children.push_back(NodeAnalyzer(context_).analyze(child, scope, path));
+  for (auto* case_value : cases) out->cases.push_back(ScriptBuilder(context_).case_condition(*variable, *case_value, element.location));
+  for (auto& child : element.children) out->children.push_back(NodeAnalyzer(context_).analyze(child));
   return out;
 }
 
