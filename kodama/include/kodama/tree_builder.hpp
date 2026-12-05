@@ -50,6 +50,7 @@ class TreeBuilder {
 
   // ファイルの読み込みは利用者に任せる。エンジンの資源管理からバイト列で渡されることが多いため
   // id は入口のツリー。blackboard が空なら新しく作る。file はエラーメッセージに出す名前
+  // blackboard は構築の前に値を入れておくために渡す。複数の Tree で共有しない
   std::unique_ptr<Tree> build(
       std::string_view text,
       std::string_view id,
