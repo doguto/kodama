@@ -9,7 +9,7 @@ namespace kodama::builder {
 
 using xml::Element;
 
-std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element, const std::string& name) {
+std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element) {
 
   const NodeSchema* schema = context_.global.catalog.find(element.name);
   if (!schema && context_.global.strict) fail(element, "unknown node type '" + element.name + "'");
@@ -19,7 +19,7 @@ std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element
     if (schema && !schema->decorator) fail(element, "'" + element.name + "' is a leaf and cannot have a child");
 
     auto out = std::make_unique<ir::Decorator>();
-    out->name = name;
+    out->name = element.name;
     out->location = element.location;
     out->kind = Kind::CustomDecorator;
     out->type = element.name;
@@ -31,7 +31,7 @@ std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element
   if (schema && schema->decorator) fail(element, "'" + element.name + "' is a decorator and needs exactly one child");
 
   auto out = std::make_unique<ir::Action>();
-  out->name = name;
+  out->name = element.name;
   out->location = element.location;
   out->type = element.name;
   out->ports = ports(element, schema);
@@ -43,7 +43,6 @@ ir::Ports RegisteredNodeAnalyzer::ports(const Element& element, const NodeSchema
   ir::Ports out;
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
-    if (attribute_name == "name") continue;
     if (is_key(attribute_value) && is_root_key(strip_braces(attribute_value))) fail(element, at_message);
 
     ir::Argument argument = argument_of(attribute_value);

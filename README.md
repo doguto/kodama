@@ -107,7 +107,7 @@ int main() {
 </Kodama>
 ```
 
-- 要素名は制御ノード（`Sequence`・`Timeout milliseconds`・`Repeat cycles`・`Retry attempts`・`Parallel success_count failure_count` など）か、`register_node` で登録した葉の種別名。属性は葉のポートになる。`name` はノード名
+- 要素名は制御ノード（`Sequence`・`Timeout milliseconds`・`Repeat cycles`・`Retry attempts`・`Parallel success_count failure_count` など）か、`register_node` で登録した葉の種別名。属性は葉のポートになる。ノードに名前を付ける属性（BT.CPP の `name`）はなく、ノード名は要素名で決まる
 - ツリーは自分のキーだけで閉じていて、1本ずつ単体で型を検査する。キーの型は、つながるポートの型・`<Variable>`・呼び出し先のツリー・スクリプトの代入から決まる。食い違いは `trees.xml:12:7: 'goal' is int here, but string in trees.xml:8:9` のように位置付きで出る
 - `SubTree` は構築時に展開するので、実行時のコストはない。属性は呼び出し先のキーへの引数で、`{key}` は呼び出し側のキーに、`{@key}` は根（入口のツリー）のキーにつなぎ、それ以外はリテラルとして渡す。呼び出し先にないキーを書くとエラー。引数にないキーは呼び出しごとの非公開キー（`Approach#1/key`）になる。`_autoremap="true"` で、引数にないキーを呼び出し側の同じ名前のキーにつなぐ（`_` で始まるキーは除く）
 - `@` は `SubTree` の引数でだけ使える。ツリーの中で根を直接読むと、入口によって指すものが変わるため

@@ -8,7 +8,7 @@
 namespace kodama::builder {
 
 std::unique_ptr<ir::Node> PreconditionAnalyzer::analyze(
-    const xml::Element& element, const std::string& name) {
+    const xml::Element& element) {
   const bool is_if = element.name == "If";
   if (is_if) allow_attributes(element, {"if"});
   else allow_attributes(element, {"if", "else"});
@@ -23,7 +23,7 @@ std::unique_ptr<ir::Node> PreconditionAnalyzer::analyze(
   }
 
   auto out = std::make_unique<ir::Decorator>();
-  out->name = name;
+  out->name = element.name;
   out->location = element.location;
   out->kind = Kind::Precondition;
   out->second_parameter = static_cast<int32_t>(otherwise);

@@ -28,12 +28,9 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
 
   const AnalyzedTree& callee = TreeAnalyzer(global).analyze(*definition->second);
 
-  // 非公開キーの接頭辞とノード名には、name（無ければ id）を使う
-  const std::string* given_name = element.get_attribute_value("name");
-  const std::string name = given_name ? *given_name : *id;
-
+  // 非公開キーの接頭辞は、id と id ごとの呼び出し回数で作る
   Scope scope;
-  scope.prefix = name + "#" + std::to_string(++context_.calls[*id]) + "/";
+  scope.prefix = *id + "#" + std::to_string(++context_.calls[*id]) + "/";
   scope.signature = &callee.signature;
 
   // 引数を呼び出し先のシグネチャと照らし合わせ、呼び出し側のキーの使われ方に加える
@@ -41,7 +38,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
   std::set<std::string, std::less<>> given;
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
-    if (attribute_name == "id" || attribute_name == "name") continue;
+    if (attribute_name == "id") continue;
 
     if (attribute_name == "_autoremap") {
       if (attribute_value != "true" && attribute_value != "false") fail(element, "_autoremap must be true or false");
@@ -111,7 +108,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
     context_.inlined_variables.push_back(std::move(renamed));
   }
 
-  NodeCopier copier([&](const std::string& key) { return scope.resolve(key); }, &callee.signature, name + "/");
+  NodeCopier copier([&](const std::string& key) { return scope.resolve(key); }, &callee.signature, *id + "/");
   return copier.copy(*callee.root);
 }
 

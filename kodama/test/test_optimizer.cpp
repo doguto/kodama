@@ -272,7 +272,7 @@ int main() {
   {
     const std::string modes =
         "<Tree id='Mode'><Variable name='mode' type='int'/>"
-        "<Switch3 variable='{mode}' case_1='1' case_2='2' case_3='3'><S name='one'/><S name='two'/><S name='three'/><AlwaysFailure/></Switch3>"
+        "<Switch3 variable='{mode}' case_1='1' case_2='2' case_3='3'><S/><S/><S/><AlwaysFailure/></Switch3>"
         "</Tree>";
 
     check("<SubTree id='Mode' mode='2'/>", "S", "", modes);
@@ -342,7 +342,7 @@ int main() {
   {
     const std::string xml =
         "<Kodama><Tree id='T'><Variable name='a' type='int' initial_value='1'/>"
-        "<Sequence name='main'><Inverter><Inverter><IsPositive x='{a}'/></Inverter></Inverter>"
+        "<Sequence><Inverter><Inverter><IsPositive x='{a}'/></Inverter></Inverter>"
         "<Script code='a += 2 * 3'/><IfElse if='a &gt; 0'><S/><AlwaysFailure/></IfElse></Sequence></Tree></Kodama>";
 
     TreeBuilder builder;
@@ -351,7 +351,7 @@ int main() {
 
     const std::string optimized = builder.dump_ir(xml, "T", nullptr, "t.xml");
     CHECK(has(optimized, "a: int = \"1\""));
-    CHECK(has(optimized, "Sequence  \"main\"  (t.xml:1:"));
+    CHECK(has(optimized, "Sequence  \"Sequence\"  (t.xml:1:"));
     CHECK(has(optimized, "    Action IsPositive x={a}"));
     CHECK(has(optimized, "Script { a += 6 }"));
     CHECK(has(optimized, "then [a > 0]: Action S"));
