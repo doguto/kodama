@@ -19,7 +19,7 @@ struct TreeContext {
   KeyUsage usage;
   std::vector<ir::Variable> variables;
 
-  // Tree の id ごとの呼び出し回数。非公開キーの接頭辞に使う
+  // SubTree の name（無ければ id）ごとの呼び出し回数。非公開キーの接頭辞に使う
   std::map<std::string, int> calls;
 
   // 埋め込んだ呼び出し先のキーと、非公開キーになった呼び出し先の変数
