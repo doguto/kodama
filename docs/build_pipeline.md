@@ -37,6 +37,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 - `register_node<T>(id, arguments...)` は葉と独自デコレータを登録する。`arguments` はコピーして持ち、葉を作るたびにコンストラクタへ渡す。生成関数そのものは受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
 - `build` は XmlParser → Analyzer → Optimizer → Generator を順に実行し、`std::unique_ptr<Tree>` を返す
 - `set_optimization(false)` で Optimizer を止められる。最適化しても実行結果は変わらないが、ノードの数と名前（`Tree::names()`・Tracer に見える構造）は変わるので、定義ファイルどおりの構造を見たいときに使う
+- `dump_ir(text, id, blackboard, file)` は `build` と同じ引数で XmlParser → Analyzer → Optimizer まで実行し、Generator に渡す直前の `ir::Tree` を人が読む文字列にして返す（`ir::dump`）。最適化の有無は `set_optimization` に従う。形式は固定しない
 - `build` は定義の文字列を受け取り、ファイルは読まない。ゲームエンジンでは資源管理からバイト列で渡されることが多いため。エラーメッセージに出す名前は最後の引数で渡す
 - 読み込みは起動時に十数 µs なので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
 - C++ で木を組み立てる API は持たない。テストと `kodama_check` は内部のヘッダを使う

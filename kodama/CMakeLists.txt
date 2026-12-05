@@ -34,6 +34,7 @@ add_library(kodama
   src/builder/catalog.cpp
   src/builder/generator/generator.cpp
   src/builder/generator/layout.cpp
+  src/builder/ir_dump.cpp
   src/builder/optimizer/condition_helper.cpp
   src/builder/optimizer/node/action_optimizer.cpp
   src/builder/optimizer/node/control_optimizer.cpp

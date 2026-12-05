@@ -56,6 +56,14 @@ class TreeBuilder {
       std::shared_ptr<Blackboard> blackboard = nullptr,
       const std::string& file = "<string>") const;
 
+  // build が Generator に渡す直前の中間表現（SubTree の展開と最適化を済ませた木）を、人が読む文字列にする。
+  // 引数は build と同じ。blackboard は既存のキーの型と、スロット配置から外すキーを決めるためだけに使い、書き換えない
+  std::string dump_ir(
+      std::string_view text,
+      std::string_view id,
+      std::shared_ptr<Blackboard> blackboard = nullptr,
+      const std::string& file = "<string>") const;
+
  private:
   void register_node(const std::string& id, std::function<std::unique_ptr<Leaf>()> make, bool decorator) const;
 
