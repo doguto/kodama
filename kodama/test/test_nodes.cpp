@@ -271,5 +271,74 @@ int main() {
     CHECK(other_tree->tick() == Status::Failure);
   }
 
+  // Parallel: 失敗数が「子の数 - 成功のしきい値」を超えたら、成功に届かないので Failure（Running のまま止まらない）
+  {
+    Fixture fixture;
+    auto tree_pointer = fixture.build("<Parallel success_count='2' failure_count='2'><S/><S/></Parallel>");
+    Tree& tree = *tree_pointer;
+    int first_ticks = 0;
+    fixture.scripts[0]->behavior = [&] { return ++first_ticks < 2 ? Status::Running : Status::Failure; };
+
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Failure);
+    CHECK(fixture.scripts[1]->ticks == 1);
+
+    // 先に失敗が決まったら、残りの子は tick しない
+    Fixture other_fixture;
+    auto other_tree = other_fixture.build("<Parallel success_count='-1' failure_count='2'><S/><S/><S/></Parallel>");
+    other_fixture.scripts[0]->behavior = [] { return Status::Failure; };
+    CHECK(other_tree->tick() == Status::Failure);
+    CHECK(other_fixture.scripts[1]->ticks == 0 && other_fixture.scripts[2]->ticks == 0);
+  }
+
+  // Parallel・ParallelAll のしきい値は 1 から子の数まで。範囲の外は構築時エラー
+  {
+    Fixture fixture;
+    auto error_of_body = [&](const std::string& body) { return error_of([&] { fixture.build(body); }); };
+
+    CHECK(has(error_of_body("<Parallel success_count='3'><S/><S/></Parallel>"), "success_count=3 must be between 1 and the number of children (2)"));
+    CHECK(has(error_of_body("<Parallel failure_count='3'><S/><S/></Parallel>"), "failure_count=3 must be between 1"));
+    CHECK(has(error_of_body("<Parallel success_count='-3'><S/><S/></Parallel>"), "success_count=-3 must be between 1"));
+    CHECK(has(error_of_body("<ParallelAll max_failures='3'><S/><S/></ParallelAll>"), "max_failures=3 must be between 1"));
+    CHECK(error_of_body("<Parallel success_count='2' failure_count='2'><S/><S/></Parallel>").empty());
+    CHECK(error_of_body("<Parallel success_count='-1' failure_count='-1'><S/><S/></Parallel>").empty());
+  }
+
+  // Blackboard を共有するとき、初期値は最初の build だけが入れ、後の build は上書きしない。
+  // 初期値を入れたことは version に残り、既存のツリーのメモも正しく働く
+  {
+    auto blackboard = std::make_shared<Blackboard>();
+    Fixture fixture;
+    auto first = fixture.build("<ReactiveSequence><Condition if='x &gt; 0'/><S/></ReactiveSequence>", blackboard,
+                               "<Variable name='x' type='int' initial_value='1'/>");
+    fixture.scripts[0]->behavior = [] { return Status::Running; };
+    CHECK(blackboard->find("x")->version != 0);
+    CHECK(first->tick() == Status::Running);
+
+    Fixture other_fixture;
+    auto second = other_fixture.build("<Condition if='x &gt; 0'/>", blackboard, "<Variable name='x' type='int' initial_value='-1'/>");
+    CHECK(blackboard->get<int64_t>("x") == 1);
+    CHECK(first->tick() == Status::Running);
+    CHECK(second->tick() == Status::Success);
+
+    blackboard->set<int64_t>("x", -1);
+    CHECK(first->tick() == Status::Failure);
+    CHECK(fixture.scripts[0]->halts == 1);
+  }
+
+  // Switch で始まる名前の登録ノードは、Switch ではなく登録ノードとして扱う
+  {
+    Fixture fixture;
+    struct SwitchLight : Leaf {
+      Status tick(Context&) override { return Status::Success; }
+    };
+    fixture.builder.register_node<SwitchLight>("SwitchLight");
+    CHECK(fixture.build("<SwitchLight/>")->tick() == Status::Success);
+
+    // 登録していなければ未知の要素
+    Fixture other_fixture;
+    CHECK(has(error_of([&] { other_fixture.build("<SwitchLamp/>"); }), "SwitchLamp"));
+  }
+
   return report();
 }

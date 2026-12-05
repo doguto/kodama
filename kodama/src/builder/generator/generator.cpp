@@ -145,6 +145,10 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
       throw Error(
           to_string(variable.location) + ": <Variable " + variable.name + ">: bad initial value '" + *variable.initial_value + "'");
     }
+
+    // 値が入ったことを記録する。Blackboard を共有する次の build が初期値で上書きせず、
+    // 上書きした場合も、すでにあるツリーのメモと Reactive が変化に気づけるようにする
+    slot->bump();
   }
 
   std::vector<std::unique_ptr<Leaf>> leaves(flattener.plans.size());

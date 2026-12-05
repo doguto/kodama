@@ -232,6 +232,19 @@ int main() {
     CHECK(tree.keys.count("A#1/B#1/w") && tree.keys.count("A#2/B#1/w"));
   }
 
+  // 非公開キーの接頭辞の番号は name ごとに数える。id が違っても name が同じなら番号を進め、キーを共有しない
+  {
+    auto tree = analyze(R"(<Kodama>
+      <Tree id="M"><Sequence><SubTree id="A"/><SubTree id="B" name="A"/><SubTree id="B"/></Sequence></Tree>
+      <Tree id="A"><Copy in="a" out="{k}"/></Tree>
+      <Tree id="B"><Copy in="b" out="{k}"/></Tree></Kodama>)", "M");
+    auto found = actions(tree);
+    CHECK(found.size() == 3);
+    CHECK(attributes(*found[0])[1].second == "{A#1/k}");
+    CHECK(attributes(*found[1])[1].second == "{A#2/k}");
+    CHECK(attributes(*found[2])[1].second == "{B#1/k}");
+  }
+
   // リテラルの引数は、入れ子の SubTree の先のスクリプトでも呼び出し先のキーの型で読む
   {
     auto tree = analyze(R"(<Kodama>

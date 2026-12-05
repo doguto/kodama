@@ -28,12 +28,13 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
 
   const AnalyzedTree& callee = TreeAnalyzer(global).analyze(*definition->second);
 
-  // 非公開キーの接頭辞とノード名には、name（無ければ id）を使う
+  // 非公開キーの接頭辞とノード名には、name（無ければ id）を使う。番号も name ごとに数え、
+  // id の違う呼び出しが同じ name でも接頭辞が重ならないようにする
   const std::string* given_name = element.get_attribute_value("name");
   const std::string name = given_name ? *given_name : *id;
 
   Scope scope;
-  scope.prefix = name + "#" + std::to_string(++context_.calls[*id]) + "/";
+  scope.prefix = name + "#" + std::to_string(++context_.calls[name]) + "/";
   scope.signature = &callee.signature;
 
   // 引数を呼び出し先のシグネチャと照らし合わせ、呼び出し側のキーの使われ方に加える
