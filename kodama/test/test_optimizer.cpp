@@ -341,5 +341,33 @@ int main() {
     CHECK(builder.build(xml, "T")->size() == 6);
   }
 
+  // TreeBuilder::dump_ir: Generator に渡す直前の木。最適化の有無に従う
+  {
+    const std::string xml =
+        "<Kodama><Tree id='T'><Variable name='a' type='int' initial_value='1'/>"
+        "<Sequence name='main'><Inverter><Inverter><IsPositive x='{a}'/></Inverter></Inverter>"
+        "<Script code='a += 2 * 3'/><IfElse if='a &gt; 0'><S/><AlwaysFailure/></IfElse></Sequence></Tree></Kodama>";
+
+    TreeBuilder builder;
+    builder.register_node<Script>("S");
+    builder.register_node<IsPositive>("IsPositive");
+
+    const std::string optimized = builder.dump_ir(xml, "T", nullptr, "t.xml");
+    CHECK(has(optimized, "a: int = \"1\""));
+    CHECK(has(optimized, "Sequence  \"main\"  (t.xml:1:"));
+    CHECK(has(optimized, "    Action IsPositive x={a}"));
+    CHECK(has(optimized, "Script { a += 6 }"));
+    CHECK(has(optimized, "then [a > 0]: Action S"));
+    CHECK(has(optimized, "else: Constant Failure"));
+    CHECK(has(optimized, "slot_layout:\n  0 a: "));
+    CHECK(optimized.find("Inverter") == std::string::npos);
+
+    builder.set_optimization(false);
+    const std::string original = builder.dump_ir(xml, "T", nullptr, "t.xml");
+    CHECK(has(original, "      Inverter"));
+    CHECK(has(original, "Script { a += 2 * 3 }"));
+    CHECK(has(original, "else: Action AlwaysFailure"));
+  }
+
   return report();
 }
