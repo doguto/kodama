@@ -152,6 +152,39 @@ int main() {
     CHECK(counter.total == 11);
   }
 
+  // Parallel: 失敗数が「子の数 - 成功のしきい値」を超えたら、成功に届かないので Failure（Running のまま止まらない）
+  {
+    Fixture fixture;
+    auto tree_pointer = fixture.build("<Parallel success_count='2' failure_count='2'><S/><S/></Parallel>");
+    Tree& tree = *tree_pointer;
+    int first_ticks = 0;
+    fixture.scripts[0]->behavior = [&] { return ++first_ticks < 2 ? Status::Running : Status::Failure; };
+
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Failure);
+    CHECK(fixture.scripts[1]->ticks == 1);
+
+    // 先に失敗が決まったら、残りの子は tick しない
+    Fixture other_fixture;
+    auto other_tree = other_fixture.build("<Parallel success_count='-1' failure_count='2'><S/><S/><S/></Parallel>");
+    other_fixture.scripts[0]->behavior = [] { return Status::Failure; };
+    CHECK(other_tree->tick() == Status::Failure);
+    CHECK(other_fixture.scripts[1]->ticks == 0 && other_fixture.scripts[2]->ticks == 0);
+  }
+
+  // Parallel・ParallelAll のしきい値は 1 から子の数まで。範囲の外は構築時エラー
+  {
+    Fixture fixture;
+    auto error_of_body = [&](const std::string& body) { return error_of([&] { fixture.build(body); }); };
+
+    CHECK(has(error_of_body("<Parallel success_count='3'><S/><S/></Parallel>"), "<Parallel> thresholds must be between 1 and the number of children (2)"));
+    CHECK(has(error_of_body("<Parallel failure_count='3'><S/><S/></Parallel>"), "<Parallel> thresholds must be between 1"));
+    CHECK(has(error_of_body("<Parallel success_count='-3'><S/><S/></Parallel>"), "<Parallel> thresholds must be between 1"));
+    CHECK(has(error_of_body("<ParallelAll max_failures='3'><S/><S/></ParallelAll>"), "<ParallelAll> thresholds must be between 1"));
+    CHECK(error_of_body("<Parallel success_count='2' failure_count='2'><S/><S/></Parallel>").empty());
+    CHECK(error_of_body("<Parallel success_count='-1' failure_count='-1'><S/><S/></Parallel>").empty());
+  }
+
   // ParallelAll: 全部の子の終了を待ち、失敗が上限以上なら Failure
   {
     Fixture fixture;

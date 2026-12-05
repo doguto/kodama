@@ -38,12 +38,12 @@ int main() {
     auto tree = fixture.build(
         "<Sequence>"
         "<Parallel success_count='-1' failure_count='1'><S/><S/><S/></Parallel>"  // 全成功で成功 / 1つ失敗で失敗
-        "<Parallel success_count='2' failure_count='-1'><S/><S/><S/></Parallel>"  // 2つ成功で成功 / 全失敗で失敗
+        "<Parallel success_count='2' failure_count='-1'><S/><S/><S/></Parallel>"  // 2つ成功で成功 / 2つ失敗で成功に届かず失敗
         "</Sequence>");
     const TreeDefinition& definition = tree->definition();
 
     CHECK(definition.parallel_success_threshold[1] == 3 && definition.parallel_failure_threshold[1] == 1);
-    CHECK(definition.parallel_success_threshold[5] == 2 && definition.parallel_failure_threshold[5] == 3);
+    CHECK(definition.parallel_success_threshold[5] == 2 && definition.parallel_failure_threshold[5] == 2);
     CHECK(definition.parallel_strands[1] == 1 && definition.parallel_strands[5] == 4);
     CHECK(definition.strand_count == 7);
   }

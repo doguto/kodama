@@ -95,7 +95,7 @@ class NodeOptimizer {
 | `ControlOptimizer` | 1. `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback`・Reactive 系の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が同じ |
 | | 2. `Sequence` 系・`Fallback` 系から続行の定数を消し、止める定数より後ろを消す。子がなくなれば続行の定数 | 続行の定数は何もしない子で、止める定数より後ろの子には届かない。止める定数は `SequenceWithMemory` の再開位置になるので残す |
 | | 3. 隣り合う `Condition` を `&&`（`Sequence` 系）/ `\|\|`（`Fallback` 系）でまとめる。止める定数の前の `Condition` は消す | 条件は副作用がなく、`&&`・`\|\|` は短絡評価。止める定数の前の条件は、真でも偽でも結果が止める定数と同じ |
-| | 4. 子が1つの `Sequence` 系・`Fallback` 系 → 子。`Parallel` / `ParallelAll` は閾値が成功・失敗とも 1 のときだけ | 子の結果をそのまま返す |
+| | 4. 子が1つの `Sequence` 系・`Fallback` 系 → 子。`Parallel` / `ParallelAll` も、子が1つならしきい値は成功・失敗とも 1（構築時に検査する）なので外せる | 子の結果をそのまま返す |
 | `SlotLayoutOptimizer` | `Blackboard` にまだないキーを、アラインメントの大きい型から1つの領域に並べる | Generator が確保する場所が変わるだけ |
 
 例：SubTree の引数で動作を切り替えるツリー
@@ -128,7 +128,6 @@ class NodeOptimizer {
 | --- | --- |
 | 種類の違う入れ子を平らにする（`Sequence` の中の `SequenceWithMemory` など） | 失敗したときの再開位置の扱いが違い、結果が変わる |
 | `SequenceWithMemory` の隣り合う `Condition` をまとめる | 失敗した条件から再開し、前の条件を評価し直さない |
-| 閾値が 1 でない、子が1つの `Parallel` を外す | 結果が変わる（`success_count=2` なら終わらない） |
 | `Parallel` の定数の子を消す | 成功数・失敗数の数え方が変わる |
 | `Repeat(n)` / `KeepRunningUntilFailure` の中の定数を畳む | 回数の数え方（`-1` なら無限ループ）を保つ必要があり、効く場面がほぼない |
 | スロットを使う順に並べる | 差が誤差の範囲（キー 256〜4096 個で 0〜10%、計測の順序で逆転する）。普通の大きさのツリーはどの並びでも L1 に収まる |

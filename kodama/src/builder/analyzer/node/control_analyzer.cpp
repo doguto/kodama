@@ -10,6 +10,15 @@ std::unique_ptr<ir::Node> ControlAnalyzer::analyze(
   const ControlParameters parameters = read_parameters(element, specification);
   if (element.children.empty()) fail(element, "<" + element.name + "> must have at least one child");
 
+  // Parallel のしきい値は 1 から子の数まで。範囲の外だと、決着が付かないか、子を tick する前に決まってしまう
+  if (is_parallel(specification.kind)) {
+    const int32_t child_count = (int32_t)element.children.size();
+    const ParallelThresholds thresholds = parallel_thresholds(specification.kind, parameters.first, parameters.second, child_count);
+    if (thresholds.success < 1 || thresholds.success > child_count || thresholds.failure < 1 || thresholds.failure > child_count) {
+      fail(element, "<" + element.name + "> thresholds must be between 1 and the number of children (" + std::to_string(child_count) + ")");
+    }
+  }
+
   auto out = std::make_unique<ir::Control>();
   out->name = name;
   out->location = element.location;
