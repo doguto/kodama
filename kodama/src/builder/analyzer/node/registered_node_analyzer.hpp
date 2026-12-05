@@ -14,7 +14,7 @@ class RegisteredNodeAnalyzer {
  public:
   explicit RegisteredNodeAnalyzer(TreeContext& context) : context_(context) {}
 
-  std::unique_ptr<ir::Node> analyze(const xml::Element& element, const std::string& name);
+  std::unique_ptr<ir::Node> analyze(const xml::Element& element);
 
  private:
   // schema が nullptr なら未登録の種別で、ポートの型は検査しない

@@ -12,7 +12,7 @@ void fail(const xml::Element& element, const std::string& message) { fail(elemen
 
 void allow_attributes(const xml::Element& element, std::initializer_list<std::string_view> keys) {
   for (const auto &attribute_name: element.attributes | std::views::keys) {
-    bool ok = attribute_name == "name";
+    bool ok = false;
     for (const auto allowed : keys) ok |= attribute_name == allowed;
     if (!ok) fail(element, "<" + element.name + "> has no attribute '" + attribute_name + "'");
   }

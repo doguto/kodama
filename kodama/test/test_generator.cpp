@@ -12,10 +12,10 @@ int main() {
   // 前順レイアウト: 最初の子 = i + 1, 次の兄弟 = end
   {
     auto tree = fixture.build(
-        "<ReactiveSequence name='root'>"                                  // 0
+        "<ReactiveSequence>"                                              // 0
         "<IsPositive x='1'/>"                                             // 1
-        "<Sequence><S name='Approach'/>"                                  // 2, 3
-        "<Timeout milliseconds='3000'><S name='Grasp'/></Timeout>"       // 4, 5
+        "<Sequence><S/>"                                                  // 2, 3
+        "<Timeout milliseconds='3000'><S/></Timeout>"                   // 4, 5
         "</Sequence></ReactiveSequence>");
     const TreeDefinition& definition = tree->definition();
 
@@ -24,7 +24,7 @@ int main() {
     CHECK(definition.nodes[2].end == 6 && definition.nodes[4].end == 6);
     CHECK(definition.next_sibling(1) == 2);
     CHECK(definition.child_count(0) == 2 && definition.child_count(2) == 2);
-    CHECK(definition.names[0] == "root" && definition.names[2] == "Sequence" && definition.names[3] == "Approach");
+    CHECK(definition.names[0] == "ReactiveSequence" && definition.names[2] == "Sequence" && definition.names[3] == "S");
     CHECK(definition.leaf_count == 3 && definition.nodes[5].leaf == 2);
     CHECK(definition.nodes[4].parameter == 3000);
 

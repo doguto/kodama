@@ -15,7 +15,7 @@ class ControlAnalyzer {
   explicit ControlAnalyzer(TreeContext& context) : context_(context) {}
 
   std::unique_ptr<ir::Node> analyze(
-      const xml::Element& element, const ControlSpecification& specification, const std::string& name);
+      const xml::Element& element, const ControlSpecification& specification);
 
  private:
   TreeContext& context_;

@@ -6,12 +6,12 @@
 namespace kodama::builder {
 
 std::unique_ptr<ir::Node> ControlAnalyzer::analyze(
-    const xml::Element& element, const ControlSpecification& specification, const std::string& name) {
+    const xml::Element& element, const ControlSpecification& specification) {
   const ControlParameters parameters = read_parameters(element, specification);
   if (element.children.empty()) fail(element, "<" + element.name + "> must have at least one child");
 
   auto out = std::make_unique<ir::Control>();
-  out->name = name;
+  out->name = element.name;
   out->location = element.location;
   out->kind = specification.kind;
   out->parameter = parameters.first;

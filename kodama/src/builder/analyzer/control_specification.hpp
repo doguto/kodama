@@ -30,7 +30,7 @@ struct ControlParameters {
   int32_t second;
 };
 
-// 整数パラメータの属性を読む。それ以外の属性（name を除く）はエラー
+// 整数パラメータの属性を読む。それ以外の属性はエラー
 ControlParameters read_parameters(const xml::Element& element, const ControlSpecification& specification);
 
 }  // namespace kodama::builder

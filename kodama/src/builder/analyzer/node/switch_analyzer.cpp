@@ -9,7 +9,7 @@
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, const std::string& name) {
+std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element) {
 
   int expect = -1;
   if (element.name != "Switch") {
@@ -30,7 +30,7 @@ std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, c
   }
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
-    bool ok = attribute_name == "name" || attribute_name == "variable";
+    bool ok = attribute_name == "variable";
     for (size_t case_index = 0; case_index < cases.size(); case_index++) ok |= attribute_name == "case_" + std::to_string(case_index + 1);
     if (!ok) fail(element, "<" + element.name + "> has no attribute '" + attribute_name + "'");
   }
@@ -46,7 +46,7 @@ std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, c
   }
 
   auto out = std::make_unique<ir::Control>();
-  out->name = name;
+  out->name = element.name;
   out->location = element.location;
   out->kind = Kind::Switch;
   out->parameter = (int32_t)cases.size();
