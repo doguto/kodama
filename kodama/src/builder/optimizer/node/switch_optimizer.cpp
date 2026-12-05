@@ -1,8 +1,7 @@
 #include "builder/optimizer/node/switch_optimizer.hpp"
 
-#include "builder/optimizer/condition_helper.hpp"
 #include "builder/optimizer/node_optimizer.hpp"
-#include "script/fold.hpp"
+#include "builder/optimizer/script_fold_optimizer.hpp"
 
 namespace kodama::builder {
 
@@ -13,9 +12,9 @@ std::unique_ptr<ir::Node> SwitchOptimizer::optimize(std::unique_ptr<ir::Control>
   auto& children = node->children;
 
   for (size_t index = 0; index < cases.size();) {
-    fold_constants(cases[index]);
+    ScriptFoldOptimizer().optimize(cases[index]);
 
-    const bool* value = script::literal_boolean(cases[index]->condition);
+    const bool* value = literal_boolean(cases[index]->condition);
     if (!value) {
       index++;
       continue;

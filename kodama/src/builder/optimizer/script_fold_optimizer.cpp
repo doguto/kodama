@@ -1,11 +1,18 @@
-#include "script/fold.hpp"
+#include "builder/optimizer/script_fold_optimizer.hpp"
 
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <utility>
 
-namespace kodama::script {
+namespace kodama::builder {
+
+using script::Code;
+using script::Expression;
+using script::Operation;
+using script::Type;
+using script::is_numeric;
 
 namespace {
 
@@ -190,9 +197,11 @@ const bool* literal_boolean(const Expression& expression) {
   return &expression.boolean;
 }
 
-bool fold_constants(Expression& expression) {
+bool ScriptFoldOptimizer::optimize(Expression& expression) const {
   bool changed = false;
-  for (auto& child : expression.children) changed |= fold_constants(child);
+  for (auto& child : expression.children) {
+    changed |= optimize(child);
+  }
 
   switch (expression.operation) {
     case Operation::Literal:
@@ -251,14 +260,17 @@ bool fold_constants(Expression& expression) {
   return changed;
 }
 
-bool fold_constants(Code& code) {
+bool ScriptFoldOptimizer::optimize(std::shared_ptr<Code>& code) const {
+  // ほかのノードと共有していれば、書き換える前に複製する
+  if (code.use_count() != 1) code = std::make_shared<Code>(*code);
+
   bool changed = false;
-  if (code.is_condition) changed |= fold_constants(code.condition);
-  for (auto& statement : code.statements) {
-    changed |= fold_constants(statement.value);
+  if (code->is_condition) changed |= optimize(code->condition);
+  for (auto& statement : code->statements) {
+    changed |= optimize(statement.value);
   }
 
   return changed;
 }
 
-}  // namespace kodama::script
+}  // namespace kodama::builder

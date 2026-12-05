@@ -1,17 +1,17 @@
 #include "builder/optimizer/node/script_optimizer.hpp"
 
-#include "builder/optimizer/condition_helper.hpp"
-#include "script/fold.hpp"
+#include "builder/optimizer/replace_node_helper.hpp"
+#include "builder/optimizer/script_fold_optimizer.hpp"
 
 namespace kodama::builder {
 
 std::unique_ptr<ir::Node> ScriptOptimizer::optimize(std::unique_ptr<ir::Script> node) const {
-  fold_constants(node->code);
+  ScriptFoldOptimizer().optimize(node->code);
 
   if (!node->code->is_condition) return node;
-  const bool* value = script::literal_boolean(node->code->condition);
+  const bool* value = literal_boolean(node->code->condition);
   if (!value) return node;
-  return make_constant(*value ? Status::Success : Status::Failure, *node);
+  return replace_with_constant_node(*value ? Status::Success : Status::Failure, *node);
 }
 
 }  // namespace kodama::builder

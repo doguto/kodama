@@ -7,7 +7,7 @@
 #include "builder/optimizer/optimizer.hpp"
 #include "helpers.hpp"
 #include "node/builtin.hpp"
-#include "script/fold.hpp"
+#include "builder/optimizer/script_fold_optimizer.hpp"
 #include "script/parser.hpp"
 
 using namespace test;
@@ -76,7 +76,7 @@ std::string describe(const ir::Node& node) {
 
 std::string folded(const std::string& condition) {
   auto code = script::parse_condition(condition, "t");
-  script::fold_constants(*code);
+  builder::ScriptFoldOptimizer().optimize(code);
   return describe(code->condition);
 }
 

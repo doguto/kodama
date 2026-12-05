@@ -44,6 +44,8 @@ add_library(kodama
   src/builder/optimizer/node/switch_optimizer.cpp
   src/builder/optimizer/node_optimizer.cpp
   src/builder/optimizer/optimizer.cpp
+  src/builder/optimizer/replace_node_helper.cpp
+  src/builder/optimizer/script_fold_optimizer.cpp
   src/builder/optimizer/slot_layout_optimizer.cpp
   src/builder/tree_builder.cpp
   src/node/builtin.cpp
@@ -53,7 +55,6 @@ add_library(kodama
   src/runtime/memo.cpp
   src/runtime/waker.cpp
   src/script/check.cpp
-  src/script/fold.cpp
   src/script/parser.cpp
   src/script/compiler.cpp
   src/script/slot_kind.cpp

@@ -49,8 +49,9 @@ src/builder/optimizer/
     switch_optimizer.*       Switch
     if_else_optimizer.*      IfElse
   slot_layout_optimizer.*    スロットの配置
-  condition_helper.*         定数・条件の問い合わせと作成
-src/script/fold.*            スクリプトの定数の畳み込み（実行時と同じ規則で評価する）
+  script_fold_optimizer.*    スクリプトの定数の畳み込み（実行時と同じ規則で評価する）
+  condition_helper.*         定数・条件の問い合わせ
+  replace_node_helper.*      定数・条件のノードへの置き換え
 ```
 
 ```cpp

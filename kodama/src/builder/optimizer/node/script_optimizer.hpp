@@ -5,7 +5,7 @@
 
 namespace kodama::builder {
 
-// <Script> / <Condition>。リテラルだけの部分式を、実行時に評価したときと同じ値に畳む（script/fold.hpp）。
+// <Script> / <Condition>。リテラルだけの部分式を、実行時に評価したときと同じ値に畳む（script_fold_optimizer.hpp）。
 // SubTree の引数にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が定数になる。
 // 条件がリテラルになった <Condition> は定数にする
 class ScriptOptimizer {

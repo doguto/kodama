@@ -4,6 +4,7 @@
 
 #include "builder/optimizer/condition_helper.hpp"
 #include "builder/optimizer/node_optimizer.hpp"
+#include "builder/optimizer/replace_node_helper.hpp"
 
 namespace kodama::builder {
 
@@ -60,14 +61,14 @@ std::unique_ptr<ir::Node> fuse(const ir::Decorator& outer, std::unique_ptr<ir::N
 // 付け替えを <Condition> に含める
 std::unique_ptr<ir::Node> apply_to_condition(const ir::Decorator& decorator, const ir::Script& condition) {
   if (decorator.kind != Kind::Inverter) {
-    return make_constant(decorator.kind == Kind::ForceSuccess ? Status::Success : Status::Failure, decorator);
+    return replace_with_constant_node(decorator.kind == Kind::ForceSuccess ? Status::Success : Status::Failure, decorator);
   }
 
   script::Expression negation;
   negation.operation = script::Operation::Not;
   negation.location = condition.code->condition.location;
   negation.children.push_back(condition.code->condition);
-  return make_condition(std::move(negation), condition);
+  return replace_with_condition_node(std::move(negation), condition);
 }
 
 }  // namespace
@@ -76,10 +77,10 @@ std::unique_ptr<ir::Node> DecoratorOptimizer::optimize(std::unique_ptr<ir::Decor
   node->child = NodeOptimizer(catalog_).optimize(std::move(node->child));
 
   if (is_transparent(*node)) return std::move(node->child);
-  if (node->kind == Kind::Timeout && node->parameter <= 0) return make_constant(Status::Failure, *node);
+  if (node->kind == Kind::Timeout && node->parameter <= 0) return replace_with_constant_node(Status::Failure, *node);
   if (!is_status_mapping(node->kind)) return node;
 
-  if (const std::optional<Status> constant = constant_status(*node->child)) return make_constant(map_of(node->kind)(*constant), *node);
+  if (const std::optional<Status> constant = constant_status(*node->child)) return replace_with_constant_node(map_of(node->kind)(*constant), *node);
   if (const ir::Script* condition = as_condition(*node->child)) return apply_to_condition(*node, *condition);
 
   auto* inner = ir::as<ir::Decorator>(*node->child);

@@ -7,6 +7,7 @@
 
 #include "builder/optimizer/condition_helper.hpp"
 #include "builder/optimizer/node_optimizer.hpp"
+#include "builder/optimizer/replace_node_helper.hpp"
 
 namespace kodama::builder {
 
@@ -89,7 +90,7 @@ void merge_conditions(Kind kind, Children& children) {
     merged.children.push_back(left->code->condition);
     merged.children.push_back(right->code->condition);
 
-    children[index] = make_condition(std::move(merged), *left);
+    children[index] = replace_with_condition_node(std::move(merged), *left);
     children.erase(children.begin() + (long)index + 1);
   }
 
@@ -118,7 +119,7 @@ std::unique_ptr<ir::Node> ControlOptimizer::optimize(std::unique_ptr<ir::Control
     remove_constants(node->kind, node->children);
     merge_conditions(node->kind, node->children);
 
-    if (node->children.empty()) return make_constant(continue_status_of(node->kind), *node);
+    if (node->children.empty()) return replace_with_constant_node(continue_status_of(node->kind), *node);
   }
 
   if (returns_only_child(*node)) return std::move(node->children.front());
