@@ -1,6 +1,6 @@
 #include "builder/analyzer/node_analyzer.hpp"
 
-#include <algorithm>
+#include <regex>
 
 #include "builder/analyzer/control_specification.hpp"
 #include "builder/analyzer/diagnostics.hpp"
@@ -17,17 +17,6 @@ namespace kodama::builder {
 
 using xml::Element;
 
-namespace {
-
-// Switch と SwitchN（N は数字）。SwitchLight など、Switch で始まる登録ノードは含めない
-bool is_switch(const std::string& element_name) {
-  if (element_name.rfind("Switch", 0) != 0) return false;
-  if (element_name.size() == 6) return true;
-  return std::all_of(element_name.begin() + 6, element_name.end(), [](char c) { return c >= '0' && c <= '9'; });
-}
-
-}  // namespace
-
 std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
   const std::string* given_name = element.get_attribute_value("name");
   const std::string name = given_name ? *given_name : element.name;
@@ -39,7 +28,9 @@ std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
     return ControlAnalyzer(context_).analyze(element, *specification, name);
   }
 
-  if (is_switch(element.name)) return SwitchAnalyzer(context_).analyze(element, name);
+  // Switch と SwitchN（N は数字）。SwitchLight など、Switch で始まる登録ノードは含めない
+  static const std::regex switch_pattern("Switch[0-9]*");
+  if (std::regex_match(element.name, switch_pattern)) return SwitchAnalyzer(context_).analyze(element, name);
   if (element.name == "Script" || element.name == "Condition") return ScriptAnalyzer(context_).analyze(element, name);
   if (element.name == "Precondition" || element.name == "If") return PreconditionAnalyzer(context_).analyze(element, name);
   if (element.name == "IfElse") return IfElseAnalyzer(context_).analyze(element, name);

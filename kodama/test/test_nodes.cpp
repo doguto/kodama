@@ -284,6 +284,9 @@ int main() {
     // 登録していなければ未知の要素
     Fixture other_fixture;
     CHECK(has(error_of([&] { other_fixture.build("<SwitchLamp/>"); }), "SwitchLamp"));
+
+    // Switch の後ろが数字なら Switch として読み、N は 1 以上
+    CHECK(has(error_of([&] { other_fixture.build("<Switch0 variable='{x}'><S/></Switch0>"); }), "unknown element <Switch0>"));
   }
 
   return report();
