@@ -177,10 +177,10 @@ int main() {
     Fixture fixture;
     auto error_of_body = [&](const std::string& body) { return error_of([&] { fixture.build(body); }); };
 
-    CHECK(has(error_of_body("<Parallel success_count='3'><S/><S/></Parallel>"), "success_count=3 must be between 1 and the number of children (2)"));
-    CHECK(has(error_of_body("<Parallel failure_count='3'><S/><S/></Parallel>"), "failure_count=3 must be between 1"));
-    CHECK(has(error_of_body("<Parallel success_count='-3'><S/><S/></Parallel>"), "success_count=-3 must be between 1"));
-    CHECK(has(error_of_body("<ParallelAll max_failures='3'><S/><S/></ParallelAll>"), "max_failures=3 must be between 1"));
+    CHECK(has(error_of_body("<Parallel success_count='3'><S/><S/></Parallel>"), "<Parallel> thresholds must be between 1 and the number of children (2)"));
+    CHECK(has(error_of_body("<Parallel failure_count='3'><S/><S/></Parallel>"), "<Parallel> thresholds must be between 1"));
+    CHECK(has(error_of_body("<Parallel success_count='-3'><S/><S/></Parallel>"), "<Parallel> thresholds must be between 1"));
+    CHECK(has(error_of_body("<ParallelAll max_failures='3'><S/><S/></ParallelAll>"), "<ParallelAll> thresholds must be between 1"));
     CHECK(error_of_body("<Parallel success_count='2' failure_count='2'><S/><S/></Parallel>").empty());
     CHECK(error_of_body("<Parallel success_count='-1' failure_count='-1'><S/><S/></Parallel>").empty());
   }
