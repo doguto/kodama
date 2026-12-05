@@ -134,10 +134,7 @@ int main() {
     check("<ReactiveFallback><S/></ReactiveFallback>", "S");
     check("<Parallel success_count='1' failure_count='1'><S/></Parallel>", "S");
     check("<ParallelAll><S/></ParallelAll>", "S");
-
-    // 閾値が 1 でなければ結果が変わる
-    check("<Parallel success_count='2'><S/></Parallel>", "Parallel(S)");
-    check("<ParallelAll max_failures='2'><S/></ParallelAll>", "ParallelAll(S)");
+    check("<Parallel success_count='-1' failure_count='-1'><S/></Parallel>", "S");
   }
 
   // Success / Failure の付け替えの合成

@@ -1,5 +1,7 @@
 #include "builder/analyzer/node_analyzer.hpp"
 
+#include <regex>
+
 #include "builder/analyzer/control_specification.hpp"
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/node/control_analyzer.hpp"
@@ -23,7 +25,9 @@ std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
     return ControlAnalyzer(context_).analyze(element, *specification);
   }
 
-  if (element.name.rfind("Switch", 0) == 0) return SwitchAnalyzer(context_).analyze(element);
+  // Switch と SwitchN（N は数字）。SwitchLight など、Switch で始まる登録ノードは含めない
+  static const std::regex switch_pattern("Switch[0-9]*");
+  if (std::regex_match(element.name, switch_pattern)) return SwitchAnalyzer(context_).analyze(element);
   if (element.name == "Script" || element.name == "Condition") return ScriptAnalyzer(context_).analyze(element);
   if (element.name == "Precondition" || element.name == "If") return PreconditionAnalyzer(context_).analyze(element);
   if (element.name == "IfElse") return IfElseAnalyzer(context_).analyze(element);

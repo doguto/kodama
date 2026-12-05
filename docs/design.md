@@ -401,7 +401,7 @@ Running が続く間のコストは「チェックポイントの数 + top の�
 | `SequenceWithMemory` | Sequence と同じ。ただし Failure の後は、次に入ったとき失敗した子から再開する（halt されても、実行中でなければ記憶は残る） |
 | `Fallback` | Sequence の Success と Failure を入れ替えたもの |
 | `ReactiveSequence` / `ReactiveFallback` | 実行中の子より前の子を毎 tick 評価し直す（差分評価あり） |
-| `Parallel` | 全部の子を tick する。完了した子は次から tick しない。成功数・失敗数がしきい値に達したら、残りを halt して終了 |
+| `Parallel` | 全部の子を tick する。完了した子は次から tick しない。成功数・失敗数がしきい値に達したら、残りを halt して終了。失敗数が「子の数 − 成功のしきい値」を超えたら、成功には届かないので Failure（BT.CPP と同じ） |
 | `Inverter` / `ForceSuccess` / `ForceFailure` | 結果を反転・固定する。Running はそのまま |
 | `KeepRunningUntilFailure` | 子が Success なら Running を返し、次の tick に子へ入り直す。Failure で終了 |
 | `Repeat` / `Retry` | 子が Running を返すか規定回数に達するまで、1回の tick の中でループする。`-1` で無限 |
@@ -412,7 +412,7 @@ Running が続く間のコストは「チェックポイントの数 + top の�
 | `Switch` | case の条件（`leaf` から `parameter` 個）を前から評価し、最初に真の case の子、なければ最後の子（default）を実行する。Running の間も毎 tick 選び直し、変わったら実行中の子を止めて切り替える |
 | `IfElse` | 子を始めるときだけ条件（`leaf`）を評価し、真なら 1 番目、偽なら 2 番目の子を実行する。選んだ子が終わるまで評価し直さない |
 
-`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。`analyze()` で計算しておく（`TreeDefinition::parallel_success_threshold` / `parallel_failure_threshold`）。子の完了状態は `NodeState::parallel_done`（0: 実行中、1: 成功、2: 失敗）で持ち、入り直すときと halt のときにクリアする。
+`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。どちらも 1 から子の数までで、範囲の外は構築時エラー。失敗のしきい値は「子の数 − 成功のしきい値 + 1」を上限に切り詰める（成功に届かなくなった時点で Failure にする）。`analyze()` で計算しておく（`TreeDefinition::parallel_success_threshold` / `parallel_failure_threshold`）。子の完了状態は `NodeState::parallel_done`（0: 実行中、1: 成功、2: 失敗）で持ち、入り直すときと halt のときにクリアする。
 
 ### Parallel
 

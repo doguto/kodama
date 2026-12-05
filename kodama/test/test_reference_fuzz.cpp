@@ -3,6 +3,7 @@
 // （リーフの tick / halt と各 tick の根のステータス）を出すことを確認する。
 // 最適化した木と、定義ファイルどおりの木の両方を確かめる。
 #include <kodama/kodama.hpp>
+#include <algorithm>
 #include <cstdio>
 #include <memory>
 #include <random>
@@ -102,6 +103,8 @@ struct RandomTree {
       if (description.kind == Kind::ParallelAll) description.first_parameter = random_below(3) - 1;
 
       int child_total = 1 + random_below(4);
+      // しきい値は子の数まで（超えると構築時エラー）
+      if (description.kind == Kind::Parallel && description.second_parameter > child_total) description.second_parameter = child_total;
       if (description.kind == Kind::IfElse) {
         description.first_parameter = random_below(3);
         description.key = random_below(4);
@@ -337,6 +340,8 @@ struct ReferenceNode {
 
         int success_threshold = first_parameter > 0 ? first_parameter : (first_parameter < 0 ? total + first_parameter + 1 : total);
         int failure_threshold = second_parameter > 0 ? second_parameter : (second_parameter < 0 ? total + second_parameter + 1 : 1);
+        // 失敗数が「子の数 - 成功のしきい値」を超えたら、成功には届かないので Failure（BT.CPP と同じ）
+        failure_threshold = std::min(failure_threshold, total - success_threshold + 1);
 
         for (size_t child = 0; child < children.size(); child++) {
           if (!done[child]) {
