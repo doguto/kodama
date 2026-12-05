@@ -122,7 +122,12 @@ constexpr ParallelThresholds parallel_thresholds(Kind kind, int32_t parameter, i
 
   // ParallelAll は全部終わるまで待つ
   if (kind == Kind::ParallelAll) return {child_count, threshold(parameter, 1)};
-  return {threshold(parameter, child_count), threshold(second_parameter, 1)};
+
+  // 失敗数が「子の数 - 成功のしきい値」を超えたら成功には届かないので、そこで Failure にする（BT.CPP と同じ）
+  const int32_t success = threshold(parameter, child_count);
+  const int32_t failure = threshold(second_parameter, 1);
+  const int32_t unreachable = child_count - success + 1;
+  return {success, failure < unreachable ? failure : unreachable};
 }
 
 }  // namespace kodama
