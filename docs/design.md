@@ -61,7 +61,7 @@ flowchart BT
   facade["Tree<br/>（tree.hpp）"]
   xml["xml<br/>XML パーサ"]
   file["TreeBuilder<br/>Analyzer・Optimizer・Generator"]
-  script["script<br/>パーサ・意味解析・Program"]
+  script["script<br/>パーサ・意味解析・コンパイル"]
   blackboard --> core
   node --> blackboard
   tree --> node
@@ -100,7 +100,8 @@ flowchart BT
 | `src/script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
 | `src/script/check.hpp` | 意味解析：代入からの型推論と型検査 |
 | `src/script/fold.hpp` | 定数の畳み込み（Optimizer が使う） |
-| `src/script/program.hpp` | 型付きの命令列へのコンパイルと評価 |
+| `src/script/compiler.hpp` | 型の決まった式の木へのコンパイル（`compile_condition`・`compile_script`）と評価 |
+| `src/script/slot_kind.hpp` | スクリプトから使えるスロットの C++ 型 `SlotKind` |
 | `detail/runtime/strand.hpp` | 実行中の経路 `Strand` |
 | `detail/runtime/state.hpp` | ノードごとの実行状態 `NodeState` |
 | `detail/runtime/memo.hpp` | 純粋な葉の結果のキャッシュ `LeafMemo` |
@@ -192,25 +193,27 @@ BT.CPP はツリーごとに Blackboard を分け、SubTree の属性で親の�
 - 独自デコレータも同じで、入ったときは `start(Context&)` → `tick(Context&, Child&)`。`start` の時点では子は動いていないので `Child` は渡さない
 - BT.CPP の `StatefulActionNode` は `onStart` が Status を返して初回の tick を兼ねる。kodama では `onStart` の中身を、準備（`start`）と毎回の処理（`tick`）に分けて移す。`onRunning` → `tick`、`onHalted` → `halt` が対応する。BT.CPP のように `SyncActionNode` / `StatefulActionNode` とクラスを分けることはしない
 
-### 独自デコレータ・ParallelAll・Switch
+### 独自デコレータ・ParallelAll・Switch・IfElse
 
 - **独自デコレータ**（`Kind::Decorator`）：`Node.leaf` が `Decorator` のインスタンスを指す。子は Parallel と同じく専用の strand で動かし、デコレータ自身は親の strand の先端に留まる。そのため、子が Running の間もデコレータの `tick` が毎回呼ばれ、`Child::tick()` は子の strand を `start` / `drive` する（子の深さに依存しない）。halt では子の strand を止めてから `Decorator::halt()` を呼ぶ。XML では「登録された種別名で、子を1つ持つ要素」がデコレータになり、葉かデコレータかは `Tree` 生成時に `dynamic_cast` で確かめる
 - **ParallelAll**：Parallel と同じ strand の持ち方で、結果だけを「全部の子が終わってから、失敗数 ≥ `max_failures` なら Failure」にする
 - **Switch**：各 case の条件（`variable == case_k`）を `Condition` の葉として組み立て、連続した葉として持つ。case の値は変数の型に合わせて読む（`case_1="1"` は string の変数とも int の変数とも比べられる。読めなければ型エラー）。条件は純粋な葉なのでメモ化が効く。Switch はチェックポイントで、毎 tick 選ぶ子を確かめ、変わっていれば実行中の子を止めて新しい子を始める
+- **IfElse**：`if` の条件を `Condition` の葉として持ち、子は真のときと偽のときの 2 つ（2 つでなければエラー）。`Precondition` と同じく子を始めるときだけ評価し、選んだ子が終わるまで評価し直さない（BT.CPP の `IfThenElse` と同じ。毎 tick 選び直すのは `Switch`）。その後は素通りノードとして振る舞う
 
 ### スクリプト
 
 ```mermaid
 flowchart LR
-  s["code / if 属性"] --> p["parse<br/>位置付き AST"] --> r["SubTree の付け替え<br/>変数名 / リテラル"] --> c["infer<br/>Analyzer"] --> g["Program::compile<br/>Generator・スロットに解決"]
+  s["code / if 属性"] --> p["parse<br/>位置付き AST"] --> r["SubTree の付け替え<br/>変数名 / リテラル"] --> c["infer<br/>Analyzer"] --> g["compile_condition / compile_script<br/>Generator・スロットに解決"]
 ```
 
-- **ノード**：`Script` と `Condition` は組み込みの葉（IR では `ir::Script`）。`Precondition` は `Kind::Precondition` のデコレータで、条件は `Node.leaf` が指す `Condition` の葉。子を始めるときだけ評価し、その後は素通り（pass-through）ノードとして振る舞う
+- **ノード**：`Script` と `Condition` は組み込みの葉（IR では `ir::Script`）。`Precondition` は `Kind::Precondition` のデコレータで、条件は `Node.leaf` が指す `Condition` の葉。子を始めるときだけ評価し、その後は素通り（pass-through）ノードとして振る舞う。`<If if>` は偽なら子を飛ばして Success を返すもので、Analyzer が `else="Success"` の `Precondition` にする
 - **意味解析は Analyzer でツリーごとに1回**：登録時に読んだポートの型・`<Variable>`・呼び出し先のシグネチャを固定の種にして、代入の右辺から左辺の型を不動点まで推論し（int ← float は float に広げる）、全部の式を型検査する。決まらない変数は「何も定義していない」エラー。ポートの型と食い違う代入もここで見つかる。入口かどうかで扱いを変えない
 - **SubTree**：変数名はポートと同じ規則で付け替える。リテラルが渡された変数は定数になり、そこへの代入はエラー。スクリプトの中で `@` は使えない
-- **評価**：スタック型の命令列。命令は型ごとに分かれていて（`CmpI`・`CmpD`・`AddI` …）、評価中に型で分岐しない。スタックの最大の深さはコンパイル時に決まり、評価中は確保しない。`&&`・`||` は短絡評価
+- **評価**：式を、型ごとのノード（`BooleanExpression`・`IntegerExpression`・`FloatExpression`・`StringExpression`）の木にして、仮想関数 `evaluate()` で評価する。スロットの C++ 型による分岐は `compile` で済ませるので、評価中に型を調べず、確保もしない。「変数 比較 変数」「変数 比較 定数」は葉ごと 1 つのノードにまとめる。`&&`・`||` は短絡評価。代入は `Assignment` の列
+  - スタック型の命令列を解釈する方式より、条件の評価が 2〜5 倍速かった（`a < b` で 4.4ns → 1.0ns、`battery < threshold && mode == 'auto'` で 14.7ns → 2.6ns。Windows・MinGW GCC、入力固定）
 - **既存の仕組みとの連携**：`Condition` は読むスロットを `dependencies` に持つ純粋な葉なので、`LeafMemo` と Reactive のガードの飛ばしがそのまま効く。`Script` は値が変わったときだけスロットを `bump()` するので、見ている Reactive ノードに印が付く
-- **数値**：スロットの `int32_t`・`int64_t`・`uint32_t` は int、`float`・`double` は float として読み書きする。int の 0 除算・剰余は 0
+- **数値**：スロットの `int32_t`・`int64_t`・`uint32_t` は int、`float`・`double` は float として読み書きする。int の演算は 2 の補数で桁あふれし、0 除算・剰余は 0
 
 ## データ構造
 

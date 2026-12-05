@@ -10,7 +10,9 @@
 
 namespace kodama::builder {
 
-// <Kodama> を解析し、意味的に正しい ir::Module を作る。定義ファイルの誤りはここで出し切る
+struct GlobalContext;
+
+// <Kodama> を解析し、入口のツリーを意味的に正しい ir::Tree にする。定義ファイルの誤りはここで出し切る
 class Analyzer {
  public:
   struct Options {
@@ -24,12 +26,19 @@ class Analyzer {
       : catalog_(catalog), existing_keys_(std::move(existing_keys)), options_(options) {}
 
   // documents は定義ファイルごとの <Kodama>。ツリーの id はファイルをまたいで一意でなければならない。
-  // entry が空なら入口を決めず、すべてのツリーを検査だけする（検査ツール用）
-  ir::Module analyze(const std::vector<const xml::Element*>& xml_elements, std::string_view entry_tree_id = {});
+  // 入口以外のツリーも検査する
+  ir::Tree analyze(const std::vector<const xml::Element*>& documents, std::string_view entry_tree_id);
 
-  ir::Module analyze(const xml::Element& document, std::string_view entry = {}) { return analyze({&document}, entry); }
+  ir::Tree analyze(const xml::Element& document, std::string_view entry_tree_id) { return analyze({&document}, entry_tree_id); }
+
+  // 入口を決めず、すべてのツリーを検査だけする（検査ツール用）
+  void check(const std::vector<const xml::Element*>& documents);
+
+  void check(const xml::Element& document) { check({&document}); }
 
  private:
+  void analyze_trees(GlobalContext& context, const std::vector<const xml::Element*>& documents, std::string_view entry_tree_id) const;
+
   const NodeCatalog& catalog_;
   ir::KeyTypeTable existing_keys_;
   Options options_;

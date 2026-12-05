@@ -9,10 +9,13 @@ namespace kodama::builder {
 
 std::unique_ptr<ir::Node> PreconditionAnalyzer::analyze(
     const xml::Element& element, const std::string& name) {
-  allow_attributes(element, {"if", "else"});
-  if (element.children.size() != 1) fail(element, "<Precondition> must have exactly one child");
+  const bool is_if = element.name == "If";
+  if (is_if) allow_attributes(element, {"if"});
+  else allow_attributes(element, {"if", "else"});
+  if (element.children.size() != 1) fail(element, "<" + element.name + "> must have exactly one child");
 
-  Status otherwise = Status::Failure;
+  // If は偽なら子を飛ばす
+  Status otherwise = is_if ? Status::Success : Status::Failure;
   if (const std::string* else_value = element.get_attribute_value("else")) {
     if (*else_value == "Failure" || *else_value == "FAILURE") otherwise = Status::Failure;
     else if (*else_value == "Success" || *else_value == "SUCCESS") otherwise = Status::Success;

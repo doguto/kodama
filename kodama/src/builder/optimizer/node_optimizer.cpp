@@ -4,6 +4,7 @@
 #include "builder/optimizer/node/action_optimizer.hpp"
 #include "builder/optimizer/node/control_optimizer.hpp"
 #include "builder/optimizer/node/decorator_optimizer.hpp"
+#include "builder/optimizer/node/if_else_optimizer.hpp"
 #include "builder/optimizer/node/precondition_optimizer.hpp"
 #include "builder/optimizer/node/script_optimizer.hpp"
 #include "builder/optimizer/node/switch_optimizer.hpp"
@@ -21,6 +22,7 @@ std::unique_ptr<ir::Node> NodeOptimizer::optimize(std::unique_ptr<ir::Node> node
 
   const auto* control = ir::as<ir::Control>(*node);
   if (control->kind == Kind::Switch) return SwitchOptimizer(catalog_).optimize(take<ir::Control>(node));
+  if (control->kind == Kind::IfElse) return IfElseOptimizer(catalog_).optimize(take<ir::Control>(node));
   return ControlOptimizer(catalog_).optimize(take<ir::Control>(node));
 }
 

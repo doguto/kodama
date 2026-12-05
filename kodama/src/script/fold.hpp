@@ -3,7 +3,7 @@
 
 namespace kodama::script {
 
-// リテラルだけでできた部分式を、Program が評価したときと同じ値のリテラルにする。式に副作用はないので、
+// リテラルだけでできた部分式を、実行時に評価したときと同じ値のリテラルにする。式に副作用はないので、
 // 片方がリテラルの && / || も畳む（x && false → false）。!!x は x にする。型検査済みの式に使う。
 // 書き換えたら true を返す
 bool fold_constants(Expression& expression);

@@ -44,7 +44,7 @@ double as_float(const Expression& literal) {
   return literal.literal_type == Type::Integer ? static_cast<double>(literal.integer) : literal.number;
 }
 
-// Program と同じく、Switch の case の値を比べる相手の型で読む
+// 実行時（script/compiler.cpp）と同じく、Switch の case の値を比べる相手の型で読む
 Expression resolve_flexible(const Expression& literal, Type type) {
   Expression out = literal;
   out.flexible = false;

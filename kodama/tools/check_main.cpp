@@ -28,7 +28,7 @@ int main(int argument_count, char** arguments) {
       stream << in.rdbuf();
 
       kodama::builder::Analyzer analyzer(catalog, {}, {false});
-      analyzer.analyze(kodama::xml::parse(stream.str(), path));
+      analyzer.check(kodama::xml::parse(stream.str(), path));
     } catch (const std::exception& error) {
       std::fprintf(stderr, "%s\n", error.what());
       bad++;

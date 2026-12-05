@@ -63,7 +63,7 @@ std::string describe(const ir::Node& node) {
   auto& control = dynamic_cast<const ir::Control&>(node);
   std::string head = kind_name(control.kind);
 
-  if (control.kind == Kind::Switch) {
+  if (!control.cases.empty()) {
     head += "[";
     for (size_t index = 0; index < control.cases.size(); index++) head += (index ? ", " : "") + describe(control.cases[index]->condition);
     head += "]";
@@ -92,9 +92,9 @@ int main() {
   // body を入口のツリー T にして解析し、最適化した木を返す。trees はほかのツリー
   auto optimize = [&](const std::string& body, const std::string& variables = "", const std::string& trees = "") {
     std::string xml = "<Kodama>" + trees + "<Tree id='T'>" + variables + body + "</Tree></Kodama>";
-    ir::Module module = Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
-    Optimizer(catalog, blackboard).optimize(module);
-    return describe(*module.trees.find("T")->second.root);
+    ir::Tree tree = Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
+    Optimizer(catalog, blackboard).optimize(tree);
+    return describe(*tree.root);
   };
 
   auto check = [&](const std::string& body, const std::string& expected, const std::string& variables = "", const std::string& trees = "") {
@@ -228,9 +228,9 @@ int main() {
     overridden.add<Script>("AlwaysSuccess");
 
     std::string xml = "<Kodama><Tree id='T'><Sequence><AlwaysSuccess/><AlwaysFailure/></Sequence></Tree></Kodama>";
-    ir::Module module = Analyzer(overridden, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
-    Optimizer(overridden, blackboard).optimize(module);
-    CHECK(describe(*module.trees.find("T")->second.root) == "Sequence(AlwaysSuccess, Failure)");
+    ir::Tree tree = Analyzer(overridden, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
+    Optimizer(overridden, blackboard).optimize(tree);
+    CHECK(describe(*tree.root) == "Sequence(AlwaysSuccess, Failure)");
   }
 
   // SubTree にリテラルを渡すと、呼び出し先の条件が定数になる
@@ -253,6 +253,22 @@ int main() {
         "<Tree id='Step'><Variable name='x' type='int'/><Variable name='limit' type='int'/>"
         "<Sequence><Condition if='x &lt; limit * 2'/><S/></Sequence></Tree>";
     check("<SubTree id='Step' x='{x}' limit='3'/>", "Sequence([(x < 6)], S)", "<Variable name='x' type='int'/>", limit);
+  }
+
+  // IfElse: 条件がリテラルになれば、選ばれる子だけを残す
+  {
+    const std::string branch =
+        "<Tree id='Branch'><Variable name='enabled' type='bool'/>"
+        "<IfElse if='enabled'><S/><Inverter><S/></Inverter></IfElse></Tree>";
+    check("<SubTree id='Branch' enabled='true'/>", "S", "", branch);
+    check("<SubTree id='Branch' enabled='false'/>", "Inverter(S)", "", branch);
+    check("<SubTree id='Branch' enabled='{on}'/>", "IfElse[on](S, Inverter(S))", "<Variable name='on' type='bool'/>", branch);
+
+    check("<IfElse if='true'><Sequence><S/></Sequence><S/></IfElse>", "S");
+
+    // If は偽なら子を飛ばす（else='Success' の Precondition）
+    check("<Sequence><If if='1 &gt; 2'><S/></If><S/></Sequence>", "S");
+    check("<If if='on'><S/></If>", "Precondition[on](S)", "<Variable name='on' type='bool'/>");
   }
 
   // Switch: 定数の case を畳む
@@ -323,15 +339,6 @@ int main() {
 
     builder.set_optimization(false);
     CHECK(builder.build(xml, "T")->size() == 6);
-  }
-
-  // 入口でないツリーは書き換えない
-  {
-    std::string xml = "<Kodama><Tree id='A'><Sequence><S/></Sequence></Tree><Tree id='T'><Sequence><S/></Sequence></Tree></Kodama>";
-    ir::Module module = Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
-    Optimizer(catalog, blackboard).optimize(module);
-    CHECK(describe(*module.trees.find("T")->second.root) == "S");
-    CHECK(describe(*module.trees.find("A")->second.root) == "Sequence(S)");
   }
 
   return report();

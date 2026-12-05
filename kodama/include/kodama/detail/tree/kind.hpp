@@ -41,6 +41,9 @@ enum class Kind : uint8_t {
   // leaf から parameter 個 = 各 case の条件の葉。最後の子は default
   Switch,
 
+  // leaf = 条件の葉。子を始めるときだけ評価し、真なら 1 番目、偽なら 2 番目の子
+  IfElse,
+
   // leaf = 独自デコレータ
   CustomDecorator,
 
@@ -90,6 +93,7 @@ constexpr bool is_pass_through(Kind kind) {
     case Kind::Delay:
     case Kind::Precondition:
     case Kind::Switch:
+    case Kind::IfElse:
       return true;
     default:
       return false;

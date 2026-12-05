@@ -5,32 +5,32 @@
 
 #include "builder/generator/layout.hpp"
 #include "kodama/node/decorator.hpp"
-#include "script/program.hpp"
+#include "script/compiler.hpp"
 
 namespace kodama::builder {
 
 namespace {
 
 struct ScriptLeaf final : Leaf {
-  script::Program program_;
+  std::vector<std::unique_ptr<script::Assignment>> assignments_;
 
-  explicit ScriptLeaf(script::Program program) : program_(std::move(program)) {}
+  explicit ScriptLeaf(std::vector<std::unique_ptr<script::Assignment>> assignments) : assignments_(std::move(assignments)) {}
 
   Status tick(Context&) override {
-    program_.run();
+    for (auto& assignment : assignments_) assignment->execute();
     return Status::Success;
   }
 };
 
 struct ConditionLeaf final : Leaf {
-  script::Program program_;
+  std::unique_ptr<script::BooleanExpression> condition_;
 
-  explicit ConditionLeaf(script::Program program) : program_(std::move(program)) {
+  explicit ConditionLeaf(script::CompiledCondition compiled) : condition_(std::move(compiled.expression)) {
     pure = true;
-    dependencies = program_.reads();
+    dependencies = std::move(compiled.reads);
   }
 
-  Status tick(Context&) override { return program_.test() ? Status::Success : Status::Failure; }
+  Status tick(Context&) override { return condition_->evaluate() ? Status::Success : Status::Failure; }
 };
 
 template <Status S>
@@ -86,7 +86,7 @@ class Flattener final : public ir::Visitor {
   void visit(ir::Control& node) override {
     const uint32_t index = begin(node, node.kind, node.parameter, node.second_parameter);
 
-    if (node.kind == Kind::Switch) {
+    if (!node.cases.empty()) {
       definition.nodes[index].leaf = (uint32_t)plans.size();
       for (auto& code : node.cases) plans.push_back({&node, {}, nullptr, code.get()});
     }
@@ -121,9 +121,7 @@ const ir::Argument* argument_of(const ir::Ports& ports, const std::string& name)
 
 }  // namespace
 
-std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_ptr<Blackboard> blackboard) const {
-  const ir::Tree& tree = module.trees.find(module.entry)->second;
-
+std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<Blackboard> blackboard) const {
   auto where = [&](const ir::Node& node) {
     return to_string(node.location) + ": " + node.name + ": ";
   };
@@ -161,9 +159,11 @@ std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_
     }
 
     if (plan.code) {
-      auto program = script::Program::compile(*plan.code, tree.environment, *blackboard);
-      if (plan.code->is_condition) leaves[leaf_index] = std::make_unique<ConditionLeaf>(std::move(program));
-      else leaves[leaf_index] = std::make_unique<ScriptLeaf>(std::move(program));
+      if (plan.code->is_condition) {
+        leaves[leaf_index] = std::make_unique<ConditionLeaf>(script::compile_condition(plan.code->condition, tree.environment, *blackboard));
+      } else {
+        leaves[leaf_index] = std::make_unique<ScriptLeaf>(script::compile_script(plan.code->statements, tree.environment, *blackboard));
+      }
       continue;
     }
 

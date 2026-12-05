@@ -12,7 +12,7 @@ class Generator {
  public:
   explicit Generator(const NodeCatalog& catalog) : catalog_(catalog) {}
 
-  std::unique_ptr<Tree> generate(const ir::Module& module, std::shared_ptr<Blackboard> blackboard) const;
+  std::unique_ptr<Tree> generate(const ir::Tree& tree, std::shared_ptr<Blackboard> blackboard) const;
 
  private:
   const NodeCatalog& catalog_;

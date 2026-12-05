@@ -5,11 +5,7 @@
 
 namespace kodama::builder {
 
-void Optimizer::optimize(ir::Module& module) const {
-  const auto entry = module.trees.find(module.entry);
-  if (entry == module.trees.end()) return;
-
-  auto& tree = entry->second;
+void Optimizer::optimize(ir::Tree& tree) const {
   tree.root = NodeOptimizer(catalog_).optimize(std::move(tree.root));
   SlotLayoutOptimizer(blackboard_).optimize(tree);
 }

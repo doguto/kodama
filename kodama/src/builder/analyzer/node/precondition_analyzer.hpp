@@ -8,7 +8,7 @@
 
 namespace kodama::builder {
 
-// <Precondition if else>
+// <Precondition if else>。<If if> は else="Success" の Precondition にする
 class PreconditionAnalyzer {
  public:
   explicit PreconditionAnalyzer(TreeContext& context) : context_(context) {}

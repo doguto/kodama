@@ -89,7 +89,8 @@ class Control final : public Node {
   int32_t parameter = 0;
   int32_t second_parameter = 0;
 
-  // Switch。children は case ごと + default
+  // Switch は case ごとの条件で、children は case ごと + default。
+  // IfElse は if の条件 1 つで、children は真のとき + 偽のとき
   std::vector<std::shared_ptr<script::Code>> cases;
 
   std::vector<std::unique_ptr<Node>> children;
@@ -130,7 +131,7 @@ struct Variable {
   Location location;
 };
 
-// ツリーを単体で解析した結果。呼び出し側はこれだけを見る
+// ツリーを単体で解析した結果。SubTree の呼び出し側はこれだけを見る
 struct Signature {
   struct Key {
     // 検査ツールで、未登録の種別のポートにだけつながるキーは nullptr
@@ -151,14 +152,13 @@ struct Signature {
   std::map<std::string, Key, std::less<>> root_keys;
 };
 
+// 入口のツリー。Optimizer と Generator はこれだけを扱う
 struct Tree {
   // SubTree は展開済み
   std::unique_ptr<Node> root;
 
   // 非公開キーになった呼び出し先の変数を、付け替えた名前で含む
   std::vector<Variable> variables;
-
-  Signature signature;
 
   // 展開後のすべてのキーの C++ の型
   KeyTypeTable keys;
@@ -168,13 +168,6 @@ struct Tree {
 
   // スロット配置のパスが設定する。まとめて確保するキーの並び
   std::vector<std::pair<std::string, const SlotType*>> slot_layout;
-};
-
-struct Module {
-  // 空なら入口を決めずに検査だけした
-  std::string entry;
-
-  std::map<std::string, Tree, std::less<>> trees;
 };
 
 }  // namespace kodama::builder::ir

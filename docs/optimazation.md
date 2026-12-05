@@ -2,14 +2,14 @@
 
 ## 概要
 
-kodama は XML から木を作るときに、中間表現（`ir::Module`）に最適化パスを通してから実行用の木を生成する。BehaviorTree.CPP（以下 BT.CPP）は XML の要素をそのままノードのインスタンスにするので、XML の構造がそのまま実行時の構造になる。
+kodama は XML から木を作るときに、中間表現（`ir::Tree`）に最適化パスを通してから実行用の木を生成する。BehaviorTree.CPP（以下 BT.CPP）は XML の要素をそのままノードのインスタンスにするので、XML の構造がそのまま実行時の構造になる。
 
 ```mermaid
 flowchart LR
-  a[Analyzer] -- ir::Module --> o["Optimizer<br/>入口のツリー"]
+  a[Analyzer] -- ir::Tree --> o["Optimizer<br/>入口のツリー"]
   o --> n["NodeOptimizer<br/>木の組み立て直し"]
   o --> s["SlotLayoutOptimizer<br/>スロットの配置"]
-  o -- ir::Module --> g[Generator]
+  o -- ir::Tree --> g[Generator]
 ```
 
 - 最適化は既定で有効。`TreeBuilder::set_optimization(false)` で止められる
@@ -45,18 +45,19 @@ src/builder/optimizer/
     script_optimizer.*       <Script> / <Condition>
     decorator_optimizer.*    Precondition 以外のデコレータ
     precondition_optimizer.* Precondition
-    control_optimizer.*      Switch 以外の制御ノード
+    control_optimizer.*      Switch・IfElse 以外の制御ノード
     switch_optimizer.*       Switch
+    if_else_optimizer.*      IfElse
   slot_layout_optimizer.*    スロットの配置
   condition_helper.*         定数・条件の問い合わせと作成
-src/script/fold.*            スクリプトの定数の畳み込み（Program と同じ規則で評価する）
+src/script/fold.*            スクリプトの定数の畳み込み（実行時と同じ規則で評価する）
 ```
 
 ```cpp
 class Optimizer {
  public:
   Optimizer(const NodeCatalog& catalog, const Blackboard& blackboard);
-  void optimize(ir::Module& module) const;
+  void optimize(ir::Tree& tree) const;
 };
 
 // node/ の各 Optimizer も同じ形
@@ -69,7 +70,7 @@ class NodeOptimizer {
 
 - **組み立て直し**：`optimize` はノードを受け取り、実行結果の同じ部分木を返す。受け取ったノードをそのまま返すことも、子や別のノードを返すこともある
 - **順序**：各 Optimizer は、先に子を `NodeOptimizer` で組み立て直してから自分を組み立て直す（葉から根へ）。親から見た子はいつも組み立て直し済みなので、1回たどるだけで済む。組み合わせ（定数の畳み込み → `Precondition` が外れる → 親の `Sequence` が平らになる → 隣り合った条件がまとまる）は、子から親へ結果が渡ることで起きる
-- **対象**：Generator が使うのは入口のツリーだけなので、入口のツリーだけを組み立て直す
+- **対象**：Analyzer が渡すのは入口のツリーだけ
 - **定数**：定数は `ir::Constant` だけで扱う。`AlwaysSuccess`・`AlwaysFailure` も、条件がリテラルになった `<Condition>` も `ir::Constant` にする。Generator は副作用のない、いつも同じ Status を返す葉にする。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない
 - **ノード名**：残ったノードの名前を使う。まとめた条件は先頭の条件の名前と位置を持つ
 - **IR の共有**：スクリプトの `Code` は `shared_ptr` なので、ほかのノードと共有していれば複製してから畳む
@@ -82,8 +83,9 @@ class NodeOptimizer {
 | Optimizer | 組み立て直し | 結果が変わらない理由 |
 | --- | --- | --- |
 | `ActionOptimizer` | `AlwaysSuccess` → `Success`、`AlwaysFailure` → `Failure`（定数） | どちらも副作用がなく、同じ Status を返す純粋な葉 |
-| `ScriptOptimizer` | スクリプト・条件のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x`。条件がリテラルになれば定数 | 値は Program の評価と同じ規則で計算する。式に副作用はない。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が定数になる |
+| `ScriptOptimizer` | スクリプト・条件のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x`。条件がリテラルになれば定数 | 値は実行時の評価と同じ規則で計算する。式に副作用はない。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が定数になる |
 | `PreconditionOptimizer` | 条件を畳む。`Precondition(true, x)` → `x`、`Precondition(false, x)` → `else` の定数 | 子を実行するかが構築時に決まる |
+| `IfElseOptimizer` | 条件を畳む。`IfElse(true, x, y)` → `x`、`IfElse(false, x, y)` → `y` | どちらの子を実行するかが構築時に決まる |
 | `SwitchOptimizer` | case を畳む。偽の case は子ごと消し、真の case はその子を default にして後ろを消す。case がなくなれば default の子 | case は前から順に評価され、最初に真の case の子を選ぶ |
 | `DecoratorOptimizer` | `Repeat(1)`・`Retry(1)`・`Delay(<=0)` → 子 | 子を1回実行してその結果を返す |
 | | `Timeout(<=0)` → `Failure` | 子を実行せずに Failure を返す |
@@ -167,5 +169,5 @@ class NodeOptimizer {
 ## テスト
 
 - `test/test_optimizer.cpp`：組み立て直しの種類ごとに、最適化前の定義と最適化後の木の形を比べる。変えてはいけない形（種類の違う入れ子、`SequenceWithMemory` の条件など）も含む
-- `test/test_reference_fuzz.cpp`：ランダムなツリーを、素朴な参照実装と、kodama の最適化なし・ありの両方で実行し、イベントログ（葉の tick / halt と根の Status）が一致することを確かめる。`Condition`・定数の葉・`Precondition`・`Delay(0)` も生成する。生成されたツリーのノードは、最適化で平均約 3 割減る
+- `test/test_reference_fuzz.cpp`：ランダムなツリーを、素朴な参照実装と、kodama の最適化なし・ありの両方で実行し、イベントログ（葉の tick / halt と根の Status）が一致することを確かめる。`Condition`・定数の葉・`Precondition`・`IfElse`・`Delay(0)` も生成する。生成されたツリーのノードは、最適化で平均約 3 割減る
 - `test/test_executor.cpp`・`test/test_generator.cpp` は、実行系と平坦化そのものを確かめるため、最適化を止めて動かす

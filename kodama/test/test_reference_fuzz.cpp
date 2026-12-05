@@ -21,7 +21,7 @@ struct Description {
   // ガードと定数の書き方（kodama_xml を参照）。参照実装には関係しない
   int form = 0;
 
-  // Precondition: 0 キーのガード, 1 真の定数, 2 偽の定数。second_parameter が 1 なら else="Success"
+  // Precondition・IfElse: 0 キーのガード, 1 真の定数, 2 偽の定数。Precondition は second_parameter が 1 なら else="Success"
 
   // スクリプトの id とパターン
   int id = 0;
@@ -78,6 +78,7 @@ struct RandomTree {
         Kind::ReactiveFallback,
         Kind::Parallel,
         Kind::ParallelAll,
+        Kind::IfElse,
     };
     static const Kind decorators[] = {
         Kind::Inverter,
@@ -92,7 +93,7 @@ struct RandomTree {
     };
 
     if (choice < 12) {
-      description.kind = controls[random_below(7)];
+      description.kind = controls[random_below(8)];
 
       if (description.kind == Kind::Parallel) {
         description.first_parameter = random_below(3) - 1;
@@ -101,6 +102,12 @@ struct RandomTree {
       if (description.kind == Kind::ParallelAll) description.first_parameter = random_below(3) - 1;
 
       int child_total = 1 + random_below(4);
+      if (description.kind == Kind::IfElse) {
+        description.first_parameter = random_below(3);
+        description.key = random_below(4);
+        child_total = 2;
+      }
+
       for (int index = 0; index < child_total; index++) description.children.push_back(build(depth - 1));
     } else {
       description.kind = decorators[random_below(9)];
@@ -178,8 +185,16 @@ static std::string kodama_xml(const Description& description) {
     return success ? "<Condition if='2 * 3 == 6'/>" : "<Condition if='!(1 &lt; 2)'/>";
   }
 
+  static const char* conditions[] = {"", "true", "1 &gt; 2"};
+
+  if (description.kind == Kind::IfElse) {
+    const std::string condition = description.first_parameter == 0 ? key + " &gt; 0" : conditions[description.first_parameter];
+    std::string xml = "<IfElse if='" + condition + "'>";
+    for (auto& child : description.children) xml += kodama_xml(child);
+    return xml + "</IfElse>";
+  }
+
   if (description.kind == Kind::Precondition) {
-    static const char* conditions[] = {"", "true", "1 &gt; 2"};
     const std::string condition = description.first_parameter == 0 ? key + " &gt; 0" : conditions[description.first_parameter];
     const std::string otherwise = description.second_parameter == 1 ? "Success" : "Failure";
     return "<Precondition if='" + condition + "' else='" + otherwise + "'>" + kodama_xml(description.children[0]) + "</Precondition>";
@@ -407,6 +422,12 @@ struct ReferenceNode {
         const bool condition = first_parameter == 0 ? global_values[key] > 0 : first_parameter == 1;
         if (fresh && !condition) return second_parameter == 1 ? Status::Success : Status::Failure;
         return children[0]->tick();
+      }
+
+      // 子を始めるときだけ条件を評価し、選んだ子を終わるまで続ける
+      case Kind::IfElse: {
+        if (fresh) index = (first_parameter == 0 ? global_values[key] > 0 : first_parameter == 1) ? 0 : 1;
+        return children[index]->tick();
       }
 
       default:

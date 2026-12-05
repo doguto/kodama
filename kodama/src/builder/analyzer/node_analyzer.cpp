@@ -4,6 +4,7 @@
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/node/control_analyzer.hpp"
 #include "builder/analyzer/node/decorator_analyzer.hpp"
+#include "builder/analyzer/node/if_else_analyzer.hpp"
 #include "builder/analyzer/node/precondition_analyzer.hpp"
 #include "builder/analyzer/node/registered_node_analyzer.hpp"
 #include "builder/analyzer/node/script_analyzer.hpp"
@@ -27,7 +28,8 @@ std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
 
   if (element.name.rfind("Switch", 0) == 0) return SwitchAnalyzer(context_).analyze(element, name);
   if (element.name == "Script" || element.name == "Condition") return ScriptAnalyzer(context_).analyze(element, name);
-  if (element.name == "Precondition") return PreconditionAnalyzer(context_).analyze(element, name);
+  if (element.name == "Precondition" || element.name == "If") return PreconditionAnalyzer(context_).analyze(element, name);
+  if (element.name == "IfElse") return IfElseAnalyzer(context_).analyze(element, name);
 
   if (element.name == "Tree" || element.name == "Kodama" || element.name == "Variable") {
     fail(element, "<" + element.name + "> is not allowed here");

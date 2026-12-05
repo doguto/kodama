@@ -35,13 +35,13 @@ std::unique_ptr<Tree> TreeBuilder::build(
   }
 
   builder::Analyzer analyzer(*catalog_, std::move(existing_keys), {});
-  builder::ir::Module module = analyzer.analyze(root, id);
+  builder::ir::Tree tree = analyzer.analyze(root, id);
 
   if (enable_optimization_) {
-    builder::Optimizer(*catalog_, *blackboard).optimize(module);
+    builder::Optimizer(*catalog_, *blackboard).optimize(tree);
   }
 
-  return builder::Generator(*catalog_).generate(module, std::move(blackboard));
+  return builder::Generator(*catalog_).generate(tree, std::move(blackboard));
 }
 
 }  // namespace kodama

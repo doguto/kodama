@@ -17,6 +17,7 @@ add_library(kodama
   src/builder/analyzer/key_type.cpp
   src/builder/analyzer/node/control_analyzer.cpp
   src/builder/analyzer/node/decorator_analyzer.cpp
+  src/builder/analyzer/node/if_else_analyzer.cpp
   src/builder/analyzer/node/precondition_analyzer.cpp
   src/builder/analyzer/node/registered_node_analyzer.cpp
   src/builder/analyzer/node/script_analyzer.cpp
@@ -37,6 +38,7 @@ add_library(kodama
   src/builder/optimizer/node/action_optimizer.cpp
   src/builder/optimizer/node/control_optimizer.cpp
   src/builder/optimizer/node/decorator_optimizer.cpp
+  src/builder/optimizer/node/if_else_optimizer.cpp
   src/builder/optimizer/node/precondition_optimizer.cpp
   src/builder/optimizer/node/script_optimizer.cpp
   src/builder/optimizer/node/switch_optimizer.cpp
@@ -53,7 +55,8 @@ add_library(kodama
   src/script/check.cpp
   src/script/fold.cpp
   src/script/parser.cpp
-  src/script/program.cpp
+  src/script/compiler.cpp
+  src/script/slot_kind.cpp
   src/tree.cpp
   src/tree/kind.cpp
   src/xml/xml.cpp
