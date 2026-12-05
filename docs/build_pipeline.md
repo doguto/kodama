@@ -5,17 +5,17 @@
 ```mermaid
 flowchart TD
   P[XmlParser] -- xml::Element --> A[KodamaAnalyzer]
-  A -- ir::Module --> O[KodamaOptimizer]
-  O -- ir::Module --> G[KodamaGenerator]
+  A -- ir::Tree --> O[KodamaOptimizer]
+  O -- ir::Tree --> G[KodamaGenerator]
   G -- Tree --> done((実行))
 ```
 
 | 段階 | 入力 → 出力 | 責務 |
 | --- | --- | --- |
 | XmlParser | テキスト → `xml::Element` | XML の構文解析のみ |
-| KodamaAnalyzer | `xml::Element` → `ir::Module` | 構文・構造の検査、SubTree の展開、組み込みノードの書き換え、スクリプトの構文解析、型推論と型検査 |
-| KodamaOptimizer | `ir::Module` → `ir::Module` | 最適化パスの適用（[optimazation.md](optimazation.md)） |
-| KodamaGenerator | `ir::Module` → `Tree` | 平坦化と strand 配置、葉の生成、スクリプトのコンパイル |
+| KodamaAnalyzer | `xml::Element` → `ir::Tree`（入口のツリー） | 構文・構造の検査、SubTree の展開、組み込みノードの書き換え、スクリプトの構文解析、型推論と型検査 |
+| KodamaOptimizer | `ir::Tree` → `ir::Tree` | 実行結果を変えない最適化（[optimazation.md](optimazation.md)） |
+| KodamaGenerator | `ir::Tree` → `Tree` | 平坦化と strand 配置、葉の生成、スクリプトのコンパイル |
 
 - エラーはすべて `kodama::Error` で、どの段階でも `file:line:column` を付ける
 - 定義ファイルの誤りは Analyzer で出し切る。Optimizer は誤りを報告しない。Generator が報告するのは、登録された葉の生成で起きる誤りだけ
@@ -28,135 +28,28 @@ flowchart TD
 kodama::TreeBuilder builder;
 builder.register_node<MoveTo>("MoveTo");
 
-auto tree = builder.build("trees.xml", "Patrol");                 // 新しい Blackboard
-auto other = builder.build("trees.xml", "Recharge", blackboard);  // Blackboard を指定
+auto tree = builder.build(text, "Patrol");                 // 新しい Blackboard
+auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指定
 ```
 
 - 入口のツリーの `id` は必須。どのツリーでも入口にできる（[design.md](design.md) の「ツリーと変数」）
 
 - `register_node<T>(id, arguments...)` は葉と独自デコレータを登録する。`arguments` はコピーして持ち、葉を作るたびにコンストラクタへ渡す。生成関数そのものは受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
 - `build` は XmlParser → Analyzer → Optimizer → Generator を順に実行し、`std::unique_ptr<Tree>` を返す
-- 文字列から作る `build_from_text` も持つ
+- `set_optimization(false)` で Optimizer を止められる。最適化しても実行結果は変わらないが、ノードの数と名前（`Tree::names()`・Tracer に見える構造）は変わるので、定義ファイルどおりの構造を見たいときに使う
+- `build` は定義の文字列を受け取り、ファイルは読まない。ゲームエンジンでは資源管理からバイト列で渡されることが多いため。エラーメッセージに出す名前は最後の引数で渡す
 - 読み込みは起動時に十数 µs なので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
 - C++ で木を組み立てる API は持たない。テストと `kodama_check` は内部のヘッダを使う
 
 ## 中間表現
 
-最適化で書き換えやすいように、階層構造のまま持つ。ノードは子の数でクラスを分け、具体的な種類は `Kind` で表す。
-
-```
-Node（抽象）
-├ Action      子なし。登録された葉
-├ Script      子なし。<Script> / <Condition>
-├ Decorator   子 1 つ。Inverter・Timeout・Retry・Precondition・独自デコレータ
-└ Control     子 1 つ以上。Sequence・Fallback・Parallel・Switch
-```
-
-```cpp
-namespace kodama::ir {
-
-struct Argument {
-  enum class Form { Key, Literal } form;
-  std::string text;
-};
-
-using Ports = std::vector<std::pair<std::string, Argument>>;
-
-class Visitor;
-
-class Node {
- public:
-  virtual ~Node() = default;
-  virtual void accept(Visitor& visitor) = 0;
-
-  std::string name;
-  Location location;
-};
-
-class Action final : public Node {
- public:
-  std::string type;
-  Ports ports;
-};
-
-class Script final : public Node {
- public:
-  std::shared_ptr<script::Code> code;
-};
-
-class Decorator final : public Node {
- public:
-  Kind kind;
-  int32_t parameter = 0;
-  int32_t second_parameter = 0;            // Precondition は条件が偽のときの Status
-  std::shared_ptr<script::Code> condition;  // Precondition
-  std::string type;                         // 独自デコレータ（Kind::CustomDecorator）
-  Ports ports;                              // 独自デコレータ
-  std::unique_ptr<Node> child;
-};
-
-class Control final : public Node {
- public:
-  Kind kind;
-  int32_t parameter = 0;
-  int32_t second_parameter = 0;
-  std::vector<std::shared_ptr<script::Code>> cases;  // Switch。children は case ごと + default
-  std::vector<std::unique_ptr<Node>> children;
-};
-
-class Visitor {
- public:
-  virtual ~Visitor() = default;
-  virtual void visit(Action& node) = 0;
-  virtual void visit(Script& node) = 0;
-  virtual void visit(Decorator& node) = 0;
-  virtual void visit(Control& node) = 0;
-};
-
-struct Variable {
-  std::string name;
-  script::Type type;
-  std::optional<std::string> initial_value;
-  Location location;
-};
-
-// ツリーを単体で解析した結果。呼び出し側はこれだけを見る
-struct Signature {
-  struct Key {
-    const SlotType* type;  // 検査ツールで、未登録の種別のポートにだけつながるキーは nullptr
-    bool exact;            // ポートで C++ の型まで決まっている。false ならスクリプトの型だけが決まっている
-    bool written;          // ツリーが書き込む（リテラルを渡せない）
-    Location location;
-  };
-  std::map<std::string, Key, std::less<>> keys;
-  std::map<std::string, Key, std::less<>> root_keys;  // {@key} で根に求めるキー
-};
-
-struct Tree {
-  std::unique_ptr<Node> root;                    // SubTree は展開済み
-  std::vector<Variable> variables;               // 非公開キーになった呼び出し先の変数を、付け替えた名前で含む
-  Signature signature;
-  KeyTypeTable keys;                             // 展開後のすべてのキーの C++ の型
-  script::Environment environment;
-  std::vector<std::pair<std::string, const SlotType*>> slot_layout;  // スロット配置のパスが設定する
-};
-
-struct Module {
-  std::string file;
-  std::string entry;  // 空なら入口を決めずに検査だけした（検査ツール）
-  std::map<std::string, Tree, std::less<>> trees;
-};
-
-}  // namespace kodama::ir
-```
+階層構造のまま持ち、最適化で書き換えやすくする。構成は [ir.md](ir.md)。
 
 - 子の数は型で保証する。`Decorator` は子を 1 つ、`Control` は 1 つ以上持つ
 - ノードの種類は固定で、処理（パス）が増えていくので、処理は `Visitor` で書く
 - `Action` と独自デコレータ（`Kind::CustomDecorator`）以外は組み込みで、意味がコンパイラに分かっている
-- `Kind::Decorator` は `ir::Decorator` と紛らわしいので、`Kind::CustomDecorator` に改名する
-- 属性値の `{key}` は Analyzer で `Argument` に分解し、後の段階では文字列を判定しない
 - ノードは元ファイルの位置を持ち、Optimizer・Generator のエラーにも位置を出す
-- 位置は `core` の `kodama::Location { int line, column; }` で表し、xml・script・ir で共通に使う
+- 位置は `core` の `kodama::Location` で表し、xml・script・ir で共通に使う
 
 ## XmlParser
 
@@ -165,7 +58,7 @@ struct Module {
 
 ## KodamaAnalyzer
 
-`<Kodama>` を解析し、意味的に正しい `ir::Module` を作る。最適化はしない。`PortSchema`（登録された種別ごとのポートの型）と、`build` に渡された `Blackboard` にすでにあるキーと型の一覧を受け取る。
+`<Kodama>` を解析し、入口のツリーを意味的に正しい `ir::Tree` にする。最適化はしない。入口以外のツリーも解析し、誤りを出す。入口を決めずに検査だけする `check` は検査ツールが使う。`PortSchema`（登録された種別ごとのポートの型）と、`build` に渡された `Blackboard` にすでにあるキーと型の一覧を受け取る。
 
 - ファイルの検査：`<Kodama>` は属性を持たない。複数の定義ファイルを受け取り、`<Tree>` の id はファイルをまたいで重複できない。入口の id の存在確認
 - ツリーの検査：`<Variable>` は `<Tree>` の先頭に並べ、その後にノードを 1 つ置く。宣言の重複と初期値
@@ -180,7 +73,7 @@ struct Module {
 - SubTree の展開：呼び出し先の展開済みの木を複製し、呼び出しごとの `Scope` でキーを付け替えて埋め込む。非公開キーの接頭辞 `呼び出し名#n/` の番号は呼び出し側の `<Tree>` ごとに 1 から振り、呼び出し先のさらに奥の非公開キーには接頭辞を重ねる。根に求めるキーは展開済みの木の中では `@key` のまま持ち、入口で根のキーにする。非公開キーになった呼び出し先の変数は、名前を付け替えて初期値ごと引き継ぐ。展開した木で型推論をやり直さず、キーの型は呼び出し先から写す
 - 入口：入口のツリーのキーと `root_keys`、`build` に渡された `Blackboard` にすでにあるキーの型を照らし合わせる。スクリプトの型だけが決まったキーは、既存のスロットの型をそのまま使う
 - リテラルの引数は、呼び出し先のキーの型で読む（`float` のキーに `"2"` を渡すと 2.0）
-- 書き換え：`Switch` の case を条件のスクリプト（`variable == case_k`）に、`Precondition` の `if` を条件のスクリプトにする。子を持つ未知の要素は独自デコレータにする
+- 書き換え：`Switch` の case を条件のスクリプト（`variable == case_k`）に、`Precondition`・`If`・`IfElse` の `if` を条件のスクリプトにする。`If` は `else="Success"` の `Precondition` にする。子を持つ未知の要素は独自デコレータにする
 - スクリプト：構文解析し、埋め込むときに SubTree の引数に合わせて変数名を付け替える。リテラルが渡された変数は定数にし、代入はエラーにする
 - ポートの検査：`Action` と独自デコレータのノードごとに、種類名から `PortSchema` を引いて属性と照らし合わせる
   - 宣言されていない属性、デフォルト値のない入力ポートの省略はエラー
@@ -195,31 +88,21 @@ struct Module {
 
 ## KodamaOptimizer
 
-`ir::Module` を書き換えるパスを順に適用する。どのパスも外してよく、外しても実行結果は変わらない。
+入口の `ir::Tree` を、実行結果を変えずに速く動く形にする。Optimizer は誤りを報告しない。何を最適化するか、なぜ結果が変わらないかは [optimazation.md](optimazation.md)。`TreeBuilder::set_optimization(false)` のときは Optimizer を実行しない。
 
 ```cpp
-class Pass {
- public:
-  virtual ~Pass() = default;
-  virtual void run(ir::Module& module) = 0;
-};
+Optimizer(catalog, blackboard).optimize(tree);
 ```
 
-Optimizer は `std::vector<std::unique_ptr<Pass>>` を順に実行する。各パスは `ir::Module` をその場で書き換える。パスが必要とする情報はコンストラクタで受け取る。
+`Optimizer` は次の 2 つの Optimizer を順に呼ぶ。木の組み立て直しは Analyzer と同じく、`NodeOptimizer` → ノードの種類ごとの Optimizer（`node/`）と分ける。
 
-### 1. スロット配置
+### 1. 木の組み立て直し（`NodeOptimizer`）
 
-型の確定したキーに、連続した領域の中の位置を割り当てる。Generator はこの配置に従って、スロットを一括で確保する。`Blackboard` にすでにあるキーは対象から外し、既存のスロットを使う。このパスを外した場合、Generator はスロットを 1 つずつ確保する。
+ノードを種類ごとの Optimizer に振り分け、葉から根へ組み立て直す。各 Optimizer は子を組み立て直してから、自分を結果の同じ部分木に置き換える（入れ子の平坦化、不要なデコレータの除去、定数の畳み込み、条件の結合など）。
 
-### 2. 以降のパス（予定）
+### 2. スロット配置（`SlotLayoutOptimizer`）
 
-組み込みノードは意味が分かっているので、結果を変えずに書き換えられる。`Pass` として追加する。
-
-- 不要なノードを消す：`Inverter(Inverter(x))` → `x`、`Repeat(1)` → 子、子が 1 つの `Sequence` → 子
-- 入れ子を平らにする：`Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`
-- 条件をまとめる：連続する `Condition` を `a && b` に、`Inverter(Condition(a))` を `Condition(!a)` にする
-- 定数で分岐を決める：条件が定数の `Precondition`・`Switch` を畳む
-- Reactive のガード部分を、スクリプトの条件については Optimizer の時点で決める
+型の確定したキーに、連続した領域の中の位置を割り当てる。Generator はこの配置に従って、スロットを一括で確保する。`Blackboard` にすでにあるキーは対象から外し、既存のスロットを使う。配置がない場合、Generator はスロットを 1 つずつ確保する。
 
 ## KodamaGenerator
 
@@ -228,7 +111,7 @@ Optimizer は `std::vector<std::unique_ptr<Pass>>` を順に実行する。各�
 1. IR を行きがけ順の配列に平坦化し、最大の深さ・Parallel のしきい値・strand の割り当てを計算する
 2. スロット配置に従って、まだないスロットを確保し、`<Variable>` の初期値を入れる。型は Analyzer で検査済み
 3. 登録された葉を生成し、各ポートにスロットへのポインタを入れる。リテラルとデフォルト値は名前のないスロットに入れる
-4. スクリプトを `Program` にコンパイルする
+4. 条件を `script::compile_condition`、スクリプトを `script::compile_script` で型の決まった式の木にし、葉にする
 5. `Invalidation` と `Executor` を作る
 
 平坦化した配列は実行用のデータとして `Tree` が持ち、外には公開しない。エラーの位置は IR のノードから取る。

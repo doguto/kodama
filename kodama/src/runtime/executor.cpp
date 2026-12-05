@@ -144,6 +144,11 @@ Status Executor::enter_body(uint32_t index) {
       if (enter_leaf(node.leaf) != Status::Success) return static_cast<Status>(node.second_parameter);
       return enter(first_child(index));
 
+    case Kind::IfElse: {
+      const uint32_t then_child = first_child(index);
+      return enter(enter_leaf(node.leaf) == Status::Success ? then_child : next_sibling(then_child));
+    }
+
     case Kind::Delay: {
       state_.deadline[index] = context_.now() + std::chrono::milliseconds(node.parameter);
       state_.delay_done[index] = 0;

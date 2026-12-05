@@ -15,10 +15,10 @@ namespace kodama {
 
 class NodeCatalog;
 
-// 定義ファイルから Tree を作る入口。
+// 定義から Tree を作る入口。
 //   TreeBuilder builder;
 //   builder.register_node<MoveTo>("MoveTo");
-//   auto tree = builder.build("trees.xml", "Main");
+//   auto tree = builder.build(text, "Main");
 class TreeBuilder {
  public:
   TreeBuilder();
@@ -43,20 +43,24 @@ class TreeBuilder {
         std::is_base_of_v<Decorator, T>);
   }
 
-  // id は入口のツリー。blackboard が空なら新しく作る
-  std::unique_ptr<Tree> build(const std::string& path, std::string_view id, std::shared_ptr<Blackboard> blackboard = nullptr) const;
+  // 構築時の最適化（木の書き換えとスロットの配置）を行うか。既定は true。
+  // 最適化しても実行結果は変わらないが、ノードの数と名前（Tree::names()・Tracer に見える構造）は変わる。
+  // 定義ファイルどおりの構造を見たいときに false にする
+  void set_optimization(bool enabled) { enable_optimization_ = enabled; }
 
-  // file はエラーメッセージに出す名前
-  std::unique_ptr<Tree> build_from_text(
+  // ファイルの読み込みは利用者に任せる。エンジンの資源管理からバイト列で渡されることが多いため
+  // id は入口のツリー。blackboard が空なら新しく作る。file はエラーメッセージに出す名前
+  std::unique_ptr<Tree> build(
       std::string_view text,
       std::string_view id,
       std::shared_ptr<Blackboard> blackboard = nullptr,
       const std::string& file = "<string>") const;
 
  private:
-  void register_node(const std::string& id, std::function<std::unique_ptr<Leaf>()> make, bool decorator);
+  void register_node(const std::string& id, std::function<std::unique_ptr<Leaf>()> make, bool decorator) const;
 
   std::unique_ptr<NodeCatalog> catalog_;
+  bool enable_optimization_ = true;
 };
 
 }  // namespace kodama

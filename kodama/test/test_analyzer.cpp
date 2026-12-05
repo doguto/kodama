@@ -1,7 +1,7 @@
 // Analyzer が作る IR（SubTree の展開・キーの付け替え・書き換え）と、位置付きのエラーを確かめる
 #include <string>
 
-#include "compiler/analyzer/analyzer.hpp"
+#include "builder/analyzer/analyzer.hpp"
 #include "helpers.hpp"
 
 using namespace test;
@@ -22,15 +22,16 @@ struct Actions final : ir::Visitor {
 
   void visit(ir::Action& node) override { found.push_back(&node); }
   void visit(ir::Script&) override {}
+  void visit(ir::Constant&) override {}
   void visit(ir::Decorator& node) override { node.child->accept(*this); }
   void visit(ir::Control& node) override {
     for (auto& child : node.children) child->accept(*this);
   }
 };
 
-static std::vector<ir::Action*> actions(ir::Module& module, const std::string& id) {
+static std::vector<ir::Action*> actions(ir::Tree& tree) {
   Actions visitor;
-  module.trees.find(id)->second.root->accept(visitor);
+  tree.root->accept(visitor);
   return visitor.found;
 }
 
@@ -48,22 +49,21 @@ int main() {
   catalog.add<IsPositive>("IsPositive");
   catalog.add<Copy>("Copy");
 
-  auto analyze = [&](const std::string& xml, std::string_view entry = {}) {
+  auto analyze = [&](const std::string& xml, std::string_view entry) {
     return Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), entry);
   };
 
-  auto error_of_xml = [&](const std::string& xml) { return error_of([&] { analyze(xml); }); };
+  auto error_of_xml = [&](const std::string& xml) { return error_of([&] { Analyzer(catalog, {}, {}).check(xml::parse(xml, "t.xml")); }); };
 
   // 基本: 制御ノード・パラメータ・葉の属性
   {
-    auto module = analyze(R"(<Kodama><Tree id="A">
+    auto tree = analyze(R"(<Kodama><Tree id="A">
       <ReactiveSequence>
         <IsPositive x="{v}"/>
         <Timeout milliseconds="3000"><Repeat cycles="-1"><S name="act"/></Repeat></Timeout>
       </ReactiveSequence></Tree></Kodama>)", "A");
-    CHECK(module.entry == "A");
 
-    auto* root = dynamic_cast<ir::Control*>(module.trees["A"].root.get());
+    auto* root = dynamic_cast<ir::Control*>(tree.root.get());
     CHECK(root && root->kind == Kind::ReactiveSequence && root->children.size() == 2);
 
     auto* timeout = dynamic_cast<ir::Decorator*>(root->children[1].get());
@@ -72,17 +72,17 @@ int main() {
     auto* repeat = dynamic_cast<ir::Decorator*>(timeout->child.get());
     CHECK(repeat && repeat->kind == Kind::Repeat && repeat->parameter == -1 && repeat->child->name == "act");
 
-    auto found = actions(module, "A");
+    auto found = actions(tree);
     CHECK(attributes(*found[0]) == Attributes({{"x", "{v}"}}));
     CHECK(found[0]->location.line == 3 && found[0]->location.column == 9);
 
     // ポートの型で、キーの型が決まる
-    CHECK(*module.trees["A"].keys["v"]->type == typeid(int));
+    CHECK(*tree.keys["v"]->type == typeid(int));
   }
 
   // SubTree 展開とキーの付け替え
   {
-    auto module = analyze(R"(<Kodama>
+    auto tree = analyze(R"(<Kodama>
   <Tree id="Main">
     <ReactiveSequence name="root">
       <IsPositive x="{battery}"/>
@@ -102,10 +102,10 @@ int main() {
       </Sequence>
     </Timeout>
   </Tree>
-</Kodama>)");
+</Kodama>)", "Main");
 
     std::vector<Attributes> copies;
-    for (auto* action : actions(module, "Main"))
+    for (auto* action : actions(tree))
       if (action->type == "Copy") copies.push_back(attributes(*action));
     CHECK(copies.size() == 4);
 
@@ -117,36 +117,37 @@ int main() {
     CHECK(copies[2] == Attributes({{"in", "{home}"}, {"out", "{tmp}"}}));
     CHECK(copies[3] == Attributes({{"in", "{gain}"}, {"out", "{last_gain}"}}));
 
-    CHECK(actions(module, "Main")[1]->name == "Approach/Copy");
-    CHECK(module.trees.size() == 2);
+    CHECK(actions(tree)[1]->name == "Approach/Copy");
   }
 
   // 非公開キーの番号は <Tree> ごとに 1 から振る
   {
-    auto module = analyze(R"(<Kodama>
+    const std::string xml = R"(<Kodama>
       <Tree id="M"><Sequence><SubTree id="P"/><SubTree id="Q"/></Sequence></Tree>
       <Tree id="Q"><SubTree id="P"/></Tree>
-      <Tree id="P"><Copy in="a" out="{o}"/></Tree></Kodama>)");
-    CHECK(attributes(*actions(module, "M")[0])[1].second == "{P#1/o}");
-    CHECK(attributes(*actions(module, "Q")[0])[1].second == "{P#1/o}");
+      <Tree id="P"><Copy in="a" out="{o}"/></Tree></Kodama>)";
+    auto m = analyze(xml, "M");
+    auto q = analyze(xml, "Q");
+    CHECK(attributes(*actions(m)[0])[1].second == "{P#1/o}");
+    CHECK(attributes(*actions(q)[0])[1].second == "{P#1/o}");
   }
 
   // ネストした SubTree: 引数は呼び出し側のスコープで解決する
   {
-    auto module = analyze(R"(<Kodama>
+    auto tree = analyze(R"(<Kodama>
       <Tree id="M"><SubTree id="A" p="{x}"/></Tree>
       <Tree id="A"><SubTree id="B" q="{p}"/></Tree>
-      <Tree id="B"><Sequence><Copy in="{q}" out="{r}"/></Sequence></Tree></Kodama>)");
+      <Tree id="B"><Sequence><Copy in="{q}" out="{r}"/></Sequence></Tree></Kodama>)", "M");
 
-    auto found = actions(module, "M");
+    auto found = actions(tree);
     CHECK(attributes(*found[0]) == Attributes({{"in", "{x}"}, {"out", "{A#1/B#1/r}"}}));
     CHECK(found[0]->name == "A/B/Copy");
   }
 
   // 入口のツリーを選ぶ
   {
-    auto module = analyze("<Kodama><Tree id='A'><S/></Tree><Tree id='B'><Copy in='1' out='{o}'/></Tree></Kodama>", "B");
-    CHECK(module.entry == "B" && module.trees["B"].keys.count("o"));
+    auto tree = analyze("<Kodama><Tree id='A'><S/></Tree><Tree id='B'><Copy in='1' out='{o}'/></Tree></Kodama>", "B");
+    CHECK(tree.keys.count("o"));
   }
 
   // エラーは位置付き
@@ -175,7 +176,7 @@ int main() {
 
   // ツリーごとの <Variable>: 非公開キーになれば名前を付け替えて初期値を引き継ぎ、呼び出し側につながれば使わない
   {
-    auto module = analyze(R"(<Kodama>
+    auto tree = analyze(R"(<Kodama>
       <Tree id="M">
         <Variable name="shared" type="int" initial_value="7"/>
         <Sequence><SubTree id="P" a="{shared}"/><SubTree id="P" b="2.5"/></Sequence>
@@ -187,23 +188,29 @@ int main() {
       </Tree></Kodama>)", "M");
 
     std::vector<std::string> names;
-    for (auto& variable : module.trees["M"].variables) names.push_back(variable.name + "=" + *variable.initial_value);
+    for (auto& variable : tree.variables) names.push_back(variable.name + "=" + *variable.initial_value);
     CHECK(names == std::vector<std::string>({"shared=7", "P#1/b=0.5", "P#2/a=1"}));
-    CHECK(*module.trees["M"].keys["P#1/c"]->type == typeid(double));
-    CHECK(module.trees["M"].signature.keys.at("shared").written);
+    CHECK(*tree.keys["P#1/c"]->type == typeid(double));
   }
+
+  // 呼び出し先が SubTree の先で書き込むキーには、リテラルを渡せない
+  CHECK(has(error_of_xml("<Kodama>"
+                         "<Tree id='W'><SubTree id='M' shared='1'/></Tree>"
+                         "<Tree id='M'><SubTree id='P' a='{shared}'/></Tree>"
+                         "<Tree id='P'><Script code='a := 1'/></Tree></Kodama>"),
+            "cannot pass the literal '1' to key 'shared' of tree 'M', which the tree writes"));
 
   // リテラルの引数は呼び出し先のキーの型で読む
   {
-    auto module = analyze(R"(<Kodama>
+    auto tree = analyze(R"(<Kodama>
       <Tree id="M"><SubTree id="P" x="2"/></Tree>
       <Tree id="P"><Variable name="x" type="float"/><Script code="y := x / 4"/></Tree></Kodama>)", "M");
-    CHECK(*module.trees["M"].keys["P#1/y"]->type == typeid(double));
+    CHECK(*tree.keys["P#1/y"]->type == typeid(double));
   }
 
   // 呼び出し先の展開済みの木を使い回しても、入れ子の付け替えは呼び出しごとに分かれる
   {
-    auto module = analyze(R"(<Kodama>
+    auto tree = analyze(R"(<Kodama>
       <Tree id="M"><Sequence><SubTree id="C"/><SubTree id="A" x="5"/><SubTree id="A" x="{n}"/></Sequence></Tree>
       <Tree id="C"><Sequence><Copy in="a" out="{y}"/><SubTree id="R"/></Sequence></Tree>
       <Tree id="R"><SubTree id="W" r="{@y}"/></Tree>
@@ -211,7 +218,7 @@ int main() {
       <Tree id="A"><SubTree id="B" r="{x}"/></Tree>
       <Tree id="B"><Sequence><Copy in="{r}" out="{o}"/><Script code="w := o"/></Sequence></Tree></Kodama>)", "M");
 
-    auto found = actions(module, "M");
+    auto found = actions(tree);
     CHECK(found.size() == 4);
 
     // C の y は非公開、R から {@y} で渡した y は根
@@ -222,24 +229,24 @@ int main() {
     // 番号は呼び出し側の <Tree> ごとに振り、リテラルと {key} は呼び出しごとに渡る
     CHECK((attributes(*found[2]) == Attributes{{"in", "5"}, {"out", "{A#1/B#1/o}"}}));
     CHECK((attributes(*found[3]) == Attributes{{"in", "{n}"}, {"out", "{A#2/B#1/o}"}}));
-    CHECK(module.trees["M"].keys.count("A#1/B#1/w") && module.trees["M"].keys.count("A#2/B#1/w"));
+    CHECK(tree.keys.count("A#1/B#1/w") && tree.keys.count("A#2/B#1/w"));
   }
 
   // リテラルの引数は、入れ子の SubTree の先のスクリプトでも呼び出し先のキーの型で読む
   {
-    auto module = analyze(R"(<Kodama>
+    auto tree = analyze(R"(<Kodama>
       <Tree id="M"><SubTree id="A" x="2"/></Tree>
       <Tree id="A"><SubTree id="B" v="{x}"/></Tree>
       <Tree id="B"><Variable name="v" type="float"/><Script code="w := v / 4"/></Tree></Kodama>)", "M");
-    CHECK(*module.trees["M"].keys["A#1/B#1/w"]->type == typeid(double));
+    CHECK(*tree.keys["A#1/B#1/w"]->type == typeid(double));
   }
 
   // _autoremap は _ で始まるキーをつながない
   {
-    auto module = analyze(R"(<Kodama>
+    auto tree = analyze(R"(<Kodama>
       <Tree id="M"><SubTree id="P" _autoremap="true"/></Tree>
       <Tree id="P"><Sequence><Copy in="a" out="{o}"/><Copy in="a" out="{_t}"/></Sequence></Tree></Kodama>)", "M");
-    auto found = actions(module, "M");
+    auto found = actions(tree);
     CHECK(attributes(*found[0])[1].second == "{o}");
     CHECK(attributes(*found[1])[1].second == "{P#1/_t}");
   }
@@ -252,8 +259,8 @@ int main() {
                          "<Tree id='P'><Copy in='{x}' out='{o}'/></Tree></Kodama>"),
             "'k' is int here, but string"));
   {
-    auto module = analyze("<Kodama><Tree id='M'><SubTree id='P' o='{@r}'/></Tree><Tree id='P'><IsPositive x='{o}'/></Tree></Kodama>", "M");
-    CHECK(*module.trees["M"].keys["r"]->type == typeid(int));
+    auto tree = analyze("<Kodama><Tree id='M'><SubTree id='P' o='{@r}'/></Tree><Tree id='P'><IsPositive x='{o}'/></Tree></Kodama>", "M");
+    CHECK(*tree.keys["r"]->type == typeid(int));
   }
   CHECK(has(error_of([&] {
               analyze("<Kodama><Tree id='M'><Sequence><SubTree id='P' o='{@r}'/><Copy in='a' out='{r}'/></Sequence></Tree>"
@@ -273,29 +280,29 @@ int main() {
 
   // エンティティとコメント
   {
-    auto module = analyze("<Kodama><!-- c --><Tree id='A'><Copy in='a&lt;b &amp; &quot;c&quot;' out='{o}'/></Tree></Kodama>");
-    CHECK(attributes(*actions(module, "A")[0])[0].second == "a<b & \"c\"");
+    auto tree = analyze("<Kodama><!-- c --><Tree id='A'><Copy in='a&lt;b &amp; &quot;c&quot;' out='{o}'/></Tree></Kodama>", "A");
+    CHECK(attributes(*actions(tree)[0])[0].second == "a<b & \"c\"");
   }
 
   // 登録内容を知らない検査ツール用: 未登録の種別のポートは検査しない
   {
-    auto module = Analyzer(catalog, {}, {false}).analyze(
-        xml::parse("<Kodama><Tree id='A'><Sequence><Nope a='{k}'/><Condition if='k &gt; 0'/></Sequence></Tree></Kodama>", "t.xml"));
-    CHECK(actions(module, "A")[0]->type == "Nope");
+    auto tree = Analyzer(catalog, {}, {false}).analyze(
+        xml::parse("<Kodama><Tree id='A'><Sequence><Nope a='{k}'/><Condition if='k &gt; 0'/></Sequence></Tree></Kodama>", "t.xml"), "A");
+    CHECK(actions(tree)[0]->type == "Nope");
   }
 
   // 複数の定義ファイル: SubTree はファイルをまたいで引け、エラーは要素のあるファイルを指す
   {
-    auto analyze_files = [&](const std::string& main_xml, const std::string& move_xml, std::string_view entry = {}) {
+    auto analyze_files = [&](const std::string& main_xml, const std::string& move_xml, std::string_view entry) {
       xml::Element main_document = xml::parse(main_xml, "main.xml");
       xml::Element move_document = xml::parse(move_xml, "move.xml");
       return Analyzer(catalog, {}, {}).analyze({&main_document, &move_document}, entry);
     };
 
-    auto module = analyze_files(
+    auto tree = analyze_files(
         "<Kodama><Tree id='Main'><SubTree id='Move' in='{goal}'/></Tree></Kodama>",
         "<Kodama><Tree id='Move'><Copy in='{in}' out='{result}'/></Tree></Kodama>", "Main");
-    auto main_actions = actions(module, "Main");
+    auto main_actions = actions(tree);
     CHECK(main_actions.size() == 1 && main_actions[0]->type == "Copy");
     CHECK((attributes(*main_actions[0]) == Attributes{{"in", "{goal}"}, {"out", "{Move#1/result}"}}));
 
@@ -306,7 +313,7 @@ int main() {
               "move.xml:1:25: unknown node type 'Nope'"));
 
     CHECK(has(error_of([&] {
-                analyze_files("<Kodama><Tree id='A'><S/></Tree></Kodama>", "<Kodama><Tree id='A'><S/></Tree></Kodama>");
+                analyze_files("<Kodama><Tree id='A'><S/></Tree></Kodama>", "<Kodama><Tree id='A'><S/></Tree></Kodama>", "A");
               }),
               "move.xml:1:9: duplicate tree 'A', already defined in main.xml:1:9"));
   }

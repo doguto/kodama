@@ -61,7 +61,7 @@ flowchart BT
   facade["Tree<br/>（tree.hpp）"]
   xml["xml<br/>XML パーサ"]
   file["TreeBuilder<br/>Analyzer・Optimizer・Generator"]
-  script["script<br/>パーサ・意味解析・Program"]
+  script["script<br/>パーサ・意味解析・コンパイル"]
   blackboard --> core
   node --> blackboard
   tree --> node
@@ -89,16 +89,18 @@ flowchart BT
 | `detail/tree/definition.hpp` | `TreeDefinition`：平らにしたツリーと、構築時の解析結果。作ったあとは変わらない |
 | `tree_builder.hpp` | `TreeBuilder`：葉の登録と、定義ファイルから `Tree` を作る入口 |
 | `src/xml/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
-| `src/compiler/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
-| `src/compiler/catalog.hpp` | 登録された種別 → 生成関数とポートの一覧の `NodeCatalog` |
-| `src/compiler/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
-| `src/compiler/optimizer/` | 最適化のパス（今はスロットの配置だけ） |
-| `src/compiler/generator/` | 平坦化、スロットの確保、葉の生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値、ストランドの割り当て） |
+| `src/builder/tree_builder.cpp` | `TreeBuilder` の実装。XML の読み込み → Analyzer → Optimizer → Generator の順に呼ぶ |
+| `src/builder/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
+| `src/builder/catalog.hpp` | 登録された種別 → 生成関数とポートの一覧の `NodeCatalog` |
+| `src/builder/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
+| `src/builder/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み・条件の結合）と、スロットの配置。詳細は [optimazation.md](optimazation.md) |
+| `src/builder/generator/` | 平坦化、スロットの確保、葉の生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値、ストランドの割り当て） |
 | `src/node/builtin.hpp` | 登録不要の葉（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`） |
 | `src/script/ast.hpp` | 式言語の AST（位置付き）と型 |
 | `src/script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
 | `src/script/check.hpp` | 意味解析：代入からの型推論と型検査 |
-| `src/script/program.hpp` | 型付きの命令列へのコンパイルと評価 |
+| `src/script/compiler.hpp` | 型の決まった式の木へのコンパイル（`compile_condition`・`compile_script`）と評価 |
+| `src/script/slot_kind.hpp` | スクリプトから使えるスロットの C++ 型 `SlotKind` |
 | `detail/runtime/strand.hpp` | 実行中の経路 `Strand` |
 | `detail/runtime/state.hpp` | ノードごとの実行状態 `NodeState` |
 | `detail/runtime/memo.hpp` | 純粋な葉の結果のキャッシュ `LeafMemo` |
@@ -127,6 +129,7 @@ flowchart LR
 
 - **ツリーと変数**：ツリーは自分のキーだけで閉じ、単体で検査できる。根と SubTree に違いはなく、どのツリーも入口にできる（下の節）
 - **SubTree の展開**：呼び出し先の展開済みの木を複製し、呼び出しごとの `Scope`（引数の表・`_autoremap`・非公開キーの接頭辞）で `{key}` とスクリプトの変数を書き換えて埋め込む。展開後は普通のツリーなので、実行系は SubTree を知らない。ノード名は `Approach/Copy` のように呼び出しの経路を付ける
+- **最適化**：Optimizer が、実行結果を変えずに木を書き換える（SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` などの除去、SubTree のリテラルの引数で決まる分岐の畳み込み、条件の結合）。詳細は [optimazation.md](optimazation.md)
 - **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick の速さには関わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
 - **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
 - **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文・構造・スクリプトを検査する。登録される葉は実行時にしか分からないので、未登録の種別のポートは検査せず、`build` の解析で検査する
@@ -170,7 +173,7 @@ BT.CPP はツリーごとに Blackboard を分け、SubTree の属性で親の�
 - **`@` は SubTree の引数でだけ使える**：ツリーの中身（ポート・スクリプト・`Switch` の `variable`）で `@` を使うとエラー。中身で根を直接読むと、入口によって指すものが変わり、単体で検査できないため。根とつなぐのは呼び出し側が引数で書く
 - **根に求めるキー**：`{@y}` で渡したキーは、呼び出し側のシグネチャに「根の `y` はこの型」として載り、さらに上の呼び出し側へ引き継がれる。入口を決めた時点で、入口のツリーのキーと照らし合わせる。入口にないキーは根に作る
 - **初期値**：キーを持つツリーの `initial_value` を使う。非公開キーになるときは呼び出し先の初期値、呼び出し側のキーにつながるときは呼び出し側の初期値で、呼び出し先の `initial_value` は使わない
-- **入口**：`build(path, id)` の `id` は必須で、どのツリーでも入口にできる。入口のツリーのキーがそのまま根の Blackboard のキーになる。`build` に渡した Blackboard にすでにあるキーとは型を照らし合わせ、値が入っていれば初期値で上書きしない
+- **入口**：`build(text, id)` の `id` は必須で、どのツリーでも入口にできる。入口のツリーのキーがそのまま根の Blackboard のキーになる。`build` に渡した Blackboard にすでにあるキーとは型を照らし合わせ、値が入っていれば初期値で上書きしない
 - **複数ファイル**：ツリーが単体で閉じるので、ファイルをまたいだ SubTree もシグネチャだけで検査できる。Analyzer は複数の定義ファイルを受け取り、エラーは要素のあるファイルの位置で出す。`TreeBuilder` からの読み込み方（`include` か、登録か）は未定
 
 ### 葉のライフサイクル
@@ -189,25 +192,27 @@ BT.CPP はツリーごとに Blackboard を分け、SubTree の属性で親の�
 - 独自デコレータも同じで、入ったときは `start(Context&)` → `tick(Context&, Child&)`。`start` の時点では子は動いていないので `Child` は渡さない
 - BT.CPP の `StatefulActionNode` は `onStart` が Status を返して初回の tick を兼ねる。kodama では `onStart` の中身を、準備（`start`）と毎回の処理（`tick`）に分けて移す。`onRunning` → `tick`、`onHalted` → `halt` が対応する。BT.CPP のように `SyncActionNode` / `StatefulActionNode` とクラスを分けることはしない
 
-### 独自デコレータ・ParallelAll・Switch
+### 独自デコレータ・ParallelAll・Switch・IfElse
 
 - **独自デコレータ**（`Kind::Decorator`）：`Node.leaf` が `Decorator` のインスタンスを指す。子は Parallel と同じく専用の strand で動かし、デコレータ自身は親の strand の先端に留まる。そのため、子が Running の間もデコレータの `tick` が毎回呼ばれ、`Child::tick()` は子の strand を `start` / `drive` する（子の深さに依存しない）。halt では子の strand を止めてから `Decorator::halt()` を呼ぶ。XML では「登録された種別名で、子を1つ持つ要素」がデコレータになり、葉かデコレータかは `Tree` 生成時に `dynamic_cast` で確かめる
 - **ParallelAll**：Parallel と同じ strand の持ち方で、結果だけを「全部の子が終わってから、失敗数 ≥ `max_failures` なら Failure」にする
 - **Switch**：各 case の条件（`variable == case_k`）を `Condition` の葉として組み立て、連続した葉として持つ。case の値は変数の型に合わせて読む（`case_1="1"` は string の変数とも int の変数とも比べられる。読めなければ型エラー）。条件は純粋な葉なのでメモ化が効く。Switch はチェックポイントで、毎 tick 選ぶ子を確かめ、変わっていれば実行中の子を止めて新しい子を始める
+- **IfElse**：`if` の条件を `Condition` の葉として持ち、子は真のときと偽のときの 2 つ（2 つでなければエラー）。`Precondition` と同じく子を始めるときだけ評価し、選んだ子が終わるまで評価し直さない（BT.CPP の `IfThenElse` と同じ。毎 tick 選び直すのは `Switch`）。その後は素通りノードとして振る舞う
 
 ### スクリプト
 
 ```mermaid
 flowchart LR
-  s["code / if 属性"] --> p["parse<br/>位置付き AST"] --> r["SubTree の付け替え<br/>変数名 / リテラル"] --> c["infer<br/>Analyzer"] --> g["Program::compile<br/>Generator・スロットに解決"]
+  s["code / if 属性"] --> p["parse<br/>位置付き AST"] --> r["SubTree の付け替え<br/>変数名 / リテラル"] --> c["infer<br/>Analyzer"] --> g["compile_condition / compile_script<br/>Generator・スロットに解決"]
 ```
 
-- **ノード**：`Script` と `Condition` は組み込みの葉（IR では `ir::Script`）。`Precondition` は `Kind::Precondition` のデコレータで、条件は `Node.leaf` が指す `Condition` の葉。子を始めるときだけ評価し、その後は素通り（pass-through）ノードとして振る舞う
+- **ノード**：`Script` と `Condition` は組み込みの葉（IR では `ir::Script`）。`Precondition` は `Kind::Precondition` のデコレータで、条件は `Node.leaf` が指す `Condition` の葉。子を始めるときだけ評価し、その後は素通り（pass-through）ノードとして振る舞う。`<If if>` は偽なら子を飛ばして Success を返すもので、Analyzer が `else="Success"` の `Precondition` にする
 - **意味解析は Analyzer でツリーごとに1回**：登録時に読んだポートの型・`<Variable>`・呼び出し先のシグネチャを固定の種にして、代入の右辺から左辺の型を不動点まで推論し（int ← float は float に広げる）、全部の式を型検査する。決まらない変数は「何も定義していない」エラー。ポートの型と食い違う代入もここで見つかる。入口かどうかで扱いを変えない
 - **SubTree**：変数名はポートと同じ規則で付け替える。リテラルが渡された変数は定数になり、そこへの代入はエラー。スクリプトの中で `@` は使えない
-- **評価**：スタック型の命令列。命令は型ごとに分かれていて（`CmpI`・`CmpD`・`AddI` …）、評価中に型で分岐しない。スタックの最大の深さはコンパイル時に決まり、評価中は確保しない。`&&`・`||` は短絡評価
+- **評価**：式を、型ごとのノード（`BooleanExpression`・`IntegerExpression`・`FloatExpression`・`StringExpression`）の木にして、仮想関数 `evaluate()` で評価する。スロットの C++ 型による分岐は `compile` で済ませるので、評価中に型を調べず、確保もしない。「変数 比較 変数」「変数 比較 定数」は葉ごと 1 つのノードにまとめる。`&&`・`||` は短絡評価。代入は `Assignment` の列
+  - スタック型の命令列を解釈する方式より、条件の評価が 2〜5 倍速かった（`a < b` で 4.4ns → 1.0ns、`battery < threshold && mode == 'auto'` で 14.7ns → 2.6ns。Windows・MinGW GCC、入力固定）
 - **既存の仕組みとの連携**：`Condition` は読むスロットを `dependencies` に持つ純粋な葉なので、`LeafMemo` と Reactive のガードの飛ばしがそのまま効く。`Script` は値が変わったときだけスロットを `bump()` するので、見ている Reactive ノードに印が付く
-- **数値**：スロットの `int32_t`・`int64_t`・`uint32_t` は int、`float`・`double` は float として読み書きする。int の 0 除算・剰余は 0
+- **数値**：スロットの `int32_t`・`int64_t`・`uint32_t` は int、`float`・`double` は float として読み書きする。int の演算は 2 の補数で桁あふれし、0 除算・剰余は 0
 
 ## データ構造
 
@@ -249,14 +254,14 @@ struct Node {
 | `reactive_scratch` / `parallel_strands` / `strand_count` | ストランドの割り当て（Reactive の作業用、Parallel の子ごと） |
 
 - 葉ノード（ユーザー実装）は `Tree` が `std::unique_ptr<Leaf>` の配列で持ち、`tick()` は仮想関数で呼ぶ
-- ノード名（`TreeDefinition::names`）はデバッグ・可視化用。実行時には使わない
+- ノード名（`TreeDefinition::names`）はデバッグ・可視化用。実行時には使わない。最適化で木を書き換えるので、定義ファイルのノードと一対一にはならない（`TreeBuilder::set_optimization(false)` なら一対一）
 
 ### 構築 API
 
 ```cpp
 TreeBuilder builder;
 builder.register_node<MoveTo>("MoveTo");
-auto tree = builder.build("trees.xml", "Main", blackboard);  // 解析・最適化・葉の生成・ポートの接続
+auto tree = builder.build(text, "Main", blackboard, "trees.xml");  // 解析・最適化・葉の生成・ポートの接続
 ```
 
 エラーはすべて `kodama::Error` で、tick 中には起きない。定義ファイルの誤り（構造、未知の種別やポート、ポートの不足、型の食い違い、リテラルの変換失敗、スクリプトの誤り）は Analyzer がすべて位置付きで出す。
@@ -348,9 +353,9 @@ struct Strand {
 
 | 種類 | ノード | 経路上での役割 |
 | --- | --- | --- |
-| 素通り | `Sequence`・`SequenceWithMemory`・`Fallback`・`Inverter`・`ForceSuccess`・`ForceFailure`・`Repeat`・`Retry`・`KeepRunningUntilFailure`・`Delay` | 子が完了したときだけ結果を受け取る（`pass_through_child_done`）。`Delay` の待機中と `KeepRunningUntilFailure` は自分が top になり、再開時に `pass_through_resume` が呼ばれる |
-| チェックポイント | `ReactiveSequence`・`ReactiveFallback`・`Timeout` | 毎 tick、top より先に確認する |
-| Parallel | `Parallel` | 親のストランドでは top（葉と同じ扱い）。実行されると、子ごとのストランドを回す |
+| 素通り | `Sequence`・`SequenceWithMemory`・`Fallback`・`Inverter`・`ForceSuccess`・`ForceFailure`・`Repeat`・`Retry`・`KeepRunningUntilFailure`・`Delay`・`Precondition`・`Switch`・`IfElse` | 子が完了したときだけ結果を受け取る（`pass_through_child_done`）。`Delay` の待機中と `KeepRunningUntilFailure` は自分が top になり、再開時に `pass_through_resume` が呼ばれる |
+| チェックポイント | `ReactiveSequence`・`ReactiveFallback`・`Timeout`・`Switch` | 毎 tick、top より先に確認する（`Switch` は素通りも兼ねる） |
+| Parallel | `Parallel`・`ParallelAll`・独自デコレータ | 親のストランドでは top（葉と同じ扱い）。実行されると、子ごとのストランドを回す |
 
 ### tick の流れ
 
@@ -402,6 +407,10 @@ Running が続く間のコストは「チェックポイントの数 + top の�
 | `Repeat` / `Retry` | 子が Running を返すか規定回数に達するまで、1回の tick の中でループする。`-1` で無限 |
 | `Timeout` | 入ったときに期限を決める。Running 中は、子を実行する前に期限を確認する。`milliseconds <= 0` なら子を実行せずに Failure |
 | `Delay` | `parameter` ミリ秒のあいだ Running を返してから、子を実行する |
+| `ParallelAll` | 全部の子を tick し、全部が終わってから、失敗数 ≥ `parameter` なら Failure、そうでなければ Success |
+| `Precondition` | 子を始めるときだけ条件（`leaf`）を評価し、偽なら子を実行せず `second_parameter` の Status を返す。子が Running の間は評価し直さない |
+| `Switch` | case の条件（`leaf` から `parameter` 個）を前から評価し、最初に真の case の子、なければ最後の子（default）を実行する。Running の間も毎 tick 選び直し、変わったら実行中の子を止めて切り替える |
+| `IfElse` | 子を始めるときだけ条件（`leaf`）を評価し、真なら 1 番目、偽なら 2 番目の子を実行する。選んだ子が終わるまで評価し直さない |
 
 `Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。`analyze()` で計算しておく（`TreeDefinition::parallel_success_threshold` / `parallel_failure_threshold`）。子の完了状態は `NodeState::parallel_done`（0: 実行中、1: 成功、2: 失敗）で持ち、入り直すときと halt のときにクリアする。
 

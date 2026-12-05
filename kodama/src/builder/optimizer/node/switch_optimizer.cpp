@@ -1,0 +1,42 @@
+#include "builder/optimizer/node/switch_optimizer.hpp"
+
+#include "builder/optimizer/node_optimizer.hpp"
+#include "builder/optimizer/script_fold_optimizer.hpp"
+
+namespace kodama::builder {
+
+std::unique_ptr<ir::Node> SwitchOptimizer::optimize(std::unique_ptr<ir::Control> node) const {
+  for (auto& child : node->children) child = NodeOptimizer(catalog_).optimize(std::move(child));
+
+  auto& cases = node->cases;
+  auto& children = node->children;
+
+  for (size_t index = 0; index < cases.size();) {
+    ScriptFoldOptimizer().optimize(cases[index]);
+
+    const bool* value = literal_boolean(cases[index]->condition);
+    if (!value) {
+      index++;
+      continue;
+    }
+
+    // 選ばれない case
+    if (!*value) {
+      cases.erase(cases.begin() + (long)index);
+      children.erase(children.begin() + (long)index);
+      continue;
+    }
+
+    // ここまで来たら必ず選ばれるので、この子を default にする
+    cases.resize(index);
+    children.resize(index + 1);
+    break;
+  }
+
+  if (cases.empty()) return std::move(children.back());
+
+  node->parameter = (int32_t)cases.size();
+  return node;
+}
+
+}  // namespace kodama::builder

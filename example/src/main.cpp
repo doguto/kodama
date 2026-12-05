@@ -4,8 +4,10 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <fstream>
 #include <functional>
 #include <iostream>
+#include <sstream>
 #include <thread>
 
 #include "nodes.hpp"
@@ -49,7 +51,10 @@ int main() {
   builder.register_node<Grasp>("Grasp", std::ref(robot_world));
   builder.register_node<Charge>("Charge", std::ref(robot_world));
 
-  auto tree_pointer = builder.build("trees/delivery.xml", "Main");
+  std::ifstream in("trees/delivery.xml", std::ios::binary);
+  std::stringstream text;
+  text << in.rdbuf();
+  auto tree_pointer = builder.build(text.str(), "Main", nullptr, "trees/delivery.xml");
   Tree& tree = *tree_pointer;
   Blackboard& black_board = tree.blackboard();
 

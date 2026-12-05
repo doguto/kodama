@@ -17,6 +17,10 @@
 
 namespace kodama {
 
+namespace builder {
+class Generator;
+}
+
 // 実行するツリー。TreeBuilder::build で作る。tick() は tick スレッドから、post() / wake() は
 // 他スレッドから呼ぶ。
 class Tree {
@@ -58,7 +62,7 @@ class Tree {
   void set_clock(Context::ClockFunction function, void* argument) { context_.set_clock(function, argument); }
 
  private:
-  friend class Generator;
+  friend class builder::Generator;
 
   Tree(std::shared_ptr<const TreeDefinition> definition, std::vector<std::unique_ptr<Leaf>> leaves, std::shared_ptr<Blackboard> blackboard);
 

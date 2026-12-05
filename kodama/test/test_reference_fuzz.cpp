@@ -1,6 +1,7 @@
 // 独立した素朴な参照実装との差分テスト。ランダムなツリー・リーフの振る舞い・
 // ブラックボードの変更に対し、kodama が参照実装とまったく同じイベントログ
 // （リーフの tick / halt と各 tick の根のステータス）を出すことを確認する。
+// 最適化した木と、定義ファイルどおりの木の両方を確かめる。
 #include <kodama/kodama.hpp>
 #include <cstdio>
 #include <memory>
@@ -14,8 +15,13 @@ struct Description {
   Kind kind;
   int first_parameter = 0, second_parameter = 0;
 
-  // 0 スクリプト, 1 ガード, 2 書き込み
+  // 0 スクリプト, 1 ガード, 2 書き込み, 3 定数（first_parameter が 1 なら Success）
   int leaf = 0;
+
+  // ガードと定数の書き方（kodama_xml を参照）。参照実装には関係しない
+  int form = 0;
+
+  // Precondition・IfElse: 0 キーのガード, 1 真の定数, 2 偽の定数。Precondition は second_parameter が 1 なら else="Success"
 
   // スクリプトの id とパターン
   int id = 0;
@@ -44,16 +50,21 @@ struct RandomTree {
       int kind_choice = random_below(10);
       static const char* patterns[] = { "S", "F", "RS", "RRS", "RF", "R", "SRF", "RRRRS", "FS" };
 
-      if (kind_choice < 6) {
+      if (kind_choice < 5) {
         description.leaf = 0;
         description.id = leaf_id++;
         description.pattern = patterns[random_below(9)];
-      } else if (kind_choice < 9) {
+      } else if (kind_choice < 8) {
         description.leaf = 1;
         description.key = random_below(4);
-      } else {
+        description.form = random_below(2);
+      } else if (kind_choice < 9) {
         description.leaf = 2;
         description.key = random_below(4);
+      } else {
+        description.leaf = 3;
+        description.first_parameter = random_below(2);
+        description.form = random_below(3);
       }
 
       return description;
@@ -67,6 +78,7 @@ struct RandomTree {
         Kind::ReactiveFallback,
         Kind::Parallel,
         Kind::ParallelAll,
+        Kind::IfElse,
     };
     static const Kind decorators[] = {
         Kind::Inverter,
@@ -76,10 +88,12 @@ struct RandomTree {
         Kind::Retry,
         Kind::KeepRunningUntilFailure,
         Kind::Timeout,
+        Kind::Precondition,
+        Kind::Delay,
     };
 
     if (choice < 12) {
-      description.kind = controls[random_below(7)];
+      description.kind = controls[random_below(8)];
 
       if (description.kind == Kind::Parallel) {
         description.first_parameter = random_below(3) - 1;
@@ -88,11 +102,23 @@ struct RandomTree {
       if (description.kind == Kind::ParallelAll) description.first_parameter = random_below(3) - 1;
 
       int child_total = 1 + random_below(4);
+      if (description.kind == Kind::IfElse) {
+        description.first_parameter = random_below(3);
+        description.key = random_below(4);
+        child_total = 2;
+      }
+
       for (int index = 0; index < child_total; index++) description.children.push_back(build(depth - 1));
     } else {
-      description.kind = decorators[random_below(7)];
+      description.kind = decorators[random_below(9)];
 
       if (description.kind == Kind::Repeat || description.kind == Kind::Retry) description.first_parameter = 1 + random_below(3);
+
+      if (description.kind == Kind::Precondition) {
+        description.first_parameter = random_below(3);
+        description.second_parameter = random_below(2);
+        description.key = random_below(4);
+      }
 
       // 発火させず、実行を決定的に保つ
       if (description.kind == Kind::Timeout) description.first_parameter = 1000000;
@@ -146,11 +172,32 @@ struct KodamaWriter : Leaf {
 };
 
 static std::string kodama_xml(const Description& description) {
+  const std::string key = "k" + std::to_string(description.key);
+
   if (description.kind == Kind::Leaf) {
-    const std::string key = "'{k" + std::to_string(description.key) + "}'";
     if (description.leaf == 0) return "<L id='" + std::to_string(description.id) + "' pattern='" + description.pattern + "'/>";
-    if (description.leaf == 1) return "<G x=" + key + "/>";
-    return "<W out=" + key + "/>";
+    if (description.leaf == 1) return description.form == 0 ? "<G x='{" + key + "}'/>" : "<Condition if='" + key + " &gt; 0'/>";
+    if (description.leaf == 2) return "<W out='{" + key + "}'/>";
+
+    const bool success = description.first_parameter == 1;
+    if (description.form == 0) return success ? "<AlwaysSuccess/>" : "<AlwaysFailure/>";
+    if (description.form == 1) return success ? "<Condition if='true'/>" : "<Condition if='false'/>";
+    return success ? "<Condition if='2 * 3 == 6'/>" : "<Condition if='!(1 &lt; 2)'/>";
+  }
+
+  static const char* conditions[] = {"", "true", "1 &gt; 2"};
+
+  if (description.kind == Kind::IfElse) {
+    const std::string condition = description.first_parameter == 0 ? key + " &gt; 0" : conditions[description.first_parameter];
+    std::string xml = "<IfElse if='" + condition + "'>";
+    for (auto& child : description.children) xml += kodama_xml(child);
+    return xml + "</IfElse>";
+  }
+
+  if (description.kind == Kind::Precondition) {
+    const std::string condition = description.first_parameter == 0 ? key + " &gt; 0" : conditions[description.first_parameter];
+    const std::string otherwise = description.second_parameter == 1 ? "Success" : "Failure";
+    return "<Precondition if='" + condition + "' else='" + otherwise + "'>" + kodama_xml(description.children[0]) + "</Precondition>";
   }
 
   auto attribute = [](const char* name, int value) { return std::string(" ") + name + "='" + std::to_string(value) + "'"; };
@@ -163,7 +210,8 @@ static std::string kodama_xml(const Description& description) {
     case Kind::ParallelAll: attributes = attribute("max_failures", description.first_parameter); break;
     case Kind::Repeat: attributes = attribute("cycles", description.first_parameter); break;
     case Kind::Retry: attributes = attribute("attempts", description.first_parameter); break;
-    case Kind::Timeout: attributes = attribute("milliseconds", description.first_parameter); break;
+    case Kind::Timeout:
+    case Kind::Delay: attributes = attribute("milliseconds", description.first_parameter); break;
     default: break;
   }
 
@@ -227,6 +275,7 @@ struct ReferenceNode {
       case Kind::Leaf:
         if (leaf == 0) return scripted(pattern, id, step);
         if (leaf == 1) return global_values[key] > 0 ? Status::Success : Status::Failure;
+        if (leaf == 3) return first_parameter == 1 ? Status::Success : Status::Failure;
 
         global_values[key] = (++writer_value % 3) - 1;
         return Status::Success;
@@ -363,9 +412,23 @@ struct ReferenceNode {
         }
       }
 
-      // このテストでは発火しない
+      // このテストでは発火しない。Delay は待ち時間 0
       case Kind::Timeout:
+      case Kind::Delay:
         return children[0]->tick();
+
+      // 子を始めるときだけ条件を評価する
+      case Kind::Precondition: {
+        const bool condition = first_parameter == 0 ? global_values[key] > 0 : first_parameter == 1;
+        if (fresh && !condition) return second_parameter == 1 ? Status::Success : Status::Failure;
+        return children[0]->tick();
+      }
+
+      // 子を始めるときだけ条件を評価し、選んだ子を終わるまで続ける
+      case Kind::IfElse: {
+        if (fresh) index = (first_parameter == 0 ? global_values[key] > 0 : first_parameter == 1) ? 0 : 1;
+        return children[index]->tick();
+      }
 
       default:
         return Status::Failure;
@@ -411,12 +474,13 @@ static Script make_script(uint32_t seed, int ticks) {
   return script;
 }
 
-static std::string run_kodama(const Description& description, const Script& script) {
+static std::string run_kodama(const Description& description, const Script& script, bool optimization) {
   std::string log;
   log_output = &log;
   writer_value = 0;
 
   TreeBuilder builder;
+  builder.set_optimization(optimization);
   builder.register_node<KodamaScripted>("L");
   builder.register_node<KodamaGuard>("G");
   builder.register_node<KodamaWriter>("W");
@@ -424,7 +488,11 @@ static std::string run_kodama(const Description& description, const Script& scri
   auto blackboard = std::make_shared<Blackboard>();
   for (int index = 0; index < 4; index++) blackboard->set("k" + std::to_string(index), 1);
 
-  auto tree_pointer = builder.build_from_text("<Kodama><Tree id='T'>" + kodama_xml(description) + "</Tree></Kodama>", "T", blackboard);
+  std::string variables;
+  for (int index = 0; index < 4; index++) variables += "<Variable name='k" + std::to_string(index) + "' type='int'/>";
+
+  auto tree_pointer =
+      builder.build("<Kodama><Tree id='T'>" + variables + kodama_xml(description) + "</Tree></Kodama>", "T", blackboard);
   Tree& tree = *tree_pointer;
 
   for (int index = 0; index < script.ticks; index++) {
@@ -476,28 +544,37 @@ int main(int argument_count, char** arguments) {
     Description description = generator.build(6);
     Script script = make_script((uint32_t)seed, 60);
 
-    std::string actual = run_reference(description, script);
-    std::string expected = run_kodama(description, script);
-    if (actual == expected) continue;
+    const std::string expected = run_reference(description, script);
 
-    if (bad < 3) {
-      size_t index = 0, line = 0, tick_start = 0;
-      while (index < actual.size() && index < expected.size() && actual[index] == expected[index]) {
-        if (actual[index] == '\n') {
-          line++;
-          tick_start = index + 1;
+    for (bool optimization : {false, true}) {
+      const std::string actual = run_kodama(description, script, optimization);
+      if (actual == expected) continue;
+
+      if (bad < 3) {
+        size_t index = 0, line = 0, tick_start = 0;
+        while (index < actual.size() && index < expected.size() && actual[index] == expected[index]) {
+          if (actual[index] == '\n') {
+            line++;
+            tick_start = index + 1;
+          }
+          index++;
         }
-        index++;
+
+        std::string reference_line = expected.substr(tick_start, expected.find('\n', tick_start) - tick_start);
+        std::string kodama_line = actual.substr(tick_start, actual.find('\n', tick_start) - tick_start);
+        std::printf(
+            "seed %d (optimization %s) differs at tick %zu\n  reference: %s\n  kodama   : %s\n",
+            seed,
+            optimization ? "on" : "off",
+            line,
+            reference_line.c_str(),
+            kodama_line.c_str());
       }
 
-      std::string reference_line = actual.substr(tick_start, actual.find('\n', tick_start) - tick_start);
-      std::string kodama_line = expected.substr(tick_start, expected.find('\n', tick_start) - tick_start);
-      std::printf("seed %d differs at tick %zu\n  reference: %s\n  kodama   : %s\n", seed, line, reference_line.c_str(), kodama_line.c_str());
+      bad++;
     }
-
-    bad++;
   }
 
-  std::printf("%d/%d seeds identical to the reference\n", iterations - bad, iterations);
+  std::printf("%d/%d runs identical to the reference\n", 2 * iterations - bad, 2 * iterations);
   return bad != 0;
 }

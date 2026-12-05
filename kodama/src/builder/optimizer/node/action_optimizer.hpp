@@ -1,0 +1,21 @@
+#pragma once
+#include <memory>
+
+#include "builder/catalog.hpp"
+#include "builder/ir.hpp"
+
+namespace kodama::builder {
+
+// 登録されたノード。組み込みの AlwaysSuccess / AlwaysFailure は、同じ Status を返す定数にする
+// （副作用がなく、いつも同じ Status を返す純粋な葉なので）。ユーザーが同じ名前で登録し直したものはそのまま
+class ActionOptimizer {
+ public:
+  explicit ActionOptimizer(const NodeCatalog& catalog) : catalog_(catalog) {}
+
+  std::unique_ptr<ir::Node> optimize(std::unique_ptr<ir::Action> node) const;
+
+ private:
+  const NodeCatalog& catalog_;
+};
+
+}  // namespace kodama::builder

@@ -84,6 +84,46 @@ int main() {
     CHECK(tree->tick() == Status::Failure);  // 次に始めるときは評価する
   }
 
+  // IfElse は真なら 1 番目、偽なら 2 番目の子。If は偽なら子を飛ばして Success
+  {
+    auto blackboard = std::make_shared<Blackboard>();
+    auto tree = fixture.build(
+        "<Sequence>"
+        "<Script code='n := 2'/>"
+        "<IfElse if='n == 1'><Script code='r := 10'/><Script code='r := 20'/></IfElse>"
+        "<If if='r == 20'><Script code='s := 1'/></If>"
+        "<If if='r == 10'><Script code='s := 99'/></If>"
+        "<Script code='t := s + 1'/>"
+        "</Sequence>",
+        blackboard);
+
+    CHECK(tree->tick() == Status::Success);
+    CHECK(blackboard->get<int64_t>("r") == 20);
+    CHECK(blackboard->get<int64_t>("s") == 1);
+    CHECK(blackboard->get<int64_t>("t") == 2);
+  }
+
+  // IfElse は選んだ子が Running の間は評価し直さない
+  {
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set<bool>("go", true);
+    Fixture other_fixture;
+    auto tree = other_fixture.build("<IfElse if='go'><S/><S/></IfElse>", blackboard, "<Variable name='go' type='bool'/>");
+    other_fixture.scripts[0]->behavior = [] { return Status::Running; };
+    CHECK(tree->tick() == Status::Running);
+
+    blackboard->set<bool>("go", false);
+    CHECK(tree->tick() == Status::Running);
+    CHECK(other_fixture.scripts[1]->ticks == 0);
+
+    other_fixture.scripts[0]->behavior = [] { return Status::Success; };
+    CHECK(tree->tick() == Status::Success);
+
+    // 次に始めるときは評価する
+    CHECK(tree->tick() == Status::Success);
+    CHECK(other_fixture.scripts[1]->ticks == 1);
+  }
+
   // Condition は pure: Reactive のガードとして入力が変われば止まり、変わらなければ評価を飛ばす
   {
     auto blackboard = std::make_shared<Blackboard>();
@@ -195,6 +235,12 @@ int main() {
             "initial_value '1.5' is not a int"));
   CHECK(has(load_error("<Precondition if='true' else='RUNNING'><Script code='x := 1'/></Precondition>"),
             "else must be Success or Failure"));
+  CHECK(has(load_error("<IfElse><Script code='x := 1'/><Script code='x := 2'/></IfElse>"), "<IfElse> requires 'if'"));
+  CHECK(has(load_error("<IfElse if='true'><Script code='x := 1'/></IfElse>"), "<IfElse> must have exactly two children"));
+  CHECK(has(load_error("<IfElse if='true'><Script code='x := 1'/><Script code='x := 2'/><Script code='x := 3'/></IfElse>"),
+            "<IfElse> must have exactly two children"));
+  CHECK(has(load_error("<If if='true'/>"), "<If> must have exactly one child"));
+  CHECK(has(load_error("<If if='true' else='Failure'><Script code='x := 1'/></If>"), "<If> has no attribute 'else'"));
 
   // 何も定義しない変数は、解析時にエラー
   CHECK(has(load_error("<Condition if='typo &gt; 0'/>"), "t.xml:1:37: nothing defines 'typo'"));

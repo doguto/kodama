@@ -3,7 +3,7 @@
 #include <fstream>
 #include <sstream>
 
-#include "compiler/analyzer/analyzer.hpp"
+#include "builder/analyzer/analyzer.hpp"
 #include "node/builtin.hpp"
 
 int main(int argument_count, char** arguments) {
@@ -27,8 +27,8 @@ int main(int argument_count, char** arguments) {
       std::stringstream stream;
       stream << in.rdbuf();
 
-      kodama::Analyzer analyzer(catalog, {}, {false});
-      analyzer.analyze(kodama::xml::parse(stream.str(), path));
+      kodama::builder::Analyzer analyzer(catalog, {}, {false});
+      analyzer.check(kodama::xml::parse(stream.str(), path));
     } catch (const std::exception& error) {
       std::fprintf(stderr, "%s\n", error.what());
       bad++;

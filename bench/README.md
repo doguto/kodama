@@ -11,6 +11,8 @@ kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの
 
 どちらも葉の処理は軽くして、エンジン側のコストを測る。
 
+kodama は構築時に木を最適化する（[`docs/optimazation.md`](../docs/optimazation.md)）。`results/` の結果は最適化なしで計測した値。最適化すると、子が1つの `Sequence` を入れ子にしただけの `traverse.xml` の `Wide1`・`Deep<N>`、`resume.xml` の `Deep<N>` は葉1個（`Deep` は先端の葉）になる。ほかのツリーは書き換える所がなく、結果は変わらない。エンジンの素の走査コストを比べたいときは、`src/engines/kodama/tree.cpp` で `set_optimization(false)` にする。
+
 ## 実用的なツリー
 
 ### ロボット（`scenarios/robot.xml`）

@@ -5,7 +5,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <typeinfo>
 
@@ -42,7 +44,11 @@ const kodama::TreeBuilder& builder() {
 }  // namespace
 
 Tree::Tree(const std::string& file, const std::string& id) {
-  tree_ = builder().build(std::string(BENCH_TREE_DIRECTORY) + "/kodama/" + file + ".xml", id, blackboard_);
+  const std::string path = std::string(BENCH_TREE_DIRECTORY) + "/kodama/" + file + ".xml";
+  std::ifstream in(path, std::ios::binary);
+  std::stringstream text;
+  text << in.rdbuf();
+  tree_ = builder().build(text.str(), id, blackboard_, path);
 
   // tick 前なので、値は <Variable> の初期値。SubTree の非公開キー（名前に / を含む）は除く
   for (const auto& [key, slot] : blackboard_->slots()) {

@@ -10,6 +10,7 @@
 
 ## 特徴
 
+- 構築時に、実行結果を変えずに木を最適化する。SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` や `Repeat(1)` の除去、SubTree のリテラルの引数で決まる分岐の畳み込み、隣り合う条件の結合など（[`docs/optimazation.md`](docs/optimazation.md)）
 - ツリーを配列に平らに並べ、制御ノードは switch 1つで実行する（仮想関数・ノードごとの mutex・時刻取得なし）
 - ポートは生成時に解決する。`In<T>` は値へのポインタを持つだけで、リテラルは生成時に1回だけ変換する。型の不一致は生成時にエラーになる
 - Reactive 系ノードは、Blackboard への書き込みで「要再評価」の印が付いたときだけ、先頭の純粋な条件を評価し直す
@@ -65,7 +66,8 @@ int main() {
   // 定義ファイルの検査・葉の生成・ポートの解決は、ここですべて終わる
   auto blackboard = std::make_shared<Blackboard>();
   blackboard->set("target_visible", false);
-  auto tree = builder.build("trees.xml", "Main", blackboard);
+  // text は trees.xml の中身。ファイルの読み込みはアプリ側で行う。最後の引数はエラーメッセージに出す名前
+  auto tree = builder.build(text, "Main", blackboard, "trees.xml");
 
   // センサのコールバック（別スレッド）から
   //   tree->post([](Blackboard& blackboard) { blackboard.set("target_visible", true); });
@@ -116,12 +118,11 @@ int main() {
 定義を読み直したいときは、新しい `Tree` を作って差し替える（いつ読み直すかはアプリ側で決める）。
 
 ```cpp
-auto next = builder.build("trees.xml", "Main", blackboard);  // 失敗したら例外。古い方はそのまま
+auto next = builder.build(text, "Main", blackboard, "trees.xml");  // 失敗したら例外。古い方はそのまま
 tree->halt();
 tree = std::move(next);  // Blackboard は同じものを渡したので引き継がれる
 ```
 
-- 文字列から作るときは `builder.build_from_text(text, "Main", blackboard)`
 - CMake で `kodama_check_trees(robot FILES trees.xml)` と書くと、ビルド時に定義ファイルを検査し、誤りがあればビルドが失敗する（登録する葉を知らないので、組み込みノードの検査と構文・構造・スクリプトの検査まで）
 
 ## 独自デコレータと組み込みノード
@@ -173,12 +174,14 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 | `Script code="..."` | 文を順に実行して Success |
 | `Condition if="..."` | 真なら Success、偽なら Failure |
 | `Precondition if="..." else="Failure"` | 子を始めるときに評価し、偽なら子を実行せず `else` を返す。子が Running の間は評価し直さない |
+| `If if="..."` | 子を始めるときに評価し、偽なら子を飛ばして Success（`else="Success"` の `Precondition`） |
+| `IfElse if="..."` | 子は 2 つ（2 つでなければ構築時エラー）。子を始めるときに評価し、真なら 1 番目、偽なら 2 番目の子を実行する。選んだ子が終わるまで評価し直さない（BT.CPP の `IfThenElse` と同じ） |
 
 - 型は `int`（64bit 整数）・`float`（倍精度）・`bool`・`string`。演算子は `|| && ! == != < <= > >= + - * / % ?:`、代入は `:= = += -= *= /=`、文の区切りは `;`
 - 変数は Blackboard のキー。型は代入から推論する（int に float を代入すると float に広がる）。葉のポートにつながるキーはポートの型、外から入るキーは `<Variable>` の型を使う
 - `<Variable>` は `<Tree>` の先頭に書き、そのツリーのキーを宣言する。`initial_value` は、そのキーが非公開キーになるときと入口のときに使い、呼び出し側のキーにつながるときは呼び出し側の初期値を使う
 - 型の誤りや未定義の変数は、`build` の中の解析で `trees.xml:12:30: cannot compare int with bool` のように位置付きで出る
-- 評価は型ごとに分けた命令列で、変数はスロットのポインタに解決済み。`Condition` は純粋な葉になるので、入力が変わらなければ評価自体を飛ばす
+- 式は構築時に、型の決まったノードの木にコンパイルする。変数はスロットのポインタに解決済みで、評価中は型を調べない。`Condition` は純粋な葉になるので、入力が変わらなければ評価自体を飛ばす
 
 | 式 | kodama | BT.CPP |
 | --- | --- | --- |
@@ -186,14 +189,16 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 | `a == b && c == 200 && d == 0` | 26 ns | 367 ns |
 | `n := n - 1` | 8 ns | 164 ns |
 
+式を命令列で評価していたときの計測。今の式の木では、条件の評価がさらに 2〜5 倍速い（`docs/design.md` の「スクリプト」）。
+
 
 ## ロードマップ
 
 - [x] ツリー定義ファイル
 - [x] SubTree
-- [x] 式言語（`Script`・`Condition`・`Precondition`）
+- [x] 式言語（`Script`・`Condition`・`Precondition`・`If`・`IfElse`）
 - [x] 独自デコレータの登録、`ParallelAll`・`Switch` など
-- [ ] `IfThenElse`・`WhileDoElse`、独自の制御ノード（子が複数）
+- [ ] `WhileDoElse`、独自の制御ノード（子が複数）
 - [ ] ROS 2 連携パッケージ（`kodama_ros`：アクション・サービス・トピック用ノード）
 - [ ] 可視化（`Tracer` → Web UI）
 - [ ] 1kHz ループでのジッタ計測

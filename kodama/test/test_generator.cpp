@@ -4,6 +4,9 @@
 using namespace test;
 
 int main() {
+  // 定義ファイルどおりの木で平坦化を確かめる。最適化は test_optimizer で確かめる
+  Fixture::optimization = false;
+
   Fixture fixture;
 
   // 前順レイアウト: 最初の子 = i + 1, 次の兄弟 = end
@@ -45,7 +48,7 @@ int main() {
     CHECK(definition.strand_count == 7);
   }
 
-  // Precondition・Switch・独自デコレータは、ノード自身が葉の配列を指す
+  // Precondition・Switch・IfElse・独自デコレータは、ノード自身が葉の配列を指す
   {
     auto tree = fixture.build(
         "<Sequence>"
@@ -61,6 +64,15 @@ int main() {
     CHECK(definition.nodes[3].kind == Kind::Switch && definition.nodes[3].leaf == 2);  // case の条件が 2 つ
     CHECK(definition.nodes[4].leaf == 4);
     CHECK(definition.leaf_count == 7);
+  }
+  {
+    auto tree = fixture.build(
+        "<IfElse if='m == 1'><S/><S/></IfElse>", nullptr, "<Variable name='m' type='int' initial_value='1'/>");
+    const TreeDefinition& definition = tree->definition();
+
+    CHECK(definition.nodes[0].kind == Kind::IfElse && definition.nodes[0].leaf == 0);
+    CHECK(definition.nodes[1].leaf == 1 && definition.nodes[2].leaf == 2);
+    CHECK(definition.leaf_count == 3);
   }
 
   CHECK(std::string(kind_name(Kind::KeepRunningUntilFailure)) == "KeepRunningUntilFailure");
