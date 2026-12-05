@@ -272,11 +272,11 @@ int main() {
   // docs/optimazation.md の例
   check(
       "<Sequence><Condition if='battery &gt; 0.2'/>"
-      "<Sequence><Condition if='!docked'/><SubTree id='Step' enabled='true'/><SubTree id='Step' enabled='false'/></Sequence>"
+      "<Sequence><Condition if='!docked'/><SubTree id='Move' enabled='true'/><SubTree id='Move' enabled='false'/></Sequence>"
       "</Sequence>",
       "Sequence([((battery > 0.2f) && !docked)], S, [false])",
       "<Variable name='battery' type='float'/><Variable name='docked' type='bool'/>",
-      "<Tree id='Step'><Variable name='enabled' type='bool'/>"
+      "<Tree id='Move'><Variable name='enabled' type='bool'/>"
       "<Sequence><Precondition if='enabled'><Inverter><Inverter><S/></Inverter></Inverter></Precondition></Sequence></Tree>");
 
   // <Script> の右辺も畳む
