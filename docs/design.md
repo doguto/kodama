@@ -354,9 +354,9 @@ struct Strand {
 
 | 種類 | ノード | 経路上での役割 |
 | --- | --- | --- |
-| 素通り | `Sequence`・`SequenceWithMemory`・`Fallback`・`Inverter`・`ForceSuccess`・`ForceFailure`・`Repeat`・`Retry`・`KeepRunningUntilFailure`・`Delay` | 子が完了したときだけ結果を受け取る（`pass_through_child_done`）。`Delay` の待機中と `KeepRunningUntilFailure` は自分が top になり、再開時に `pass_through_resume` が呼ばれる |
-| チェックポイント | `ReactiveSequence`・`ReactiveFallback`・`Timeout` | 毎 tick、top より先に確認する |
-| Parallel | `Parallel` | 親のストランドでは top（葉と同じ扱い）。実行されると、子ごとのストランドを回す |
+| 素通り | `Sequence`・`SequenceWithMemory`・`Fallback`・`Inverter`・`ForceSuccess`・`ForceFailure`・`Repeat`・`Retry`・`KeepRunningUntilFailure`・`Delay`・`Precondition`・`Switch`・`IfElse` | 子が完了したときだけ結果を受け取る（`pass_through_child_done`）。`Delay` の待機中と `KeepRunningUntilFailure` は自分が top になり、再開時に `pass_through_resume` が呼ばれる |
+| チェックポイント | `ReactiveSequence`・`ReactiveFallback`・`Timeout`・`Switch` | 毎 tick、top より先に確認する（`Switch` は素通りも兼ねる） |
+| Parallel | `Parallel`・`ParallelAll`・独自デコレータ | 親のストランドでは top（葉と同じ扱い）。実行されると、子ごとのストランドを回す |
 
 ### tick の流れ
 
@@ -408,6 +408,10 @@ Running が続く間のコストは「チェックポイントの数 + top の�
 | `Repeat` / `Retry` | 子が Running を返すか規定回数に達するまで、1回の tick の中でループする。`-1` で無限 |
 | `Timeout` | 入ったときに期限を決める。Running 中は、子を実行する前に期限を確認する。`milliseconds <= 0` なら子を実行せずに Failure |
 | `Delay` | `parameter` ミリ秒のあいだ Running を返してから、子を実行する |
+| `ParallelAll` | 全部の子を tick し、全部が終わってから、失敗数 ≥ `parameter` なら Failure、そうでなければ Success |
+| `Precondition` | 子を始めるときだけ条件（`leaf`）を評価し、偽なら子を実行せず `second_parameter` の Status を返す。子が Running の間は評価し直さない |
+| `Switch` | case の条件（`leaf` から `parameter` 個）を前から評価し、最初に真の case の子、なければ最後の子（default）を実行する。Running の間も毎 tick 選び直し、変わったら実行中の子を止めて切り替える |
+| `IfElse` | 子を始めるときだけ条件（`leaf`）を評価し、真なら 1 番目、偽なら 2 番目の子を実行する。選んだ子が終わるまで評価し直さない |
 
 `Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。`analyze()` で計算しておく（`TreeDefinition::parallel_success_threshold` / `parallel_failure_threshold`）。子の完了状態は `NodeState::parallel_done`（0: 実行中、1: 成功、2: 失敗）で持ち、入り直すときと halt のときにクリアする。
 

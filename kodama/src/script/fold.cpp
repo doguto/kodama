@@ -254,7 +254,10 @@ bool fold_constants(Expression& expression) {
 bool fold_constants(Code& code) {
   bool changed = false;
   if (code.is_condition) changed |= fold_constants(code.condition);
-  for (auto& statement : code.statements) changed |= fold_constants(statement.value);
+  for (auto& statement : code.statements) {
+    changed |= fold_constants(statement.value);
+  }
+
   return changed;
 }
 

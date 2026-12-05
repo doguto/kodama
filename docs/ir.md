@@ -80,7 +80,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `Action` | なし | 登録された葉（組み込みの `AlwaysSuccess`・`AlwaysFailure`・`Sleep` を含む） | `type`（要素名）・`ports` |
 | `Script` | なし | `<Script code>`・`<Condition if>` | `code` |
-| `Constant` | なし | なし。Optimizer だけが作る（`AlwaysSuccess` や、条件がリテラルになった `<Condition>`） | `status` |
+| `Constant` | なし | なし。Optimizer だけが作る（`AlwaysSuccess`・`AlwaysFailure`、条件がリテラルになった `<Condition>`、`Timeout(<=0)` など）。定数はこの形だけで表す | `status` |
 | `Decorator` | 1 つ | 組み込みのデコレータ・`<Precondition>`・`<If>`・子を持つ登録されたノード | `kind`・`parameter`・`second_parameter`・`condition`・`type`・`ports`・`child` |
 | `Control` | 1 つ以上 | `Sequence` 系・`Fallback` 系・`Parallel` 系・`Switch`・`IfElse` | `kind`・`parameter`・`second_parameter`・`cases`・`children` |
 
@@ -102,6 +102,7 @@ flowchart LR
 | 子を 1 つ持つ登録されたノード | `CustomDecorator` | | | `type`（要素名）・`ports` |
 
 - ポートは `Argument` の並び。`{key}` は `Form::Key`、それ以外は `Form::Literal`。Analyzer が分解するので、後の段階では文字列を調べない
+- ノードのクラスはどれも `final`。種類ごとの処理は `Visitor`（Generator の平坦化）か `ir::as<T>(node)`（Optimizer）で書く
 
 ## script::Code
 
@@ -118,3 +119,28 @@ flowchart LR
 - `Statement` は `variable`（書き込むキー）・`operation`（`:=`・`+=` など）・`value`（式）
 - `Expression` は `operation`（`Literal`・`Variable`・演算子）と `children` の木。`Variable` の `text` は Blackboard のキー
 - Generator は `Code` を 1 つずつコンパイルし（条件は `script::compile_condition`、スクリプトは `script::compile_script`）、葉にする。Precondition の条件と、Switch・IfElse の `cases` も、そのノードに付く葉になる
+
+## Generator での対応
+
+IR を行きがけ順にたどり、実行用の `TreeDefinition::nodes`（`Node{kind, end, leaf, parameter, second_parameter}` の配列）と、葉のオブジェクトの配列にする。
+
+| IR | `Node.kind` | `Node.leaf` が指す葉 |
+| --- | --- | --- |
+| `Action` | `Leaf` | 登録された種別のインスタンス。ポートはスロットにつなぐ |
+| `Script`（`<Script>`） | `Leaf` | `ScriptLeaf`（`script::compile_script` の代入の列） |
+| `Script`（`<Condition>`） | `Leaf` | `ConditionLeaf`（`script::compile_condition` の式の木）。純粋な葉 |
+| `Constant` | `Leaf` | 定数の葉 |
+| `Decorator` | `kind` | Precondition は条件の `ConditionLeaf`、独自デコレータはそのインスタンス。ほかはなし |
+| `Control` | `kind` | Switch・IfElse は `cases` の `ConditionLeaf` を連続して持ち、その先頭 |
+
+- `parameter`・`second_parameter` はそのまま `Node` に写す。組み込みのノードはクラスを持たず、`Executor` が `kind` で分岐してこの値を読む
+- `end` は部分木の終わり（最後の子孫の次の位置）
+
+## ir::Signature
+
+Analyzer の中だけで使う、ツリーを単体で解析した結果。SubTree の呼び出し側は呼び出し先の中身を見ず、これだけで引数を検査する。`ir::Tree` には含まない。
+
+| メンバ | 内容 |
+| --- | --- |
+| `keys` | ツリーのキーごとの型（`type`・C++ の型まで決まっているか `exact`）と、ツリーが書き込むか（`written`。書き込むキーにはリテラルを渡せない） |
+| `root_keys` | `{@key}` で根に求めるキー |
