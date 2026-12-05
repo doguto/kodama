@@ -79,6 +79,7 @@ std::unique_ptr<ir::Node> DecoratorOptimizer::optimize(std::unique_ptr<ir::Decor
   if (node->kind == Kind::Timeout && node->parameter <= 0) return make_constant(Status::Failure, *node);
   if (!is_status_mapping(node->kind)) return node;
 
+  if (const std::optional<Status> constant = constant_status(*node->child)) return make_constant(map_of(node->kind)(*constant), *node);
   if (const ir::Script* condition = as_condition(*node->child)) return apply_to_condition(*node, *condition);
 
   auto* inner = ir::as<ir::Decorator>(*node->child);

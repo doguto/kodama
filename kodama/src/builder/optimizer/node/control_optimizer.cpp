@@ -92,6 +92,11 @@ void merge_conditions(Kind kind, Children& children) {
     children[index] = make_condition(std::move(merged), *left);
     children.erase(children.begin() + (long)index + 1);
   }
+
+  // 止める定数の前の <Condition> は、どちらの結果でも止める定数と同じ Status になる
+  while (children.size() >= 2 && constant_status(*children.back()) && as_condition(*children[children.size() - 2])) {
+    children.erase(children.end() - 2);
+  }
 }
 
 bool returns_only_child(const ir::Control& control) {

@@ -1,5 +1,6 @@
 #include "builder/generator/generator.hpp"
 
+#include <optional>
 #include <utility>
 
 #include "builder/generator/layout.hpp"
@@ -32,6 +33,13 @@ struct ConditionLeaf final : Leaf {
   Status tick(Context&) override { return program_.test() ? Status::Success : Status::Failure; }
 };
 
+template <Status S>
+struct ConstantLeaf final : Leaf {
+  ConstantLeaf() { pure = true; }
+
+  Status tick(Context&) override { return S; }
+};
+
 // 葉1つぶんの生成情報。平坦化した順に並ぶ
 struct LeafPlan {
   // エラーに名前と位置を出すためのノード
@@ -43,6 +51,9 @@ struct LeafPlan {
 
   // スクリプト
   const script::Code* code = nullptr;
+
+  // 定数
+  std::optional<Status> constant;
 };
 
 // IR を行きがけ順の配列にする
@@ -54,6 +65,8 @@ class Flattener final : public ir::Visitor {
   void visit(ir::Action& node) override { leaf(node, {&node, node.type, &node.ports}); }
 
   void visit(ir::Script& node) override { leaf(node, {&node, {}, nullptr, node.code.get()}); }
+
+  void visit(ir::Constant& node) override { leaf(node, {&node, {}, nullptr, nullptr, node.status}); }
 
   void visit(ir::Decorator& node) override {
     const uint32_t index = begin(node, node.kind, node.parameter, node.second_parameter);
@@ -140,6 +153,12 @@ std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_
 
   for (size_t leaf_index = 0; leaf_index < flattener.plans.size(); leaf_index++) {
     const LeafPlan& plan = flattener.plans[leaf_index];
+
+    if (plan.constant) {
+      if (*plan.constant == Status::Success) leaves[leaf_index] = std::make_unique<ConstantLeaf<Status::Success>>();
+      else leaves[leaf_index] = std::make_unique<ConstantLeaf<Status::Failure>>();
+      continue;
+    }
 
     if (plan.code) {
       auto program = script::Program::compile(*plan.code, tree.environment, *blackboard);

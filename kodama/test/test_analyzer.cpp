@@ -22,6 +22,7 @@ struct Actions final : ir::Visitor {
 
   void visit(ir::Action& node) override { found.push_back(&node); }
   void visit(ir::Script&) override {}
+  void visit(ir::Constant&) override {}
   void visit(ir::Decorator& node) override { node.child->accept(*this); }
   void visit(ir::Control& node) override {
     for (auto& child : node.children) child->accept(*this);

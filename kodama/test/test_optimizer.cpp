@@ -40,9 +40,10 @@ std::string describe(const script::Expression& expression) {
   }
 }
 
-// 木を "Sequence(S, [x > 0])" のような文字列にする。<Condition> は [条件]、<Script> は {代入}
+// 木を "Sequence(S, [x > 0])" のような文字列にする。<Condition> は [条件]、<Script> は {代入}、定数は Success / Failure
 std::string describe(const ir::Node& node) {
   if (auto* action = dynamic_cast<const ir::Action*>(&node)) return action->type;
+  if (auto* constant = dynamic_cast<const ir::Constant*>(&node)) return constant->status == Status::Success ? "Success" : "Failure";
 
   if (auto* script = dynamic_cast<const ir::Script*>(&node)) {
     if (script->code->is_condition) return "[" + describe(script->code->condition) + "]";
@@ -157,7 +158,7 @@ int main() {
     check("<Repeat cycles='2'><S/></Repeat>", "Repeat(S)");
     check("<Retry attempts='-1'><S/></Retry>", "Retry(S)");
     check("<Delay milliseconds='10'><S/></Delay>", "Delay(S)");
-    check("<Timeout milliseconds='0'><S/></Timeout>", "[false]");
+    check("<Timeout milliseconds='0'><S/></Timeout>", "Failure");
   }
 
   // 隣り合う条件をまとめる
@@ -192,25 +193,32 @@ int main() {
   {
     check("<Inverter><Condition if='a &gt; 0'/></Inverter>", "[!(a > 0)]", ab);
     check("<Inverter><Inverter><Condition if='a &gt; 0'/></Inverter></Inverter>", "[(a > 0)]", ab);
-    check("<ForceSuccess><Condition if='a &gt; 0'/></ForceSuccess>", "[true]", ab);
-    check("<Sequence><ForceFailure><Condition if='a &gt; 0'/></ForceFailure><S/></Sequence>", "[false]", ab);
+    check("<ForceSuccess><Condition if='a &gt; 0'/></ForceSuccess>", "Success", ab);
+    check("<Sequence><ForceFailure><Condition if='a &gt; 0'/></ForceFailure><S/></Sequence>", "Failure", ab);
   }
 
   // 定数の子
   {
     check("<Sequence><AlwaysSuccess/><S/><AlwaysSuccess/></Sequence>", "S");
-    check("<Sequence><S/><AlwaysFailure/><S/></Sequence>", "Sequence(S, [false])");
-    check("<Fallback><S/><AlwaysSuccess/><S/></Fallback>", "Fallback(S, [true])");
+    check("<Sequence><S/><AlwaysFailure/><S/></Sequence>", "Sequence(S, Failure)");
+    check("<Fallback><S/><AlwaysSuccess/><S/></Fallback>", "Fallback(S, Success)");
     check("<Fallback><AlwaysFailure/><S/></Fallback>", "S");
-    check("<Sequence><AlwaysSuccess/><Condition if='true'/></Sequence>", "[true]");
-    check("<Inverter><AlwaysSuccess/></Inverter>", "[false]");
+    check("<Sequence><AlwaysSuccess/><Condition if='true'/></Sequence>", "Success");
+    check("<Inverter><AlwaysSuccess/></Inverter>", "Failure");
     check("<ReactiveSequence><Condition if='1 &lt; 2'/><S/></ReactiveSequence>", "S");
+    check("<Condition if='1 &lt; 2'/>", "Success");
+    check("<ForceFailure><Inverter><AlwaysFailure/></Inverter></ForceFailure>", "Failure");
+
+    // 止める定数の前の条件は結果を変えない
+    check("<Sequence><S/><Condition if='a &gt; 0'/><AlwaysFailure/></Sequence>", "Sequence(S, Failure)", ab);
+    check("<Fallback><Condition if='a &gt; 0'/><Condition if='b &gt; 0'/><AlwaysSuccess/></Fallback>", "Success", ab);
+    check("<SequenceWithMemory><Condition if='a &gt; 0'/><AlwaysFailure/></SequenceWithMemory>", "SequenceWithMemory([(a > 0)], Failure)", ab);
 
     // SequenceWithMemory は止める定数を再開位置として残す
-    check("<SequenceWithMemory><S/><AlwaysFailure/><S/></SequenceWithMemory>", "SequenceWithMemory(S, [false])");
+    check("<SequenceWithMemory><S/><AlwaysFailure/><S/></SequenceWithMemory>", "SequenceWithMemory(S, Failure)");
 
     // Parallel の定数の子は結果の数に入るので残す
-    check("<Parallel><AlwaysSuccess/><S/></Parallel>", "Parallel([true], S)");
+    check("<Parallel><AlwaysSuccess/><S/></Parallel>", "Parallel(Success, S)");
   }
 
   // AlwaysSuccess を登録し直したら、組み込みの意味では扱わない
@@ -222,7 +230,7 @@ int main() {
     std::string xml = "<Kodama><Tree id='T'><Sequence><AlwaysSuccess/><AlwaysFailure/></Sequence></Tree></Kodama>";
     ir::Module module = Analyzer(overridden, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
     Optimizer(overridden, blackboard).optimize(module);
-    CHECK(describe(*module.trees.find("T")->second.root) == "Sequence(AlwaysSuccess, [false])");
+    CHECK(describe(*module.trees.find("T")->second.root) == "Sequence(AlwaysSuccess, Failure)");
   }
 
   // SubTree にリテラルを渡すと、呼び出し先の条件が定数になる
@@ -232,14 +240,14 @@ int main() {
         "<Precondition if='enabled'><S/></Precondition></Tree>";
 
     check("<SubTree id='Step' enabled='true'/>", "S", "", step);
-    check("<SubTree id='Step' enabled='false'/>", "[false]", "", step);
-    check("<Sequence><SubTree id='Step' enabled='false'/><S/></Sequence>", "[false]", "", step);
+    check("<SubTree id='Step' enabled='false'/>", "Failure", "", step);
+    check("<Sequence><SubTree id='Step' enabled='false'/><S/></Sequence>", "Failure", "", step);
     check("<SubTree id='Step' enabled='{on}'/>", "Precondition[on](S)", "<Variable name='on' type='bool'/>", step);
 
     const std::string otherwise =
         "<Tree id='Step'><Variable name='enabled' type='bool'/>"
         "<Precondition if='enabled' else='Success'><S/></Precondition></Tree>";
-    check("<SubTree id='Step' enabled='false'/>", "[true]", "", otherwise);
+    check("<SubTree id='Step' enabled='false'/>", "Success", "", otherwise);
 
     const std::string limit =
         "<Tree id='Step'><Variable name='x' type='int'/><Variable name='limit' type='int'/>"
@@ -255,17 +263,17 @@ int main() {
         "</Tree>";
 
     check("<SubTree id='Mode' mode='2'/>", "S", "", modes);
-    check("<SubTree id='Mode' mode='9'/>", "[false]", "", modes);
+    check("<SubTree id='Mode' mode='9'/>", "Failure", "", modes);
     check(
         "<SubTree id='Mode' mode='{m}'/>",
-        "Switch[(m == '1'), (m == '2'), (m == '3')](S, S, S, [false])",
+        "Switch[(m == '1'), (m == '2'), (m == '3')](S, S, S, Failure)",
         "<Variable name='m' type='int'/>",
         modes);
 
     // 定数でない case より前は残し、真の定数の case を default にする
     check(
         "<Switch2 variable='{a}' case_1='1' case_2='2'><S/><S/><AlwaysSuccess/></Switch2>",
-        "Switch[(a == '1'), (a == '2')](S, S, [true])",
+        "Switch[(a == '1'), (a == '2')](S, S, Success)",
         ab);
   }
 
@@ -274,7 +282,7 @@ int main() {
       "<Sequence><Condition if='battery &gt; 0.2'/>"
       "<Sequence><Condition if='!docked'/><SubTree id='Move' enabled='true'/><SubTree id='Move' enabled='false'/></Sequence>"
       "</Sequence>",
-      "Sequence([((battery > 0.2f) && !docked)], S, [false])",
+      "Sequence([((battery > 0.2f) && !docked)], S, Failure)",
       "<Variable name='battery' type='float'/><Variable name='docked' type='bool'/>",
       "<Tree id='Move'><Variable name='enabled' type='bool'/>"
       "<Sequence><Precondition if='enabled'><Inverter><Inverter><S/></Inverter></Inverter></Precondition></Sequence></Tree>");

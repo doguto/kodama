@@ -70,7 +70,7 @@ class NodeOptimizer {
 - **組み立て直し**：`optimize` はノードを受け取り、実行結果の同じ部分木を返す。受け取ったノードをそのまま返すことも、子や別のノードを返すこともある
 - **順序**：各 Optimizer は、先に子を `NodeOptimizer` で組み立て直してから自分を組み立て直す（葉から根へ）。親から見た子はいつも組み立て直し済みなので、1回たどるだけで済む。組み合わせ（定数の畳み込み → `Precondition` が外れる → 親の `Sequence` が平らになる → 隣り合った条件がまとまる）は、子から親へ結果が渡ることで起きる
 - **対象**：Generator が使うのは入口のツリーだけなので、入口のツリーだけを組み立て直す
-- **定数**：`AlwaysSuccess`・`AlwaysFailure` はリテラルの `<Condition>` にし、定数は「条件がリテラルの `ir::Script`」だけで扱う。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない
+- **定数**：定数は `ir::Constant` だけで扱う。`AlwaysSuccess`・`AlwaysFailure` も、条件がリテラルになった `<Condition>` も `ir::Constant` にする。Generator は副作用のない、いつも同じ Status を返す葉にする。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない
 - **ノード名**：残ったノードの名前を使う。まとめた条件は先頭の条件の名前と位置を持つ
 - **IR の共有**：スクリプトの `Code` は `shared_ptr` なので、ほかのノードと共有していれば複製してから畳む
 - **追加**：ノードの種類ごとの変形は `node/<種類>_optimizer.cpp` に書き、結果を変えない理由をヘッダに書く。新しい種類のノードは `NodeOptimizer` で振り分ける
@@ -81,17 +81,17 @@ class NodeOptimizer {
 
 | Optimizer | 組み立て直し | 結果が変わらない理由 |
 | --- | --- | --- |
-| `ActionOptimizer` | `AlwaysSuccess` → `Condition(true)`、`AlwaysFailure` → `Condition(false)` | どちらも副作用がなく、同じ Status を返す純粋な葉 |
-| `ScriptOptimizer` | スクリプト・条件のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x` | 値は Program の評価と同じ規則で計算する。式に副作用はない。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が定数になる |
+| `ActionOptimizer` | `AlwaysSuccess` → `Success`、`AlwaysFailure` → `Failure`（定数） | どちらも副作用がなく、同じ Status を返す純粋な葉 |
+| `ScriptOptimizer` | スクリプト・条件のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x`。条件がリテラルになれば定数 | 値は Program の評価と同じ規則で計算する。式に副作用はない。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が定数になる |
 | `PreconditionOptimizer` | 条件を畳む。`Precondition(true, x)` → `x`、`Precondition(false, x)` → `else` の定数 | 子を実行するかが構築時に決まる |
 | `SwitchOptimizer` | case を畳む。偽の case は子ごと消し、真の case はその子を default にして後ろを消す。case がなくなれば default の子 | case は前から順に評価され、最初に真の case の子を選ぶ |
 | `DecoratorOptimizer` | `Repeat(1)`・`Retry(1)`・`Delay(<=0)` → 子 | 子を1回実行してその結果を返す |
-| | `Timeout(<=0)` → `false` | 子を実行せずに Failure を返す |
+| | `Timeout(<=0)` → `Failure` | 子を実行せずに Failure を返す |
 | | `Inverter(Inverter(x))` → `x`、`Inverter(ForceSuccess(x))` → `ForceFailure(x)` など | `Inverter`・`ForceSuccess`・`ForceFailure` は Success / Failure の付け替えで、合成も付け替えになる |
-| | `Inverter(Condition(c))` → `Condition(!c)`、`ForceSuccess(Condition)` → `true` | `Condition` は副作用がなく Running を返さない |
+| | `Inverter(Condition(c))` → `Condition(!c)`、`ForceSuccess(Condition)` → `Success`、`Inverter(Success)` → `Failure` | `Condition`・定数は副作用がなく Running を返さない |
 | `ControlOptimizer` | 1. `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback`・Reactive 系の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が同じ |
 | | 2. `Sequence` 系・`Fallback` 系から続行の定数を消し、止める定数より後ろを消す。子がなくなれば続行の定数 | 続行の定数は何もしない子で、止める定数より後ろの子には届かない。止める定数は `SequenceWithMemory` の再開位置になるので残す |
-| | 3. 隣り合う `Condition` を `&&`（`Sequence` 系）/ `\|\|`（`Fallback` 系）でまとめる | 条件は副作用がなく、`&&`・`\|\|` は短絡評価 |
+| | 3. 隣り合う `Condition` を `&&`（`Sequence` 系）/ `\|\|`（`Fallback` 系）でまとめる。止める定数の前の `Condition` は消す | 条件は副作用がなく、`&&`・`\|\|` は短絡評価。止める定数の前の条件は、真でも偽でも結果が止める定数と同じ |
 | | 4. 子が1つの `Sequence` 系・`Fallback` 系 → 子。`Parallel` / `ParallelAll` は閾値が成功・失敗とも 1 のときだけ | 子の結果をそのまま返す |
 | `SlotLayoutOptimizer` | `Blackboard` にまだないキーを、アラインメントの大きい型から1つの領域に並べる | Generator が確保する場所が変わるだけ |
 
@@ -117,7 +117,7 @@ class NodeOptimizer {
 </Tree>
 ```
 
-`Main` は `Sequence(Condition(battery > 0.2 && !docked), MoveTo, Condition(false))` になる（展開直後の 14 ノード → 4 ノード）。
+`Main` は `Sequence(Condition(battery > 0.2 && !docked), MoveTo, Failure)` になる（展開直後の 14 ノード → 4 ノード）。
 
 ## 行わない書き換え
 

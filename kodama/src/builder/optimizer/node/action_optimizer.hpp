@@ -6,7 +6,7 @@
 
 namespace kodama::builder {
 
-// 登録されたノード。組み込みの AlwaysSuccess / AlwaysFailure は、同じ Status を返す定数の <Condition> にする
+// 登録されたノード。組み込みの AlwaysSuccess / AlwaysFailure は、同じ Status を返す定数にする
 // （副作用がなく、いつも同じ Status を返す純粋な葉なので）。ユーザーが同じ名前で登録し直したものはそのまま
 class ActionOptimizer {
  public:

@@ -10,7 +10,7 @@ namespace kodama::builder {
 //   Repeat(1) / Retry(1) / Delay(<=0) → 子（子を1回だけ、待たずに実行して、その結果を返す）
 //   Timeout(<=0) → Failure の定数（子を実行せずに Failure を返す）
 //   Inverter / ForceSuccess / ForceFailure の連なり → 1つ（合成も Success / Failure の付け替え。恒等なら両方外す）
-//   Inverter(Condition(c)) → Condition(!c)、ForceSuccess(Condition(c)) → Success の定数
+//   Inverter(Condition(c)) → Condition(!c)、ForceSuccess(Condition(c)) → Success の定数、Inverter(定数) → 定数
 //     （<Condition> は副作用がなく、Running を返さない）
 class DecoratorOptimizer {
  public:

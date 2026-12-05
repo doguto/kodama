@@ -11,6 +11,7 @@
 
 #include "kodama/blackboard/slot.hpp"
 #include "kodama/core/location.hpp"
+#include "kodama/core/status.hpp"
 #include "kodama/detail/tree/kind.hpp"
 #include "script/ast.hpp"
 #include "script/check.hpp"
@@ -52,6 +53,14 @@ class Script final : public Node {
   std::shared_ptr<script::Code> code;
 };
 
+// いつも status を返す、副作用のない葉。Optimizer だけが作り、定数はこの形だけで表す
+class Constant final : public Node {
+ public:
+  void accept(Visitor& visitor) override;
+
+  Status status = Status::Success;
+};
+
 class Decorator final : public Node {
  public:
   void accept(Visitor& visitor) override;
@@ -91,6 +100,7 @@ class Visitor {
   virtual ~Visitor() = default;
   virtual void visit(Action& node) = 0;
   virtual void visit(Script& node) = 0;
+  virtual void visit(Constant& node) = 0;
   virtual void visit(Decorator& node) = 0;
   virtual void visit(Control& node) = 0;
 };
@@ -109,6 +119,7 @@ const T* as(const Node& node) {
 
 inline void Action::accept(Visitor& visitor) { visitor.visit(*this); }
 inline void Script::accept(Visitor& visitor) { visitor.visit(*this); }
+inline void Constant::accept(Visitor& visitor) { visitor.visit(*this); }
 inline void Decorator::accept(Visitor& visitor) { visitor.visit(*this); }
 inline void Control::accept(Visitor& visitor) { visitor.visit(*this); }
 

@@ -31,6 +31,8 @@ struct NodeSchema {
   // 同じ名前で登録し直すと消える
   std::optional<Status> constant;
 
+  bool has_no_effect() const { return constant.has_value(); }
+
   const Port* port(std::string_view name) const {
     for (auto& port : ports)
       if (port.name == name) return &port;
@@ -51,8 +53,8 @@ class NodeCatalog {
   // 登録済みの id を、いつも status を返す副作用のない葉として扱う
   void mark_constant(const std::string& id, Status status) { schemas_.at(id).constant = status; }
 
-  const NodeSchema* find(std::string_view id) const {
-    auto found = schemas_.find(std::string(id));
+  const NodeSchema* find(const std::string_view id) const {
+    const auto found = schemas_.find(std::string(id));
     return found == schemas_.end() ? nullptr : &found->second;
   }
 
