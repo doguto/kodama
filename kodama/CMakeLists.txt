@@ -11,39 +11,40 @@ find_package(Threads REQUIRED)
 
 add_library(kodama
   src/blackboard/blackboard.cpp
-  src/compiler/analyzer/analyzer.cpp
-  src/compiler/analyzer/control_specification.cpp
-  src/compiler/analyzer/diagnostics.cpp
-  src/compiler/analyzer/key_type.cpp
-  src/compiler/analyzer/node/control_analyzer.cpp
-  src/compiler/analyzer/node/decorator_analyzer.cpp
-  src/compiler/analyzer/node/precondition_analyzer.cpp
-  src/compiler/analyzer/node/registered_node_analyzer.cpp
-  src/compiler/analyzer/node/script_analyzer.cpp
-  src/compiler/analyzer/node/subtree_analyzer.cpp
-  src/compiler/analyzer/node/switch_analyzer.cpp
-  src/compiler/analyzer/node_analyzer.cpp
-  src/compiler/analyzer/node_copier.cpp
-  src/compiler/analyzer/scope.cpp
-  src/compiler/analyzer/script_builder.cpp
-  src/compiler/analyzer/script_literal.cpp
-  src/compiler/analyzer/signature_builder.cpp
-  src/compiler/analyzer/tree_analyzer.cpp
-  src/compiler/analyzer/variable_analyzer.cpp
-  src/compiler/catalog.cpp
-  src/compiler/generator/generator.cpp
-  src/compiler/generator/layout.cpp
-  src/compiler/optimizer/condition_helper.cpp
-  src/compiler/optimizer/node/action_optimizer.cpp
-  src/compiler/optimizer/node/control_optimizer.cpp
-  src/compiler/optimizer/node/decorator_optimizer.cpp
-  src/compiler/optimizer/node/precondition_optimizer.cpp
-  src/compiler/optimizer/node/script_optimizer.cpp
-  src/compiler/optimizer/node/switch_optimizer.cpp
-  src/compiler/optimizer/node_optimizer.cpp
-  src/compiler/optimizer/optimizer.cpp
-  src/compiler/optimizer/slot_layout_optimizer.cpp
-  src/compiler/optimizer/tree_optimizer.cpp
+  src/builder/analyzer/analyzer.cpp
+  src/builder/analyzer/control_specification.cpp
+  src/builder/analyzer/diagnostics.cpp
+  src/builder/analyzer/key_type.cpp
+  src/builder/analyzer/node/control_analyzer.cpp
+  src/builder/analyzer/node/decorator_analyzer.cpp
+  src/builder/analyzer/node/precondition_analyzer.cpp
+  src/builder/analyzer/node/registered_node_analyzer.cpp
+  src/builder/analyzer/node/script_analyzer.cpp
+  src/builder/analyzer/node/subtree_analyzer.cpp
+  src/builder/analyzer/node/switch_analyzer.cpp
+  src/builder/analyzer/node_analyzer.cpp
+  src/builder/analyzer/node_copier.cpp
+  src/builder/analyzer/scope.cpp
+  src/builder/analyzer/script_builder.cpp
+  src/builder/analyzer/script_literal.cpp
+  src/builder/analyzer/signature_builder.cpp
+  src/builder/analyzer/tree_analyzer.cpp
+  src/builder/analyzer/variable_analyzer.cpp
+  src/builder/catalog.cpp
+  src/builder/generator/generator.cpp
+  src/builder/generator/layout.cpp
+  src/builder/optimizer/condition_helper.cpp
+  src/builder/optimizer/node/action_optimizer.cpp
+  src/builder/optimizer/node/control_optimizer.cpp
+  src/builder/optimizer/node/decorator_optimizer.cpp
+  src/builder/optimizer/node/precondition_optimizer.cpp
+  src/builder/optimizer/node/script_optimizer.cpp
+  src/builder/optimizer/node/switch_optimizer.cpp
+  src/builder/optimizer/node_optimizer.cpp
+  src/builder/optimizer/optimizer.cpp
+  src/builder/optimizer/slot_layout_optimizer.cpp
+  src/builder/optimizer/tree_optimizer.cpp
+  src/builder/tree_builder.cpp
   src/node/builtin.cpp
   src/runtime/executor.cpp
   src/runtime/inbox.cpp
@@ -56,7 +57,6 @@ add_library(kodama
   src/script/program.cpp
   src/tree.cpp
   src/tree/kind.cpp
-  src/tree_builder.cpp
   src/xml/xml.cpp
 )
 add_library(kodama::kodama ALIAS kodama)

@@ -1,5 +1,5 @@
 #pragma once
-#include "compiler/catalog.hpp"
+#include "builder/catalog.hpp"
 
 namespace kodama {
 

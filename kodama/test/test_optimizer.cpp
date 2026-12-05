@@ -3,8 +3,8 @@
 #include <cstdio>
 #include <string>
 
-#include "compiler/analyzer/analyzer.hpp"
-#include "compiler/optimizer/optimizer.hpp"
+#include "builder/analyzer/analyzer.hpp"
+#include "builder/optimizer/optimizer.hpp"
 #include "helpers.hpp"
 #include "node/builtin.hpp"
 #include "script/fold.hpp"

@@ -3,7 +3,7 @@
 #include <fstream>
 #include <sstream>
 
-#include "compiler/analyzer/analyzer.hpp"
+#include "builder/analyzer/analyzer.hpp"
 #include "node/builtin.hpp"
 
 int main(int argument_count, char** arguments) {

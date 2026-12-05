@@ -37,7 +37,7 @@ flowchart LR
 Analyzer と同じく、モジュール → ツリー → ノード → ノードの種類ごと、と分ける。
 
 ```
-src/compiler/optimizer/
+src/builder/optimizer/
   optimizer.*                入口。入口のツリーを TreeOptimizer に渡す
   tree_optimizer.*           ツリー1本。木を NodeOptimizer で組み立て直し、スロットを SlotLayoutOptimizer で並べる
   node_optimizer.*           ノードを種類ごとの Optimizer に振り分ける
@@ -78,7 +78,7 @@ class NodeOptimizer {
 
 ## ノードごとの組み立て直し
 
-詳しい説明は `src/compiler/optimizer/node/` の各ヘッダ。
+詳しい説明は `src/builder/optimizer/node/` の各ヘッダ。
 
 | Optimizer | 組み立て直し | 結果が変わらない理由 |
 | --- | --- | --- |

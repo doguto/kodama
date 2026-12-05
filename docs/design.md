@@ -89,11 +89,12 @@ flowchart BT
 | `detail/tree/definition.hpp` | `TreeDefinition`：平らにしたツリーと、構築時の解析結果。作ったあとは変わらない |
 | `tree_builder.hpp` | `TreeBuilder`：葉の登録と、定義ファイルから `Tree` を作る入口 |
 | `src/xml/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
-| `src/compiler/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
-| `src/compiler/catalog.hpp` | 登録された種別 → 生成関数とポートの一覧の `NodeCatalog` |
-| `src/compiler/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
-| `src/compiler/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み・条件の結合）と、スロットの配置。詳細は [optimazation.md](optimazation.md) |
-| `src/compiler/generator/` | 平坦化、スロットの確保、葉の生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値、ストランドの割り当て） |
+| `src/builder/tree_builder.cpp` | `TreeBuilder` の実装。XML の読み込み → Analyzer → Optimizer → Generator の順に呼ぶ |
+| `src/builder/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
+| `src/builder/catalog.hpp` | 登録された種別 → 生成関数とポートの一覧の `NodeCatalog` |
+| `src/builder/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
+| `src/builder/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み・条件の結合）と、スロットの配置。詳細は [optimazation.md](optimazation.md) |
+| `src/builder/generator/` | 平坦化、スロットの確保、葉の生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値、ストランドの割り当て） |
 | `src/node/builtin.hpp` | 登録不要の葉（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`） |
 | `src/script/ast.hpp` | 式言語の AST（位置付き）と型 |
 | `src/script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
