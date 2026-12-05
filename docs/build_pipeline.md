@@ -14,7 +14,7 @@ flowchart TD
 | --- | --- | --- |
 | XmlParser | テキスト → `xml::Element` | XML の構文解析のみ |
 | KodamaAnalyzer | `xml::Element` → `ir::Module` | 構文・構造の検査、SubTree の展開、組み込みノードの書き換え、スクリプトの構文解析、型推論と型検査 |
-| KodamaOptimizer | `ir::Module` → `ir::Module` | 最適化パスの適用（[optimazation.md](optimazation.md)） |
+| KodamaOptimizer | `ir::Module` → `ir::Module` | 実行結果を変えない最適化（[optimazation.md](optimazation.md)） |
 | KodamaGenerator | `ir::Module` → `Tree` | 平坦化と strand 配置、葉の生成、スクリプトのコンパイル |
 
 - エラーはすべて `kodama::Error` で、どの段階でも `file:line:column` を付ける
@@ -139,7 +139,7 @@ struct Tree {
   Signature signature;
   KeyTypeTable keys;                             // 展開後のすべてのキーの C++ の型
   script::Environment environment;
-  std::vector<std::pair<std::string, const SlotType*>> slot_layout;  // スロット配置のパスが設定する
+  std::vector<std::pair<std::string, const SlotType*>> slot_layout;  // SlotLayoutOptimizer が設定する
 };
 
 struct Module {
@@ -196,25 +196,21 @@ struct Module {
 
 ## KodamaOptimizer
 
-`ir::Module` を書き換えるパスを順に適用する。どのパスも外してよく、外しても実行結果は変わらない。Optimizer は誤りを報告しない。何を最適化するか、なぜ結果が変わらないかは [optimazation.md](optimazation.md)。
+`ir::Module` を、実行結果を変えずに速く動く形にする。Optimizer は誤りを報告しない。何を最適化するか、なぜ結果が変わらないかは [optimazation.md](optimazation.md)。`TreeBuilder::set_optimization(false)` のときは Optimizer を実行しない。
 
 ```cpp
-class Pass {
- public:
-  virtual ~Pass() = default;
-  virtual void run(ir::Module& module) = 0;
-};
+Optimizer(catalog, blackboard).optimize(module);
 ```
 
-Optimizer は `std::vector<std::unique_ptr<Pass>>` を順に実行する。各パスは `ir::Module` をその場で書き換える。パスが必要とする情報はコンストラクタで受け取る。`TreeBuilder::set_optimization(false)` のときは Optimizer を実行しない。
+Analyzer と同じく、`Optimizer` → `TreeOptimizer` → `NodeOptimizer` → ノードの種類ごとの Optimizer（`node/`）と分ける。対象は入口のツリーだけ。`TreeOptimizer` はツリー1本に次の 2 つを行う。
 
-### 1. 木の書き換え（`TreeRewriter`）
+### 1. 木の組み立て直し（`NodeOptimizer`）
 
-入口のツリーに、書き換え規則（`Rule`）を葉から根へ、各ノードで当てはまらなくなるまで適用する。規則は1つのノードとその子だけを見て、結果を変えずに木を小さくする（入れ子の平坦化、不要なデコレータの除去、定数の畳み込み、条件の結合など）。規則の一覧は `rules::standard_rules()`。
+ノードを種類ごとの Optimizer に振り分け、葉から根へ組み立て直す。各 Optimizer は子を組み立て直してから、自分を結果の同じ部分木に置き換える（入れ子の平坦化、不要なデコレータの除去、定数の畳み込み、条件の結合など）。
 
-### 2. スロット配置（`SlotLayout`）
+### 2. スロット配置（`SlotLayoutOptimizer`）
 
-型の確定したキーに、連続した領域の中の位置を割り当てる。Generator はこの配置に従って、スロットを一括で確保する。`Blackboard` にすでにあるキーは対象から外し、既存のスロットを使う。このパスを外した場合、Generator はスロットを 1 つずつ確保する。
+型の確定したキーに、連続した領域の中の位置を割り当てる。Generator はこの配置に従って、スロットを一括で確保する。`Blackboard` にすでにあるキーは対象から外し、既存のスロットを使う。配置がない場合、Generator はスロットを 1 つずつ確保する。
 
 ## KodamaGenerator
 

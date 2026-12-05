@@ -6,12 +6,15 @@ kodama は XML から木を作るときに、中間表現（`ir::Module`）に�
 
 ```mermaid
 flowchart LR
-  a[Analyzer] -- ir::Module --> r["TreeRewriter<br/>木の書き換え規則"] --> s["SlotLayout<br/>スロットの配置"] -- ir::Module --> g[Generator]
+  a[Analyzer] -- ir::Module --> o["Optimizer<br/>入口のツリー"] --> t[TreeOptimizer]
+  t --> n["NodeOptimizer<br/>木の組み立て直し"]
+  t --> s["SlotLayoutOptimizer<br/>スロットの配置"]
+  o -- ir::Module --> g[Generator]
 ```
 
 - 最適化は既定で有効。`TreeBuilder::set_optimization(false)` で止められる
-- どのパス・規則も外してよく、外しても実行結果は変わらない
-- SubTree は Analyzer が展開するので、展開した木には入れ子や不要なノードができる。木の書き換え規則はこれを取り除く
+- どの組み立て直しも外してよく、外しても実行結果は変わらない
+- SubTree は Analyzer が展開するので、展開した木には入れ子や不要なノードができる。NodeOptimizer はこれを取り除く
 
 ## 「実行結果を変えない」の範囲
 
@@ -31,54 +34,67 @@ flowchart LR
 
 ## 構成
 
+Analyzer と同じく、モジュール → ツリー → ノード → ノードの種類ごと、と分ける。
+
 ```
 src/compiler/optimizer/
-  optimizer.hpp        Pass と、パスを順に実行する Optimizer
-  slot_layout.*        パス: スロットの配置
-  tree_rewriter.*      パス: 木の書き換え。Rule の一覧を受け取って適用する
-  rules/
-    rules.hpp          規則の宣言と、規則ごとの「結果を変えない理由」。standard_rules()
-    rule_helper.*      規則が共通で使う問い合わせ（as<T>・定数の葉か・条件か）と、ノードの作成
-    <規則名>.cpp        規則ごとの実装
-src/script/fold.*      スクリプトの定数の畳み込み（Program と同じ規則で評価する）
+  optimizer.*                入口。入口のツリーを TreeOptimizer に渡す
+  tree_optimizer.*           ツリー1本。木を NodeOptimizer で組み立て直し、スロットを SlotLayoutOptimizer で並べる
+  node_optimizer.*           ノードを種類ごとの Optimizer に振り分ける
+  node/
+    action_optimizer.*       登録されたノード
+    script_optimizer.*       <Script> / <Condition>
+    decorator_optimizer.*    Precondition 以外のデコレータ
+    precondition_optimizer.* Precondition
+    control_optimizer.*      Switch 以外の制御ノード
+    switch_optimizer.*       Switch
+  slot_layout_optimizer.*    スロットの配置
+  condition_helper.*         定数・条件の問い合わせと作成
+src/script/fold.*            スクリプトの定数の畳み込み（Program と同じ規則で評価する）
 ```
 
 ```cpp
-// 1つの書き換え規則
-class Rule {
+class Optimizer {
  public:
-  virtual ~Rule() = default;
+  Optimizer(const NodeCatalog& catalog, const Blackboard& blackboard);
+  void optimize(ir::Module& module) const;
+};
 
-  // node を書き換えたら true。呼ばれた時点で node の子孫は書き換え済み
-  virtual bool apply(std::unique_ptr<ir::Node>& node) = 0;
+// node/ の各 Optimizer も同じ形
+class NodeOptimizer {
+ public:
+  explicit NodeOptimizer(const NodeCatalog& catalog);
+  std::unique_ptr<ir::Node> rebuild(std::unique_ptr<ir::Node> node) const;
 };
 ```
 
-- **パスと規則**：`Pass` は `ir::Module` 全体を見る処理（スロットの配置など）、`Rule` は1つのノードとその子だけを見る局所的な書き換え
-- **適用の順序**：`TreeRewriter` は入口のツリーを葉から根へ（後順で）たどり、各ノードで、どの規則も当てはまらなくなるまで規則を順に適用する。親を見るときには子がもう簡約されているので、規則は「子は簡約済み」として書ける。規則どうしの組み合わせ（定数の畳み込み → `Precondition` が外れる → 親の `Sequence` が平らになる → 隣り合った条件がまとまる）は、この繰り返しで起きる
-- **停止性**：どの規則も木を小さくする（ノードを減らすか、スクリプトの式を短くする）
-- **対象**：Generator が使うのは入口のツリーだけなので、入口のツリーだけを書き換える
-- **定数の葉**：`AlwaysSuccess`・`AlwaysFailure` はリテラルの `<Condition>` に置き換え、規則は定数を「条件がリテラルの `ir::Script`」だけで扱う。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない
-- **ノード名**：書き換えで残ったノードの名前を使う。まとめた条件は先頭の条件の名前と位置を持つ
-- **IR の共有**：スクリプトの `Code` は `shared_ptr` なので、ほかのノードと共有していれば複製してから書き換える
-- **規則の追加**：`rules/rules.hpp` に `Rule` を継承したクラスを宣言して結果を変えない理由を書き、`rules/<規則名>.cpp` に実装し、`standard_rules()` に加える。`apply` は当てはまらなければ何もせず `false` を返す
+- **組み立て直し**：`rebuild` はノードを受け取り、実行結果の同じ部分木を返す。受け取ったノードをそのまま返すことも、子や別のノードを返すこともある
+- **順序**：各 Optimizer は、先に子を `NodeOptimizer` で組み立て直してから自分を組み立て直す（葉から根へ）。親から見た子はいつも組み立て直し済みなので、1回たどるだけで済む。組み合わせ（定数の畳み込み → `Precondition` が外れる → 親の `Sequence` が平らになる → 隣り合った条件がまとまる）は、子から親へ結果が渡ることで起きる
+- **対象**：Generator が使うのは入口のツリーだけなので、入口のツリーだけを組み立て直す
+- **定数**：`AlwaysSuccess`・`AlwaysFailure` はリテラルの `<Condition>` にし、定数は「条件がリテラルの `ir::Script`」だけで扱う。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない
+- **ノード名**：残ったノードの名前を使う。まとめた条件は先頭の条件の名前と位置を持つ
+- **IR の共有**：スクリプトの `Code` は `shared_ptr` なので、ほかのノードと共有していれば複製してから畳む
+- **追加**：ノードの種類ごとの変形は `node/<種類>_optimizer.cpp` に書き、結果を変えない理由をヘッダに書く。新しい種類のノードは `NodeOptimizer` で振り分ける
 
-## 規則一覧
+## ノードごとの組み立て直し
 
-`standard_rules()` の順に並べる。詳しい説明は `src/compiler/optimizer/rules/rules.hpp`。
+詳しい説明は `src/compiler/optimizer/node/` の各ヘッダ。
 
-| 規則 | 書き換え | 結果が変わらない理由 |
+| Optimizer | 組み立て直し | 結果が変わらない理由 |
 | --- | --- | --- |
-| `CanonicalizeConstantLeaves` | `AlwaysSuccess` → `Condition(true)`、`AlwaysFailure` → `Condition(false)` | どちらも副作用がなく、同じ Status を返す純粋な葉 |
-| `FoldScriptConstants` | スクリプト・条件・`Precondition`・`Switch` の case のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x` | 値は Program の評価と同じ規則で計算する。式に副作用はない。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が定数になる |
-| `FoldConstantBranches` | `Precondition(true, x)` → `x`、`Precondition(false, x)` → `else` の定数。`Switch` の定数の case を畳む。`Timeout(<=0)` → `false` | 子を実行するかが構築時に決まる。`Timeout(<=0)` は子を実行せずに Failure を返す |
-| `RemoveTransparentDecorators` | `Repeat(1)`・`Retry(1)`・`Delay(<=0)` → 子 | 子を1回実行してその結果を返す |
-| `FuseStatusDecorators` | `Inverter(Inverter(x))` → `x`、`Inverter(ForceSuccess(x))` → `ForceFailure(x)` など | `Inverter`・`ForceSuccess`・`ForceFailure` は Success / Failure の付け替えで、合成も付け替えになる |
-| `FoldDecoratorIntoCondition` | `Inverter(Condition(c))` → `Condition(!c)`、`ForceSuccess(Condition)` → `true` | `Condition` は副作用がなく Running を返さない |
-| `PruneConstantChildren` | `Sequence` 系・`Fallback` 系から続行の定数を消し、止める定数より後ろを消す | 続行の定数は何もしない子で、止める定数より後ろの子には届かない。止める定数は `SequenceWithMemory` の再開位置になるので残す |
-| `FlattenNestedControls` | `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback`・Reactive 系の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が同じ |
-| `MergeConditions` | 隣り合う `Condition` を `&&`（`Sequence` 系）/ `\|\|`（`Fallback` 系）でまとめる | 条件は副作用がなく、`&&`・`\|\|` は短絡評価 |
-| `CollapseSingleChild` | 子が1つの `Sequence` 系・`Fallback` 系 → 子。`Parallel` / `ParallelAll` は閾値が成功・失敗とも 1 のときだけ | 子の結果をそのまま返す |
+| `ActionOptimizer` | `AlwaysSuccess` → `Condition(true)`、`AlwaysFailure` → `Condition(false)` | どちらも副作用がなく、同じ Status を返す純粋な葉 |
+| `ScriptOptimizer` | スクリプト・条件のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x` | 値は Program の評価と同じ規則で計算する。式に副作用はない。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が定数になる |
+| `PreconditionOptimizer` | 条件を畳む。`Precondition(true, x)` → `x`、`Precondition(false, x)` → `else` の定数 | 子を実行するかが構築時に決まる |
+| `SwitchOptimizer` | case を畳む。偽の case は子ごと消し、真の case はその子を default にして後ろを消す。case がなくなれば default の子 | case は前から順に評価され、最初に真の case の子を選ぶ |
+| `DecoratorOptimizer` | `Repeat(1)`・`Retry(1)`・`Delay(<=0)` → 子 | 子を1回実行してその結果を返す |
+| | `Timeout(<=0)` → `false` | 子を実行せずに Failure を返す |
+| | `Inverter(Inverter(x))` → `x`、`Inverter(ForceSuccess(x))` → `ForceFailure(x)` など | `Inverter`・`ForceSuccess`・`ForceFailure` は Success / Failure の付け替えで、合成も付け替えになる |
+| | `Inverter(Condition(c))` → `Condition(!c)`、`ForceSuccess(Condition)` → `true` | `Condition` は副作用がなく Running を返さない |
+| `ControlOptimizer` | 1. `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback`・Reactive 系の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が同じ |
+| | 2. `Sequence` 系・`Fallback` 系から続行の定数を消し、止める定数より後ろを消す。子がなくなれば続行の定数 | 続行の定数は何もしない子で、止める定数より後ろの子には届かない。止める定数は `SequenceWithMemory` の再開位置になるので残す |
+| | 3. 隣り合う `Condition` を `&&`（`Sequence` 系）/ `\|\|`（`Fallback` 系）でまとめる | 条件は副作用がなく、`&&`・`\|\|` は短絡評価 |
+| | 4. 子が1つの `Sequence` 系・`Fallback` 系 → 子。`Parallel` / `ParallelAll` は閾値が成功・失敗とも 1 のときだけ | 子の結果をそのまま返す |
+| `SlotLayoutOptimizer` | `Blackboard` にまだないキーを、アラインメントの大きい型から1つの領域に並べる | Generator が確保する場所が変わるだけ |
 
 例：SubTree の引数で動作を切り替えるツリー
 
@@ -125,7 +141,7 @@ class Rule {
 | --- | --- | --- |
 | Blackboard の静的型推論 | Analyzer（[build_pipeline.md](build_pipeline.md)） | 変数を読むときの型検査・キャストがない。型の誤りを構築時に出す |
 | Blackboard の変数への直接参照 | Generator | `In<T>` / `Out<T>`・スクリプトはスロットへのポインタを持ち、実行時に名前で引かない |
-| スロットの一括確保 | Optimizer の `SlotLayout` | 入口のツリーのキーを1つの領域にまとめて確保する |
+| スロットの一括確保 | `SlotLayoutOptimizer` | 入口のツリーのキーを1つの領域にまとめて確保する |
 | 平坦化・実行中の経路からの再開・Reactive の差分評価・純粋な葉のメモ | Generator・実行系（[design.md](design.md)） | ノード1個あたりの固定費と、Running 中の深さによるコストをなくす |
 
 ## 性能
@@ -147,10 +163,10 @@ class Rule {
 
 - 効くのは「一瞬で終わる部分」を初めて評価するとき。Running 中の再開は経路の先端から始まるので、深さに関係しない
 - ロボットのツリーは平らに書いてあり、書き換える所がない
-- 構築時間は、66 ノードのツリーで約 10 µs（構築全体の約 6%）増える
+- 構築時間の増加は、66 ノードのツリーで 15 µs 以下（構築全体の 1 割未満）
 
 ## テスト
 
-- `test/test_optimizer.cpp`：規則ごとに、書き換え前の定義と書き換え後の木の形を比べる。書き換えてはいけない形（種類の違う入れ子、`SequenceWithMemory` の条件など）も含む
+- `test/test_optimizer.cpp`：組み立て直しの種類ごとに、最適化前の定義と最適化後の木の形を比べる。変えてはいけない形（種類の違う入れ子、`SequenceWithMemory` の条件など）も含む
 - `test/test_reference_fuzz.cpp`：ランダムなツリーを、素朴な参照実装と、kodama の最適化なし・ありの両方で実行し、イベントログ（葉の tick / halt と根の Status）が一致することを確かめる。`Condition`・定数の葉・`Precondition`・`Delay(0)` も生成する。生成されたツリーのノードは、最適化で平均約 3 割減る
 - `test/test_executor.cpp`・`test/test_generator.cpp` は、実行系と平坦化そのものを確かめるため、最適化を止めて動かす
