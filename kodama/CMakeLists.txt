@@ -33,20 +33,17 @@ add_library(kodama
   src/compiler/catalog.cpp
   src/compiler/generator/generator.cpp
   src/compiler/generator/layout.cpp
-  src/compiler/optimizer/rules/canonicalize_constant_leaves.cpp
-  src/compiler/optimizer/rules/collapse_single_child.cpp
-  src/compiler/optimizer/rules/flatten_nested_controls.cpp
-  src/compiler/optimizer/rules/fold_constant_branches.cpp
-  src/compiler/optimizer/rules/fold_decorator_into_condition.cpp
-  src/compiler/optimizer/rules/fold_script_constants.cpp
-  src/compiler/optimizer/rules/fuse_status_decorators.cpp
-  src/compiler/optimizer/rules/merge_conditions.cpp
-  src/compiler/optimizer/rules/prune_constant_children.cpp
-  src/compiler/optimizer/rules/remove_transparent_decorators.cpp
-  src/compiler/optimizer/rules/rule_helper.cpp
-  src/compiler/optimizer/rules/standard_rules.cpp
-  src/compiler/optimizer/slot_layout.cpp
-  src/compiler/optimizer/tree_rewriter.cpp
+  src/compiler/optimizer/condition_helper.cpp
+  src/compiler/optimizer/node/action_optimizer.cpp
+  src/compiler/optimizer/node/control_optimizer.cpp
+  src/compiler/optimizer/node/decorator_optimizer.cpp
+  src/compiler/optimizer/node/precondition_optimizer.cpp
+  src/compiler/optimizer/node/script_optimizer.cpp
+  src/compiler/optimizer/node/switch_optimizer.cpp
+  src/compiler/optimizer/node_optimizer.cpp
+  src/compiler/optimizer/optimizer.cpp
+  src/compiler/optimizer/slot_layout_optimizer.cpp
+  src/compiler/optimizer/tree_optimizer.cpp
   src/node/builtin.cpp
   src/runtime/executor.cpp
   src/runtime/inbox.cpp

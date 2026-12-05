@@ -1,17 +1,15 @@
-#include "compiler/optimizer/rules/rule_helper.hpp"
+#include "compiler/optimizer/condition_helper.hpp"
 
 #include <utility>
 
 #include "script/fold.hpp"
 
-namespace kodama::rules {
+namespace kodama::optimizer {
 
-ir::Script* as_condition(ir::Node& node) {
-  auto* script = as<ir::Script>(node);
+const ir::Script* as_condition(const ir::Node& node) {
+  auto* script = ir::as<ir::Script>(node);
   return script && script->code->is_condition ? script : nullptr;
 }
-
-const ir::Script* as_condition(const ir::Node& node) { return as_condition(const_cast<ir::Node&>(node)); }
 
 std::optional<Status> constant_status(const ir::Node& node) {
   const ir::Script* condition = as_condition(node);
@@ -24,6 +22,8 @@ std::optional<Status> constant_status(const ir::Node& node) {
 }
 
 std::unique_ptr<ir::Node> make_condition(script::Expression condition, const ir::Node& origin) {
+  script::fold_constants(condition);
+
   auto code = std::make_shared<script::Code>();
   code->file = origin.location.file ? *origin.location.file : std::string();
   code->is_condition = true;
@@ -44,4 +44,9 @@ std::unique_ptr<ir::Node> make_constant(Status status, const ir::Node& origin) {
   return make_condition(std::move(literal), origin);
 }
 
-}  // namespace kodama::rules
+void fold_constants(std::shared_ptr<script::Code>& code) {
+  if (code.use_count() != 1) code = std::make_shared<script::Code>(*code);
+  script::fold_constants(*code);
+}
+
+}  // namespace kodama::optimizer

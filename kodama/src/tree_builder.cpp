@@ -6,9 +6,6 @@
 #include "compiler/analyzer/analyzer.hpp"
 #include "compiler/generator/generator.hpp"
 #include "compiler/optimizer/optimizer.hpp"
-#include "compiler/optimizer/rules/rules.hpp"
-#include "compiler/optimizer/slot_layout.hpp"
-#include "compiler/optimizer/tree_rewriter.hpp"
 #include "node/builtin.hpp"
 #include "xml/xml.hpp"
 
@@ -53,10 +50,7 @@ std::unique_ptr<Tree> TreeBuilder::build_from_text(
   ir::Module module = analyzer.analyze(root, id);
 
   if (optimization_) {
-    Optimizer optimizer;
-    optimizer.add(std::make_unique<TreeRewriter>(rules::standard_rules(*catalog_)));
-    optimizer.add(std::make_unique<SlotLayout>(*blackboard));
-    optimizer.run(module);
+    Optimizer(*catalog_, *blackboard).optimize(module);
   }
 
   return Generator(*catalog_).generate(module, std::move(blackboard));

@@ -1,11 +1,10 @@
-// 最適化（木の書き換え規則とスクリプトの定数の畳み込み）が作る木を確かめる。
-// 書き換えても実行結果が変わらないことは test_reference_fuzz が確かめる
+// 最適化（ノードの組み立て直しとスクリプトの定数の畳み込み）が作る木を確かめる。
+// 最適化しても実行結果が変わらないことは test_reference_fuzz が確かめる
 #include <cstdio>
 #include <string>
 
 #include "compiler/analyzer/analyzer.hpp"
-#include "compiler/optimizer/rules/rules.hpp"
-#include "compiler/optimizer/tree_rewriter.hpp"
+#include "compiler/optimizer/optimizer.hpp"
 #include "helpers.hpp"
 #include "node/builtin.hpp"
 #include "script/fold.hpp"
@@ -87,12 +86,13 @@ int main() {
   add_builtin_nodes(catalog);
   catalog.add<Script>("S");
   catalog.add<IsPositive>("IsPositive");
+  Blackboard blackboard;
 
-  // body を入口のツリー T にして解析し、規則を適用した木を返す。trees はほかのツリー
+  // body を入口のツリー T にして解析し、最適化した木を返す。trees はほかのツリー
   auto optimize = [&](const std::string& body, const std::string& variables = "", const std::string& trees = "") {
     std::string xml = "<Kodama>" + trees + "<Tree id='T'>" + variables + body + "</Tree></Kodama>";
     ir::Module module = Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
-    TreeRewriter(rules::standard_rules(catalog)).run(module);
+    Optimizer(catalog, blackboard).optimize(module);
     return describe(*module.trees.find("T")->second.root);
   };
 
@@ -221,7 +221,7 @@ int main() {
 
     std::string xml = "<Kodama><Tree id='T'><Sequence><AlwaysSuccess/><AlwaysFailure/></Sequence></Tree></Kodama>";
     ir::Module module = Analyzer(overridden, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
-    TreeRewriter(rules::standard_rules(overridden)).run(module);
+    Optimizer(overridden, blackboard).optimize(module);
     CHECK(describe(*module.trees.find("T")->second.root) == "Sequence(AlwaysSuccess, [false])");
   }
 
@@ -321,7 +321,7 @@ int main() {
   {
     std::string xml = "<Kodama><Tree id='A'><Sequence><S/></Sequence></Tree><Tree id='T'><Sequence><S/></Sequence></Tree></Kodama>";
     ir::Module module = Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
-    TreeRewriter(rules::standard_rules(catalog)).run(module);
+    Optimizer(catalog, blackboard).optimize(module);
     CHECK(describe(*module.trees.find("T")->second.root) == "S");
     CHECK(describe(*module.trees.find("A")->second.root) == "Sequence(S)");
   }
