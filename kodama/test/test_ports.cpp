@@ -180,5 +180,27 @@ int main() {
     blackboard->set("x", 2);
   }
 
+  // Blackboard を共有するとき、初期値は最初の build だけが入れ、後の build は上書きしない。
+  // 初期値を入れたことは version に残り、既存のツリーのメモも正しく働く
+  {
+    auto blackboard = std::make_shared<Blackboard>();
+    Fixture fixture;
+    auto first = fixture.build("<ReactiveSequence><Condition if='x &gt; 0'/><S/></ReactiveSequence>", blackboard,
+                               "<Variable name='x' type='int' initial_value='1'/>");
+    fixture.scripts[0]->behavior = [] { return Status::Running; };
+    CHECK(blackboard->find("x")->version != 0);
+    CHECK(first->tick() == Status::Running);
+
+    Fixture other_fixture;
+    auto second = other_fixture.build("<Condition if='x &gt; 0'/>", blackboard, "<Variable name='x' type='int' initial_value='-1'/>");
+    CHECK(blackboard->get<int64_t>("x") == 1);
+    CHECK(first->tick() == Status::Running);
+    CHECK(second->tick() == Status::Success);
+
+    blackboard->set<int64_t>("x", -1);
+    CHECK(first->tick() == Status::Failure);
+    CHECK(fixture.scripts[0]->halts == 1);
+  }
+
   return report();
 }
