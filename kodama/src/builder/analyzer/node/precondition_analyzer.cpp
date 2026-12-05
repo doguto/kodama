@@ -5,7 +5,7 @@
 #include "builder/analyzer/script_builder.hpp"
 #include "kodama/core/status.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 std::unique_ptr<ir::Node> PreconditionAnalyzer::analyze(
     const xml::Element& element, const std::string& name) {
@@ -29,4 +29,4 @@ std::unique_ptr<ir::Node> PreconditionAnalyzer::analyze(
   return out;
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

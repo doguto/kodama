@@ -2,11 +2,11 @@
 
 #include "builder/optimizer/condition_helper.hpp"
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
-std::unique_ptr<ir::Node> ScriptOptimizer::rebuild(std::unique_ptr<ir::Script> node) const {
+std::unique_ptr<ir::Node> ScriptOptimizer::optimize(std::unique_ptr<ir::Script> node) const {
   fold_constants(node->code);
   return node;
 }
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

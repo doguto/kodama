@@ -4,7 +4,7 @@
 
 #include "kodama/core/status.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 void fail(const Location& location, const std::string& message) { throw Error(to_string(location) + ": " + message); }
 
@@ -18,4 +18,4 @@ void allow_attributes(const xml::Element& element, std::initializer_list<std::st
   }
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

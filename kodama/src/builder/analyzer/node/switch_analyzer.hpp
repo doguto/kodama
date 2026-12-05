@@ -6,7 +6,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // <Switch> と <SwitchN>
 class SwitchAnalyzer {
@@ -19,4 +19,4 @@ class SwitchAnalyzer {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

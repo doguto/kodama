@@ -8,7 +8,7 @@
 #include "builder/optimizer/condition_helper.hpp"
 #include "builder/optimizer/node_optimizer.hpp"
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
 namespace {
 
@@ -105,8 +105,8 @@ bool returns_only_child(const ir::Control& control) {
 
 }  // namespace
 
-std::unique_ptr<ir::Node> ControlOptimizer::rebuild(std::unique_ptr<ir::Control> node) const {
-  for (auto& child : node->children) child = NodeOptimizer(catalog_).rebuild(std::move(child));
+std::unique_ptr<ir::Node> ControlOptimizer::optimize(std::unique_ptr<ir::Control> node) const {
+  for (auto& child : node->children) child = NodeOptimizer(catalog_).optimize(std::move(child));
 
   if (is_sequential(node->kind)) {
     flatten_same_kind(node->kind, node->children);
@@ -120,4 +120,4 @@ std::unique_ptr<ir::Node> ControlOptimizer::rebuild(std::unique_ptr<ir::Control>
   return node;
 }
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

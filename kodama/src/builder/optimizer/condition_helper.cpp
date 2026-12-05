@@ -4,7 +4,7 @@
 
 #include "script/fold.hpp"
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
 const ir::Script* as_condition(const ir::Node& node) {
   auto* script = ir::as<ir::Script>(node);
@@ -49,4 +49,4 @@ void fold_constants(std::shared_ptr<script::Code>& code) {
   script::fold_constants(*code);
 }
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

@@ -3,7 +3,7 @@
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/node_analyzer.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 std::unique_ptr<ir::Node> ControlAnalyzer::analyze(
     const xml::Element& element, const ControlSpecification& specification, const std::string& name) {
@@ -20,4 +20,4 @@ std::unique_ptr<ir::Node> ControlAnalyzer::analyze(
   return out;
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

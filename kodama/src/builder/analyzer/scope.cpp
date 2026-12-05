@@ -2,7 +2,7 @@
 
 #include "builder/helper/key_notation_helper.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 std::string Scope::resolve(const std::string& key) const {
   if (is_root_key(key)) return "{" + key + "}";
@@ -18,4 +18,4 @@ std::string Scope::resolve(const std::string& key) const {
   return "{" + prefix + key + "}";
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

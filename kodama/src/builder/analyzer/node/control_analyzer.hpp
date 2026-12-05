@@ -7,7 +7,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // Sequence / Fallback / Parallel など、子を複数持つ組み込みの制御ノード
 class ControlAnalyzer {
@@ -21,4 +21,4 @@ class ControlAnalyzer {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

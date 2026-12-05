@@ -5,7 +5,7 @@
 #include "kodama/detail/tree/kind.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // 組み込みの制御ノード・デコレータの属性の決まり
 struct ControlSpecification {
@@ -33,4 +33,4 @@ struct ControlParameters {
 // 整数パラメータの属性を読む。それ以外の属性（name を除く）はエラー
 ControlParameters read_parameters(const xml::Element& element, const ControlSpecification& specification);
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

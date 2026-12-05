@@ -10,6 +10,7 @@
 
 namespace test {
 using namespace kodama;
+using namespace kodama::builder;
 
 inline int failure_count = 0;
 
@@ -139,7 +140,7 @@ struct Fixture : Collector {
     Collector* previous = Collector::current;
     Collector::current = this;
     try {
-      auto tree = builder.build_from_text(xml, id, std::move(blackboard), "t.xml");
+      auto tree = builder.build(xml, id, std::move(blackboard), "t.xml");
       Collector::current = previous;
       return tree;
     } catch (...) {

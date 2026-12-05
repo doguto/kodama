@@ -5,7 +5,7 @@
 #include "builder/helper/key_notation_helper.hpp"
 #include "builder/type_name.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 using xml::Element;
 
@@ -81,4 +81,4 @@ ir::Ports RegisteredNodeAnalyzer::ports(const Element& element, const NodeSchema
   return out;
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

@@ -11,7 +11,7 @@
 
 #include "kodama/blackboard/slot.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 // エラーメッセージ用の、読める型名
 inline std::string type_name(const SlotType& type) {
@@ -27,4 +27,4 @@ inline std::string type_name(const SlotType& type) {
   return info.name();
 }
 
-}  // namespace kodama
+}  // namespace kodama::builder

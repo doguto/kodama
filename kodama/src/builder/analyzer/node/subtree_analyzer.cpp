@@ -10,7 +10,7 @@
 #include "builder/analyzer/tree_analyzer.hpp"
 #include "builder/helper/key_notation_helper.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 using xml::Element;
 
@@ -135,4 +135,4 @@ void SubTreeAnalyzer::add_root_key(const std::string& key, const ir::Signature::
   }
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

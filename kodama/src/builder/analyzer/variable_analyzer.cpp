@@ -6,7 +6,7 @@
 #include "builder/analyzer/key_type.hpp"
 #include "builder/helper/key_notation_helper.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 using xml::Element;
 
@@ -61,4 +61,4 @@ void VariableAnalyzer::analyze(const Element& element) {
   context_.variables.push_back(std::move(variable));
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

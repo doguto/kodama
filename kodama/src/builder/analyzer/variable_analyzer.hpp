@@ -3,7 +3,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // <Tree> 直下の <Variable name type initial_value>
 class VariableAnalyzer {
@@ -17,4 +17,4 @@ class VariableAnalyzer {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

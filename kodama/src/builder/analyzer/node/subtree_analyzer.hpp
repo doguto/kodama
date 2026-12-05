@@ -6,7 +6,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // <SubTree id>。引数を呼び出し先のシグネチャと照らし合わせ、呼び出し先の展開済みの木を複製して埋め込む。
 // 呼び出し先がまだ解析されていなければ、ここで解析する
@@ -22,4 +22,4 @@ class SubTreeAnalyzer {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

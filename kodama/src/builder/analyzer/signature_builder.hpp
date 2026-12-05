@@ -2,7 +2,7 @@
 #include "builder/analyzer/tree_context.hpp"
 #include "builder/ir.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // キーの使われ方と <Variable> から、ツリーのシグネチャを作る。型の食い違いはここで出す
 class SignatureBuilder {
@@ -16,4 +16,4 @@ class SignatureBuilder {
   const TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

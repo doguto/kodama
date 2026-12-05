@@ -471,7 +471,7 @@ static std::string run_kodama(const Description& description, const Script& scri
   for (int index = 0; index < 4; index++) variables += "<Variable name='k" + std::to_string(index) + "' type='int'/>";
 
   auto tree_pointer =
-      builder.build_from_text("<Kodama><Tree id='T'>" + variables + kodama_xml(description) + "</Tree></Kodama>", "T", blackboard);
+      builder.build("<Kodama><Tree id='T'>" + variables + kodama_xml(description) + "</Tree></Kodama>", "T", blackboard);
   Tree& tree = *tree_pointer;
 
   for (int index = 0; index < script.ticks; index++) {

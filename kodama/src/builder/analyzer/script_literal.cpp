@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 void make_literal(script::Expression& expression, const std::string& text, script::Type type) {
   expression.operation = script::Operation::Literal;
@@ -34,4 +34,4 @@ void make_literal(script::Expression& expression, const std::string& text, scrip
   }
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

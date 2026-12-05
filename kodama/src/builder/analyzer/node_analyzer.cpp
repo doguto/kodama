@@ -10,7 +10,7 @@
 #include "builder/analyzer/node/subtree_analyzer.hpp"
 #include "builder/analyzer/node/switch_analyzer.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 using xml::Element;
 
@@ -36,4 +36,4 @@ std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
   return RegisteredNodeAnalyzer(context_).analyze(element, name);
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

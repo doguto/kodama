@@ -3,7 +3,7 @@
 
 #include "builder/ir.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 // 定義ファイルでのキーの書き方。"{key}" はキー、それ以外はリテラル。
 // "@key" は根に求めるキーで、SubTree の引数にだけ書ける
@@ -23,4 +23,4 @@ inline bool is_root_key(const std::string& key) { return !key.empty() && key[0] 
 
 inline std::string strip_root_mark(const std::string& key) { return is_root_key(key) ? key.substr(1) : key; }
 
-}  // namespace kodama
+}  // namespace kodama::builder

@@ -7,7 +7,7 @@
 #include "builder/analyzer/key_usage.hpp"
 #include "builder/ir.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // ツリー1本を解析するあいだ、各 Analyzer が共有するもの
 struct TreeContext {
@@ -27,4 +27,4 @@ struct TreeContext {
   std::vector<ir::Variable> inlined_variables;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

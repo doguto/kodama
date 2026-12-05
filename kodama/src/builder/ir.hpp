@@ -15,7 +15,7 @@
 #include "script/ast.hpp"
 #include "script/check.hpp"
 
-namespace kodama::ir {
+namespace kodama::builder::ir {
 
 struct Argument {
   enum class Form { Key, Literal } form;
@@ -166,4 +166,4 @@ struct Module {
   std::map<std::string, Tree, std::less<>> trees;
 };
 
-}  // namespace kodama::ir
+}  // namespace kodama::builder::ir

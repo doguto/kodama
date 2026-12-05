@@ -6,7 +6,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // <Script code> と <Condition if>
 class ScriptAnalyzer {
@@ -19,4 +19,4 @@ class ScriptAnalyzer {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

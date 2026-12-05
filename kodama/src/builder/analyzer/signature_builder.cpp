@@ -8,7 +8,7 @@
 #include "builder/type_name.hpp"
 #include "script/check.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 ir::Signature SignatureBuilder::build() const {
   const KeyUsage& usage = context_.usage;
@@ -111,4 +111,4 @@ ir::Signature SignatureBuilder::build() const {
   return out;
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

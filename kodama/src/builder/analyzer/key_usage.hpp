@@ -8,7 +8,7 @@
 #include "kodama/core/location.hpp"
 #include "script/ast.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // ポートか SubTree の引数が、C++ の型の決まったキーを使う箇所。型が nullptr なら未登録の種別のポート
 struct KeyUse {
@@ -36,4 +36,4 @@ struct KeyUsage {
   std::map<std::string, ir::Signature::Key, std::less<>> root_keys;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

@@ -5,7 +5,7 @@
 #include "builder/helper/key_notation_helper.hpp"
 #include "script/parser.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 using xml::Element;
 
@@ -83,4 +83,4 @@ script::Expression ScriptBuilder::operand(const std::string& raw, const Location
   return expression;
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

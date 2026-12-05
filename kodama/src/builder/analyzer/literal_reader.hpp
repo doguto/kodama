@@ -3,7 +3,7 @@
 
 #include "kodama/blackboard/blackboard.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // リテラルがその型として読めるかを、実際に読んで確かめる
 class LiteralReader {
@@ -17,4 +17,4 @@ class LiteralReader {
   Blackboard scratch_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

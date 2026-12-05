@@ -5,7 +5,7 @@
 #include "builder/optimizer/condition_helper.hpp"
 #include "builder/optimizer/node_optimizer.hpp"
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
 namespace {
 
@@ -72,8 +72,8 @@ std::unique_ptr<ir::Node> apply_to_condition(const ir::Decorator& decorator, con
 
 }  // namespace
 
-std::unique_ptr<ir::Node> DecoratorOptimizer::rebuild(std::unique_ptr<ir::Decorator> node) const {
-  node->child = NodeOptimizer(catalog_).rebuild(std::move(node->child));
+std::unique_ptr<ir::Node> DecoratorOptimizer::optimize(std::unique_ptr<ir::Decorator> node) const {
+  node->child = NodeOptimizer(catalog_).optimize(std::move(node->child));
 
   if (is_transparent(*node)) return std::move(node->child);
   if (node->kind == Kind::Timeout && node->parameter <= 0) return make_constant(Status::Failure, *node);
@@ -87,4 +87,4 @@ std::unique_ptr<ir::Node> DecoratorOptimizer::rebuild(std::unique_ptr<ir::Decora
   return node;
 }
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

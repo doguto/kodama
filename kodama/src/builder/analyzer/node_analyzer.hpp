@@ -6,7 +6,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // 要素をタグで要素ごとの Analyzer に振り分ける。子の要素は各 Analyzer からここへ戻って再帰する
 class NodeAnalyzer {
@@ -19,4 +19,4 @@ class NodeAnalyzer {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

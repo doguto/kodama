@@ -3,7 +3,7 @@
 #include "builder/ir.hpp"
 #include "kodama/blackboard/blackboard.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 // Analyzer が作った ir::Module を、実行結果を変えずに速く動く形にする。誤りは報告しない。
 // 最適化するのは入口のツリーだけ（Generator が使うのは入口のツリーだけなので）
@@ -19,4 +19,4 @@ class Optimizer {
   const Blackboard& blackboard_;
 };
 
-}  // namespace kodama
+}  // namespace kodama::builder

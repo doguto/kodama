@@ -1,14 +1,17 @@
 #include "builder/optimizer/optimizer.hpp"
 
-#include "builder/optimizer/tree_optimizer.hpp"
+#include "builder/optimizer/node_optimizer.hpp"
+#include "builder/optimizer/slot_layout_optimizer.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 void Optimizer::optimize(ir::Module& module) const {
-  auto entry = module.trees.find(module.entry);
+  const auto entry = module.trees.find(module.entry);
   if (entry == module.trees.end()) return;
 
-  optimizer::TreeOptimizer(catalog_, blackboard_).optimize(entry->second);
+  auto& tree = entry->second;
+  tree.root = NodeOptimizer(catalog_).optimize(std::move(tree.root));
+  SlotLayoutOptimizer(blackboard_).optimize(tree);
 }
 
-}  // namespace kodama
+}  // namespace kodama::builder

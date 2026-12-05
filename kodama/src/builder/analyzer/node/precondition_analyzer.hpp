@@ -6,7 +6,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // <Precondition if else>
 class PreconditionAnalyzer {
@@ -19,4 +19,4 @@ class PreconditionAnalyzer {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

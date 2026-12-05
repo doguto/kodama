@@ -4,7 +4,7 @@
 #include "builder/catalog.hpp"
 #include "builder/ir.hpp"
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
 // Precondition 以外のデコレータ。結果を変えないものは外し、Status の付け替えはまとめる
 //   Repeat(1) / Retry(1) / Delay(<=0) → 子（子を1回だけ、待たずに実行して、その結果を返す）
@@ -16,10 +16,10 @@ class DecoratorOptimizer {
  public:
   explicit DecoratorOptimizer(const NodeCatalog& catalog) : catalog_(catalog) {}
 
-  std::unique_ptr<ir::Node> rebuild(std::unique_ptr<ir::Decorator> node) const;
+  std::unique_ptr<ir::Node> optimize(std::unique_ptr<ir::Decorator> node) const;
 
  private:
   const NodeCatalog& catalog_;
 };
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

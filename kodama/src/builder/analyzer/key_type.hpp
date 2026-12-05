@@ -6,7 +6,7 @@
 #include "kodama/blackboard/slot.hpp"
 #include "script/ast.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 script::Type script_type_of(const SlotType& type);
 
@@ -20,4 +20,4 @@ std::string describe(const ir::Signature::Key& key);
 // 同じキーが何度も現れたら、型の決まっていないものやスクリプトの型だけのものを、C++ の型まで決まったもので上書きする
 void merge_key(std::map<std::string, ir::Signature::Key, std::less<>>& keys, const std::string& key, const ir::Signature::Key& entry);
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

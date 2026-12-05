@@ -5,7 +5,7 @@
 
 #include "builder/ir.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // 展開済みの木を複製し、キーを付け替える
 class NodeCopier {
@@ -28,4 +28,4 @@ class NodeCopier {
   std::string name_prefix_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

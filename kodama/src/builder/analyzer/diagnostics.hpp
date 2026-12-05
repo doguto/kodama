@@ -6,7 +6,7 @@
 #include "kodama/core/location.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // "file:line:column: message" の Error を投げる
 [[noreturn]] void fail(const Location& location, const std::string& message);
@@ -15,4 +15,4 @@ namespace kodama::analyzer {
 // name と keys 以外の属性をエラーにする
 void allow_attributes(const xml::Element& element, std::initializer_list<std::string_view> keys);
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

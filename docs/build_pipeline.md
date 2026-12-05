@@ -28,8 +28,8 @@ flowchart TD
 kodama::TreeBuilder builder;
 builder.register_node<MoveTo>("MoveTo");
 
-auto tree = builder.build("trees.xml", "Patrol");                 // 新しい Blackboard
-auto other = builder.build("trees.xml", "Recharge", blackboard);  // Blackboard を指定
+auto tree = builder.build(text, "Patrol");                 // 新しい Blackboard
+auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指定
 ```
 
 - 入口のツリーの `id` は必須。どのツリーでも入口にできる（[design.md](design.md) の「ツリーと変数」）
@@ -37,7 +37,7 @@ auto other = builder.build("trees.xml", "Recharge", blackboard);  // Blackboard 
 - `register_node<T>(id, arguments...)` は葉と独自デコレータを登録する。`arguments` はコピーして持ち、葉を作るたびにコンストラクタへ渡す。生成関数そのものは受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
 - `build` は XmlParser → Analyzer → Optimizer → Generator を順に実行し、`std::unique_ptr<Tree>` を返す
 - `set_optimization(false)` で Optimizer を止められる。最適化しても実行結果は変わらないが、ノードの数と名前（`Tree::names()`・Tracer に見える構造）は変わるので、定義ファイルどおりの構造を見たいときに使う
-- 文字列から作る `build_from_text` も持つ
+- `build` は定義の文字列を受け取り、ファイルは読まない。ゲームエンジンでは資源管理からバイト列で渡されることが多いため。エラーメッセージに出す名前は最後の引数で渡す
 - 読み込みは起動時に十数 µs なので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
 - C++ で木を組み立てる API は持たない。テストと `kodama_check` は内部のヘッダを使う
 
@@ -54,7 +54,7 @@ Node（抽象）
 ```
 
 ```cpp
-namespace kodama::ir {
+namespace kodama::builder::ir {
 
 struct Argument {
   enum class Form { Key, Literal } form;
@@ -148,7 +148,7 @@ struct Module {
   std::map<std::string, Tree, std::less<>> trees;
 };
 
-}  // namespace kodama::ir
+}  // namespace kodama::builder::ir
 ```
 
 - 子の数は型で保証する。`Decorator` は子を 1 つ、`Control` は 1 つ以上持つ
@@ -202,7 +202,7 @@ struct Module {
 Optimizer(catalog, blackboard).optimize(module);
 ```
 
-Analyzer と同じく、`Optimizer` → `TreeOptimizer` → `NodeOptimizer` → ノードの種類ごとの Optimizer（`node/`）と分ける。対象は入口のツリーだけ。`TreeOptimizer` はツリー1本に次の 2 つを行う。
+`Optimizer` は入口のツリーだけに、次の 2 つの Optimizer を順に呼ぶ。木の組み立て直しは Analyzer と同じく、`NodeOptimizer` → ノードの種類ごとの Optimizer（`node/`）と分ける。
 
 ### 1. 木の組み立て直し（`NodeOptimizer`）
 

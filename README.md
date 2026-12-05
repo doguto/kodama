@@ -66,7 +66,8 @@ int main() {
   // 定義ファイルの検査・葉の生成・ポートの解決は、ここですべて終わる
   auto blackboard = std::make_shared<Blackboard>();
   blackboard->set("target_visible", false);
-  auto tree = builder.build("trees.xml", "Main", blackboard);
+  // text は trees.xml の中身。ファイルの読み込みはアプリ側で行う。最後の引数はエラーメッセージに出す名前
+  auto tree = builder.build(text, "Main", blackboard, "trees.xml");
 
   // センサのコールバック（別スレッド）から
   //   tree->post([](Blackboard& blackboard) { blackboard.set("target_visible", true); });
@@ -117,12 +118,11 @@ int main() {
 定義を読み直したいときは、新しい `Tree` を作って差し替える（いつ読み直すかはアプリ側で決める）。
 
 ```cpp
-auto next = builder.build("trees.xml", "Main", blackboard);  // 失敗したら例外。古い方はそのまま
+auto next = builder.build(text, "Main", blackboard, "trees.xml");  // 失敗したら例外。古い方はそのまま
 tree->halt();
 tree = std::move(next);  // Blackboard は同じものを渡したので引き継がれる
 ```
 
-- 文字列から作るときは `builder.build_from_text(text, "Main", blackboard)`
 - CMake で `kodama_check_trees(robot FILES trees.xml)` と書くと、ビルド時に定義ファイルを検査し、誤りがあればビルドが失敗する（登録する葉を知らないので、組み込みノードの検査と構文・構造・スクリプトの検査まで）
 
 ## 独自デコレータと組み込みノード

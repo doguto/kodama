@@ -7,7 +7,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // NodeCatalog に登録する種別。子が無ければアクション・条件、子が1つなら独自デコレータ
 class RegisteredNodeAnalyzer {
@@ -23,4 +23,4 @@ class RegisteredNodeAnalyzer {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

@@ -5,7 +5,7 @@
 #include "builder/type_name.hpp"
 #include "script/program.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 script::Type script_type_of(const SlotType& type) { return script::type_of(script::slot_kind(type)); }
 
@@ -38,4 +38,4 @@ std::string describe(const ir::Signature::Key& key) {
   return script::type_name(script_type_of(*key.type));
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

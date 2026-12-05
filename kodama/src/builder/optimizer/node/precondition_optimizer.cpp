@@ -4,10 +4,10 @@
 #include "builder/optimizer/node_optimizer.hpp"
 #include "script/fold.hpp"
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
-std::unique_ptr<ir::Node> PreconditionOptimizer::rebuild(std::unique_ptr<ir::Decorator> node) const {
-  node->child = NodeOptimizer(catalog_).rebuild(std::move(node->child));
+std::unique_ptr<ir::Node> PreconditionOptimizer::optimize(std::unique_ptr<ir::Decorator> node) const {
+  node->child = NodeOptimizer(catalog_).optimize(std::move(node->child));
   fold_constants(node->condition);
 
   const bool* value = script::literal_boolean(node->condition->condition);
@@ -16,4 +16,4 @@ std::unique_ptr<ir::Node> PreconditionOptimizer::rebuild(std::unique_ptr<ir::Dec
   return make_constant(static_cast<Status>(node->second_parameter), *node);
 }
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

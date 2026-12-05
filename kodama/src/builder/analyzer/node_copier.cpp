@@ -5,7 +5,7 @@
 #include "builder/analyzer/script_literal.hpp"
 #include "builder/helper/key_notation_helper.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 std::unique_ptr<ir::Node> NodeCopier::copy(const ir::Node& node) const {
   if (auto* action = dynamic_cast<const ir::Action*>(&node)) {
@@ -98,4 +98,4 @@ void NodeCopier::rename(script::Expression& expression) const {
   make_literal(expression, resolved, type);
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

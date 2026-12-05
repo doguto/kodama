@@ -6,7 +6,7 @@
 #include "script/ast.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // 属性に書かれたスクリプトを読み、変数の使われ方を記録する
 class ScriptBuilder {
@@ -29,4 +29,4 @@ class ScriptBuilder {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

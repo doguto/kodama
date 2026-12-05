@@ -3,7 +3,7 @@
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/script_builder.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element, const std::string& name) {
   const bool is_condition = element.name == "Condition";
@@ -19,4 +19,4 @@ std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element, c
   return out;
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

@@ -4,10 +4,10 @@
 #include "builder/optimizer/node_optimizer.hpp"
 #include "script/fold.hpp"
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
-std::unique_ptr<ir::Node> SwitchOptimizer::rebuild(std::unique_ptr<ir::Control> node) const {
-  for (auto& child : node->children) child = NodeOptimizer(catalog_).rebuild(std::move(child));
+std::unique_ptr<ir::Node> SwitchOptimizer::optimize(std::unique_ptr<ir::Control> node) const {
+  for (auto& child : node->children) child = NodeOptimizer(catalog_).optimize(std::move(child));
 
   auto& cases = node->cases;
   auto& children = node->children;
@@ -40,4 +40,4 @@ std::unique_ptr<ir::Node> SwitchOptimizer::rebuild(std::unique_ptr<ir::Control> 
   return node;
 }
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

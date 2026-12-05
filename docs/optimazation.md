@@ -6,9 +6,9 @@ kodama は XML から木を作るときに、中間表現（`ir::Module`）に�
 
 ```mermaid
 flowchart LR
-  a[Analyzer] -- ir::Module --> o["Optimizer<br/>入口のツリー"] --> t[TreeOptimizer]
-  t --> n["NodeOptimizer<br/>木の組み立て直し"]
-  t --> s["SlotLayoutOptimizer<br/>スロットの配置"]
+  a[Analyzer] -- ir::Module --> o["Optimizer<br/>入口のツリー"]
+  o --> n["NodeOptimizer<br/>木の組み立て直し"]
+  o --> s["SlotLayoutOptimizer<br/>スロットの配置"]
   o -- ir::Module --> g[Generator]
 ```
 
@@ -34,12 +34,11 @@ flowchart LR
 
 ## 構成
 
-Analyzer と同じく、モジュール → ツリー → ノード → ノードの種類ごと、と分ける。
+`Optimizer` が大分類の Optimizer（`NodeOptimizer`・`SlotLayoutOptimizer`）を並べて呼ぶ。木の組み立て直しは Analyzer と同じく、ノード → ノードの種類ごと、と分ける。
 
 ```
 src/builder/optimizer/
-  optimizer.*                入口。入口のツリーを TreeOptimizer に渡す
-  tree_optimizer.*           ツリー1本。木を NodeOptimizer で組み立て直し、スロットを SlotLayoutOptimizer で並べる
+  optimizer.*                入口。入口のツリーの木を NodeOptimizer で組み立て直し、スロットを SlotLayoutOptimizer で並べる
   node_optimizer.*           ノードを種類ごとの Optimizer に振り分ける
   node/
     action_optimizer.*       登録されたノード
@@ -64,11 +63,11 @@ class Optimizer {
 class NodeOptimizer {
  public:
   explicit NodeOptimizer(const NodeCatalog& catalog);
-  std::unique_ptr<ir::Node> rebuild(std::unique_ptr<ir::Node> node) const;
+  std::unique_ptr<ir::Node> optimize(std::unique_ptr<ir::Node> node) const;
 };
 ```
 
-- **組み立て直し**：`rebuild` はノードを受け取り、実行結果の同じ部分木を返す。受け取ったノードをそのまま返すことも、子や別のノードを返すこともある
+- **組み立て直し**：`optimize` はノードを受け取り、実行結果の同じ部分木を返す。受け取ったノードをそのまま返すことも、子や別のノードを返すこともある
 - **順序**：各 Optimizer は、先に子を `NodeOptimizer` で組み立て直してから自分を組み立て直す（葉から根へ）。親から見た子はいつも組み立て直し済みなので、1回たどるだけで済む。組み合わせ（定数の畳み込み → `Precondition` が外れる → 親の `Sequence` が平らになる → 隣り合った条件がまとまる）は、子から親へ結果が渡ることで起きる
 - **対象**：Generator が使うのは入口のツリーだけなので、入口のツリーだけを組み立て直す
 - **定数**：`AlwaysSuccess`・`AlwaysFailure` はリテラルの `<Condition>` にし、定数は「条件がリテラルの `ir::Script`」だけで扱う。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない

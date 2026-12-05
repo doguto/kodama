@@ -6,7 +6,7 @@
 #include "kodama/node/decorator.hpp"
 #include "script/program.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 namespace {
 
@@ -187,4 +187,4 @@ std::unique_ptr<Tree> Generator::generate(const ir::Module& module, std::shared_
   return std::unique_ptr<Tree>(new Tree(std::move(definition), std::move(leaves), std::move(blackboard)));
 }
 
-}  // namespace kodama
+}  // namespace kodama::builder

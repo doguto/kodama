@@ -7,7 +7,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // Inverter / Repeat / Timeout など、子を1つ持つ組み込みのデコレータ
 class DecoratorAnalyzer {
@@ -21,4 +21,4 @@ class DecoratorAnalyzer {
   TreeContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

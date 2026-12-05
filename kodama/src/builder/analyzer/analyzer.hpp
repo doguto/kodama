@@ -8,7 +8,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 // <Kodama> を解析し、意味的に正しい ir::Module を作る。定義ファイルの誤りはここで出し切る
 class Analyzer {
@@ -35,4 +35,4 @@ class Analyzer {
   Options options_;
 };
 
-}  // namespace kodama
+}  // namespace kodama::builder

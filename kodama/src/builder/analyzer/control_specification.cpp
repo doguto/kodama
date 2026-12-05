@@ -6,7 +6,7 @@
 
 #include "builder/analyzer/diagnostics.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 using xml::Element;
 
@@ -82,4 +82,4 @@ ControlParameters read_parameters(const Element& element, const ControlSpecifica
   return out;
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

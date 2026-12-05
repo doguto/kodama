@@ -5,7 +5,7 @@
 
 #include "builder/ir.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // SubTree の呼び出し1回で、呼び出し先のキーを呼び出し側のキーに写す
 struct Scope {
@@ -24,4 +24,4 @@ struct Scope {
   std::string resolve(const std::string& key) const;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

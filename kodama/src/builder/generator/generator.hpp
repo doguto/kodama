@@ -5,7 +5,7 @@
 #include "builder/ir.hpp"
 #include "kodama/tree.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 // 入口のツリーから実行用の Tree を作る。IR は読むだけで書き換えない
 class Generator {
@@ -18,4 +18,4 @@ class Generator {
   const NodeCatalog& catalog_;
 };
 
-}  // namespace kodama
+}  // namespace kodama::builder

@@ -1,8 +1,5 @@
 #include "kodama/tree_builder.hpp"
 
-#include <fstream>
-#include <sstream>
-
 #include "builder/analyzer/analyzer.hpp"
 #include "builder/generator/generator.hpp"
 #include "builder/optimizer/optimizer.hpp"
@@ -17,20 +14,11 @@ TreeBuilder::~TreeBuilder() = default;
 TreeBuilder::TreeBuilder(TreeBuilder&&) noexcept = default;
 TreeBuilder& TreeBuilder::operator=(TreeBuilder&&) noexcept = default;
 
-void TreeBuilder::register_node(const std::string& id, std::function<std::unique_ptr<Leaf>()> make, bool decorator) {
+void TreeBuilder::register_node(const std::string& id, std::function<std::unique_ptr<Leaf>()> make, bool decorator) const {
   catalog_->add(id, std::move(make), decorator);
 }
 
-std::unique_ptr<Tree> TreeBuilder::build(const std::string& path, std::string_view id, std::shared_ptr<Blackboard> blackboard) const {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) throw Error(path + ": cannot open");
-
-  std::stringstream stream;
-  stream << in.rdbuf();
-  return build_from_text(stream.str(), id, std::move(blackboard), path);
-}
-
-std::unique_ptr<Tree> TreeBuilder::build_from_text(
+std::unique_ptr<Tree> TreeBuilder::build(
   std::string_view text,
   std::string_view id,
   std::shared_ptr<Blackboard> blackboard,
@@ -41,19 +29,19 @@ std::unique_ptr<Tree> TreeBuilder::build_from_text(
 
   xml::Element root = xml::parse(text, file);
 
-  ir::KeyTypeTable existing_keys;
+  builder::ir::KeyTypeTable existing_keys;
   for (auto& [key, slot] : blackboard->slots()) {
     existing_keys.emplace(key, slot->type);
   }
 
-  Analyzer analyzer(*catalog_, std::move(existing_keys), {});
-  ir::Module module = analyzer.analyze(root, id);
+  builder::Analyzer analyzer(*catalog_, std::move(existing_keys), {});
+  builder::ir::Module module = analyzer.analyze(root, id);
 
-  if (optimization_) {
-    Optimizer(*catalog_, *blackboard).optimize(module);
+  if (enable_optimization_) {
+    builder::Optimizer(*catalog_, *blackboard).optimize(module);
   }
 
-  return Generator(*catalog_).generate(module, std::move(blackboard));
+  return builder::Generator(*catalog_).generate(module, std::move(blackboard));
 }
 
 }  // namespace kodama

@@ -2,12 +2,12 @@
 
 #include "builder/optimizer/condition_helper.hpp"
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
-std::unique_ptr<ir::Node> ActionOptimizer::rebuild(std::unique_ptr<ir::Action> node) const {
+std::unique_ptr<ir::Node> ActionOptimizer::optimize(std::unique_ptr<ir::Action> node) const {
   const NodeSchema* schema = catalog_.find(node->type);
   if (schema && schema->constant) return make_constant(*schema->constant, *node);
   return node;
 }
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

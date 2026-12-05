@@ -7,7 +7,7 @@
 #include "builder/analyzer/tree_context.hpp"
 #include "builder/analyzer/variable_analyzer.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 const AnalyzedTree& TreeAnalyzer::analyze(const xml::Element& tree) {
   const std::string& id = *tree.get_attribute_value("id");
@@ -51,4 +51,4 @@ const AnalyzedTree& TreeAnalyzer::analyze(const xml::Element& tree) {
   return context_.trees.emplace(id, std::move(analyzed_tree)).first->second;
 }
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

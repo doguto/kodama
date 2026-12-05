@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace kodama {
+namespace kodama::builder {
 
 void compute_layout(TreeDefinition& definition) {
   const uint32_t node_count = (uint32_t)definition.size();
@@ -47,4 +47,4 @@ void compute_layout(TreeDefinition& definition) {
   definition.strand_count = strands;
 }
 
-}  // namespace kodama
+}  // namespace kodama::builder

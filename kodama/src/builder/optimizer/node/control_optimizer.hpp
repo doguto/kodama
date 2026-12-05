@@ -4,7 +4,7 @@
 #include "builder/catalog.hpp"
 #include "builder/ir.hpp"
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
 // Switch 以外の制御ノード。Sequence 系・Fallback 系は次の順に組み立て直す
 //   1. 同じ種類の入れ子を平らにする: Sequence(a, Sequence(b, c)) → Sequence(a, b, c)。
@@ -20,10 +20,10 @@ class ControlOptimizer {
  public:
   explicit ControlOptimizer(const NodeCatalog& catalog) : catalog_(catalog) {}
 
-  std::unique_ptr<ir::Node> rebuild(std::unique_ptr<ir::Control> node) const;
+  std::unique_ptr<ir::Node> optimize(std::unique_ptr<ir::Control> node) const;
 
  private:
   const NodeCatalog& catalog_;
 };
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

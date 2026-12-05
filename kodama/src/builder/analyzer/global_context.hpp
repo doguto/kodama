@@ -10,7 +10,7 @@
 #include "builder/ir.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // ツリーを1回解析した結果。呼び出し側はこれを複製し、キーを付け替えて埋め込む。
 // キーはこのツリーでの名前で、呼び出し先の非公開キーは "呼び出し名#n/key"、根に求めるキーは "@key"
@@ -48,4 +48,4 @@ struct GlobalContext {
   LiteralReader literals;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

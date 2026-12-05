@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace kodama::optimizer {
+namespace kodama::builder {
 
 void SlotLayoutOptimizer::optimize(ir::Tree& tree) const {
   tree.slot_layout.clear();
@@ -15,4 +15,4 @@ void SlotLayoutOptimizer::optimize(ir::Tree& tree) const {
                    [](auto& left, auto& right) { return left.second->alignment > right.second->alignment; });
 }
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder

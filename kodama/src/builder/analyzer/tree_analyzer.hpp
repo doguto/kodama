@@ -2,7 +2,7 @@
 #include "builder/analyzer/global_context.hpp"
 #include "xml/xml.hpp"
 
-namespace kodama::analyzer {
+namespace kodama::builder {
 
 // <Tree> 1本を受け持つ。中身の要素は NodeAnalyzer に任せる
 class TreeAnalyzer {
@@ -16,4 +16,4 @@ class TreeAnalyzer {
   GlobalContext& context_;
 };
 
-}  // namespace kodama::analyzer
+}  // namespace kodama::builder

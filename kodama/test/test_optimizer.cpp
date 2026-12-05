@@ -311,10 +311,10 @@ int main() {
 
     TreeBuilder builder;
     builder.register_node<Script>("S");
-    CHECK(builder.build_from_text(xml, "T")->size() == 3);
+    CHECK(builder.build(xml, "T")->size() == 3);
 
     builder.set_optimization(false);
-    CHECK(builder.build_from_text(xml, "T")->size() == 6);
+    CHECK(builder.build(xml, "T")->size() == 6);
   }
 
   // 入口でないツリーは書き換えない

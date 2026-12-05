@@ -43,7 +43,6 @@ add_library(kodama
   src/builder/optimizer/node_optimizer.cpp
   src/builder/optimizer/optimizer.cpp
   src/builder/optimizer/slot_layout_optimizer.cpp
-  src/builder/optimizer/tree_optimizer.cpp
   src/builder/tree_builder.cpp
   src/node/builtin.cpp
   src/runtime/executor.cpp

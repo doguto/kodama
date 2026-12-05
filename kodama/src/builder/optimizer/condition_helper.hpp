@@ -6,7 +6,7 @@
 #include "kodama/core/status.hpp"
 
 // 定数は「条件がリテラルの <Condition>」の1つの形で表す。AlwaysSuccess / AlwaysFailure もこの形にする
-namespace kodama::optimizer {
+namespace kodama::builder {
 
 // <Condition>。副作用がなく、Running を返さない
 const ir::Script* as_condition(const ir::Node& node);
@@ -23,4 +23,4 @@ std::unique_ptr<ir::Node> make_constant(Status status, const ir::Node& origin);
 // ほかのノードと共有していれば複製してから、リテラルだけの部分を畳む
 void fold_constants(std::shared_ptr<script::Code>& code);
 
-}  // namespace kodama::optimizer
+}  // namespace kodama::builder
