@@ -304,5 +304,23 @@ int main() {
     CHECK(other_tree->tick() == Status::Failure);
   }
 
+
+  // Switch で始まる名前の登録ノードは、Switch ではなく登録ノードとして扱う
+  {
+    Fixture fixture;
+    struct SwitchLight : Leaf {
+      Status tick(Context&) override { return Status::Success; }
+    };
+    fixture.builder.register_node<SwitchLight>("SwitchLight");
+    CHECK(fixture.build("<SwitchLight/>")->tick() == Status::Success);
+
+    // 登録していなければ未知の要素
+    Fixture other_fixture;
+    CHECK(has(error_of([&] { other_fixture.build("<SwitchLamp/>"); }), "SwitchLamp"));
+
+    // Switch の後ろが数字なら Switch として読み、N は 1 以上
+    CHECK(has(error_of([&] { other_fixture.build("<Switch0 variable='{x}'><S/></Switch0>"); }), "unknown element <Switch0>"));
+  }
+
   return report();
 }
