@@ -22,7 +22,7 @@ Executor::~Executor() = default;
 
 void Executor::set_nodes(std::vector<std::unique_ptr<runtime::Node>> nodes) { nodes_ = std::move(nodes); }
 
-Status Executor::run(Strand& strand, uint32_t root) {
+Status Executor::run(Strand& strand, const uint32_t root) {
   bool action_ticked = false;
   NodeResult result = runtime::push_child(root);
 
@@ -51,7 +51,7 @@ Status Executor::run(Strand& strand, uint32_t root) {
       const uint32_t index = result.next_child;
       runtime::Node& node = *nodes_[index];
 
-      if (node.need_check) strand.checkpoints.push_back((uint32_t)strand.path.size());
+      if (node.need_check) strand.checkpoints.push_back(static_cast<uint32_t>(strand.path.size()));
       strand.path.push_back(index);
       set(index, Status::Running);
 
@@ -73,14 +73,14 @@ Status Executor::run(Strand& strand, uint32_t root) {
   }
 }
 
-void Executor::truncate(Strand& strand, size_t length) {
+void Executor::truncate(Strand& strand, const size_t length) {
   while (strand.path.size() > length) {
     nodes_[strand.path.back()]->halt();
     pop(strand, Status::Idle);
   }
 }
 
-void Executor::pop(Strand& strand, Status status) {
+void Executor::pop(Strand& strand, const Status status) {
   const uint32_t tip = strand.path.back();
   strand.path.pop_back();
 
@@ -89,8 +89,8 @@ void Executor::pop(Strand& strand, Status status) {
   set(tip, status);
 }
 
-Status Executor::child_tick(uint32_t node) { return run(strands_[definition_.child_strands[node]], definition_.first_child(node)); }
+Status Executor::child_tick(const uint32_t node) { return run(strands_[definition_.child_strands[node]], definition_.first_child(node)); }
 
-void Executor::child_halt(uint32_t node) { truncate(strands_[definition_.child_strands[node]], 0); }
+void Executor::child_halt(const uint32_t node) { truncate(strands_[definition_.child_strands[node]], 0); }
 
 }  // namespace kodama
