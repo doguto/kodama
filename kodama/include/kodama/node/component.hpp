@@ -21,10 +21,12 @@ struct PortDeclaration {
   void (*bind)(void* port, SlotBase* slot) = nullptr;
 };
 
-// ユーザーが書いて登録するものと、実行器のノードの共通の基底。ポートの宣言を持つ
+// ユーザーが書いて登録するものと、実行器のノードの共通の基底。
+// ポートの宣言は自分では持たず、builder が作っている間だけ立てる受け皿に渡す。
+// 宣言を読むのは作った直後だけなので、tick で触るオブジェクトを小さく保てる
 class Component {
  public:
-  Component() = default;
+  Component();
 
   // ポートが自分の場所を登録しているので、コピーもムーブもできない
   Component(const Component&) = delete;
@@ -32,12 +34,8 @@ class Component {
 
   virtual ~Component() = default;
 
-  const std::vector<PortDeclaration>& ports() const { return ports_; }
-
+  // In<T> / Out<T> が呼ぶ。builder の外で作られたときは捨てる
   void declare_port(PortDeclaration declaration);
-
- private:
-  std::vector<PortDeclaration> ports_;
 };
 
 }  // namespace kodama

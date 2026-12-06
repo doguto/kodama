@@ -6,6 +6,7 @@
 #include "kodama/node/action.hpp"
 #include "kodama/node/condition.hpp"
 #include "kodama/node/decorator.hpp"
+#include "node/port_declaration_scope.hpp"
 #include "runtime/node/builtin/constant_node.hpp"
 #include "runtime/node/builtin/delay_node.hpp"
 #include "runtime/node/builtin/if_else_node.hpp"
@@ -71,8 +72,8 @@ class Flattener final : public ir::Visitor {
 std::string where(const ir::Node& node) { return to_string(node.location) + ": " + node.name + ": "; }
 
 // ports の引数でポートをスロットへ結びつける。引数の無いポートはデフォルト値
-void bind_ports(Component& owner, const ir::Ports& ports, Blackboard& blackboard, const std::string& head) {
-  for (auto& port : owner.ports()) {
+void bind_ports(const std::vector<PortDeclaration>& declarations, const ir::Ports& ports, Blackboard& blackboard, const std::string& head) {
+  for (auto& port : declarations) {
     const ir::Argument* argument = nullptr;
     for (auto& [port_name, given] : ports) {
       if (port_name == port.name) argument = &given;
@@ -127,14 +128,16 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     const NodeSchema* schema = catalog_.find(type);
     if (!schema) throw Error(head + "unknown node type '" + type + "'");
 
+    std::vector<PortDeclaration> declarations;
     std::unique_ptr<Component> object;
     try {
+      PortDeclarationScope scope(declarations);
       object = schema->make();
     } catch (const std::exception& error) {
       throw Error(head + error.what());
     }
 
-    bind_ports(*object, ports, *blackboard, head);
+    bind_ports(declarations, ports, *blackboard, head);
     return object;
   };
 
