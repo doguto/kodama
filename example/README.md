@@ -10,9 +10,9 @@ cmake -B build && cmake --build build
 
 | ファイル | 内容 |
 | --- | --- |
-| `trees/delivery.xml` | ツリー定義（`SubTree`・`Var`・`Script`・`Condition`・Reactive な割り込み） |
-| `src/nodes.hpp` | 葉ノード（純粋な条件、Running を返すアクション、`halt`、出力ポート、外部オブジェクトの受け渡し） |
-| `src/main.cpp` | 葉の登録、`TreeBuilder::build` でのツリーの生成、tick ループ、別スレッドからの `post()` / `wake()` |
+| `trees/delivery.xml` | ツリー定義（`SubTree`・`Variable`・`Script`・`If`・`While` による割り込み・式の中の条件の呼び出し） |
+| `src/nodes.hpp` | 葉ノード（`Condition`、Running を返す `Action`、`halt`、出力ポート、外部オブジェクトの受け渡し） |
+| `src/main.cpp` | 葉の登録（`register_node` と `register_condition`）、`TreeBuilder::build` でのツリーの生成、tick ループ、別スレッドからの `post()` / `wake()` |
 | `CMakeLists.txt` | kodama のリンクと、`kodama_check_trees()` によるビルド時の検査 |
 
-割り込みのとき、新しいアクションの最初の `tick` は、止められるアクションの `halt` より先に呼ばれる（出力でも `-> dock` の後に `conveyor: interrupted` が出る）。同じ機構を動かすアクションでは、`halt` が新しい指令まで止めてしまわないようにする。
+割り込みのとき、止められるアクションの `halt` が先に呼ばれ、そのあとで新しいアクションに入る（出力でも `conveyor: interrupted` などの後に `-> dock` が出る）。1 tick に `tick()` されるアクションは1つなので、`halt` と新しい指令が同じ tick に重なっても、新しいアクションの `tick` は1回だけになる。

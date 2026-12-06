@@ -10,18 +10,14 @@
 using namespace kodama;
 using std::chrono::milliseconds;
 
-struct IsBatteryLow : Leaf {
+struct IsBatteryLow : Condition {
   In<double> battery{this, "battery"};
   In<double> threshold{this, "threshold"};
 
-  IsBatteryLow() { pure = true; }
-
-  Status tick(Context&) override {
-    return *battery < *threshold ? Status::Success : Status::Failure;
-  }
+  bool evaluate(Context&) override { return *battery < *threshold; }
 };
 
-struct MoveTo : Leaf {
+struct MoveTo : Action {
   In<std::string> goal{this, "goal"};
   In<int> duration_milliseconds{this, "duration_milliseconds"};
   bool moving = false;
@@ -46,7 +42,7 @@ struct MoveTo : Leaf {
   }
 };
 
-struct WaitForItem : Leaf {
+struct WaitForItem : Action {
   In<bool> visible{this, "visible"};
 
   Status tick(Context&) override {
@@ -55,7 +51,7 @@ struct WaitForItem : Leaf {
 };
 
 // Retry の動きを見せるため、1回おきに失敗する
-struct Grasp : Leaf {
+struct Grasp : Action {
   explicit Grasp(World& world) : world(world) {}
 
   World& world;
@@ -75,7 +71,7 @@ struct Grasp : Leaf {
   }
 };
 
-struct Charge : Leaf {
+struct Charge : Action {
   explicit Charge(World& world) : world(world) {}
 
   World& world;
