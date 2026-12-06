@@ -1,7 +1,9 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <new>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -20,7 +22,19 @@ class NodeCatalog;
 // 登録した種別がどこに書けるか
 enum class NodeCategory : uint8_t { Action, Decorator, Condition };
 
-using ComponentFactory = std::function<std::unique_ptr<Component>()>;
+// 登録した型を、builder が用意した場所に作る。場所は Tree がノードをまとめて置く領域
+struct ComponentFactory {
+  size_t size;
+  size_t alignment;
+  std::function<Component*(void* memory)> construct;
+
+  template <typename T, typename... Arguments>
+  static ComponentFactory of(Arguments&&... arguments) {
+    return {sizeof(T), alignof(T), [... captured = std::forward<Arguments>(arguments)](void* memory) -> Component* {
+              return new (memory) T(captured...);
+            }};
+  }
+};
 
 class TreeBuilder {
  public:
@@ -40,7 +54,7 @@ class TreeBuilder {
     static_assert(std::is_constructible_v<T, const std::decay_t<Arguments>&...>, "T must be constructible from the given arguments");
     add(
       id,
-      [... captured = std::forward<Arguments>(arguments)] { return std::unique_ptr<Component>(new T(captured...)); },
+      ComponentFactory::of<T>(std::forward<Arguments>(arguments)...),
       std::is_base_of_v<Decorator, T> ? NodeCategory::Decorator : NodeCategory::Action
     );
   }
@@ -51,7 +65,7 @@ class TreeBuilder {
     static_assert(std::is_constructible_v<T, const std::decay_t<Arguments>&...>, "T must be constructible from the given arguments");
     add(
       id,
-      [... captured = std::forward<Arguments>(arguments)] { return std::unique_ptr<Component>(new T(captured...)); },
+      ComponentFactory::of<T>(std::forward<Arguments>(arguments)...),
       NodeCategory::Condition
     );
   }
@@ -75,7 +89,7 @@ class TreeBuilder {
   ) const;
 
  private:
-  void add(const std::string& id, ComponentFactory make, NodeCategory category) const;
+  void add(const std::string& id, ComponentFactory factory, NodeCategory category) const;
 
   std::unique_ptr<NodeCatalog> catalog_;
   bool enable_optimization_ = true;

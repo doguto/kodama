@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <memory>
 
 #include "kodama/core/status.hpp"
 #include "kodama/node/component.hpp"
@@ -39,5 +40,7 @@ class Node : public Component {
   static constexpr NodeResult done(Status status) { return {status, NodeResult::no_child}; }
   static constexpr NodeResult stay() { return {Status::Running, NodeResult::no_child}; }
 };
+
+using NodePointer = std::unique_ptr<Node, ComponentDestroyer>;
 
 }  // namespace kodama

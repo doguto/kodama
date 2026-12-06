@@ -38,4 +38,9 @@ class Component {
   void declare_port(PortDeclaration declaration);
 };
 
+// builder が Tree の領域に置いたものを持つ。領域は Tree がまとめて解放するので、デストラクタだけ呼ぶ
+struct ComponentDestroyer {
+  void operator()(Component* component) const { component->~Component(); }
+};
+
 }  // namespace kodama

@@ -2,6 +2,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <memory_resource>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -74,8 +75,13 @@ class Tree {
   std::shared_ptr<Blackboard> blackboard_;
   Context context_;
 
-  // 種類ごとのノード。Parallel などがこの Tree を参照するため、Generator が構築のあとで入れる
-  std::vector<std::unique_ptr<Node>> nodes_;
+  // ノード（組み込み・Action・Decorator）と、式の中の Condition を前順に並べて置く。
+  // tick で上り下りするノードがメモリ上でも近くなり、ヒープの散らかり具合に左右されない
+  std::pmr::monotonic_buffer_resource node_memory_;
+
+  // 種類ごとのノード。Parallel などがこの Tree を参照するため、Generator が構築のあとで入れる。
+  // node_memory_ より後に宣言して、領域より先に破棄する
+  std::vector<NodePointer> nodes_;
 
   Strand main_;
   Inbox inbox_;
