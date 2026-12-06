@@ -7,7 +7,7 @@ Tree::Tree(std::shared_ptr<const TreeDefinition> definition, std::shared_ptr<Bla
       blackboard_(std::move(blackboard)),
       main_(*this) {}
 
-void Tree::initialize() { main_.start(0); }
+void Tree::initialize() { main_.set_root_node(0); }
 
 void Tree::halt() { main_.halt(); }
 

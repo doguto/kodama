@@ -36,7 +36,7 @@ class Node {
   bool need_check = false;
 
   // tick() するとこの tick の Action の枠を使う（Action・Parallel・独自デコレータ）
-  bool uses_action = false;
+  bool used_action = false;
 };
 
 }  // namespace kodama::runtime

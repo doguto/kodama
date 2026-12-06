@@ -15,7 +15,7 @@ class Strand {
   explicit Strand(Tree& tree);
 
   // root を積む。tick() はしない
-  void start(uint32_t root);
+  void set_root_node(uint32_t root);
 
   Status tick();
 

@@ -2,7 +2,7 @@
 
 namespace kodama::runtime {
 
-ActionNode::ActionNode(std::unique_ptr<Action> action) : action_(std::move(action)) { uses_action = true; }
+ActionNode::ActionNode(std::unique_ptr<Action> action) : action_(std::move(action)) { used_action = true; }
 
 NodeResult ActionNode::tick(Context& context) {
   if (!running_) {
@@ -56,7 +56,7 @@ ParallelNode::ParallelNode(
       results_(children.size(), Status::Idle),
       success_threshold_(success_threshold),
       failure_threshold_(failure_threshold) {
-  uses_action = true;
+  used_action = true;
   strands_.reserve(children.size());
   for (size_t child_index = 0; child_index < children.size(); child_index++) strands_.emplace_back(tree);
 }
@@ -67,7 +67,7 @@ NodeResult ParallelNode::tick(Context&) {
   for (size_t child_index = 0; child_index < strands_.size(); child_index++) {
     Status& result = results_[child_index];
     // しきい値で打ち切られて届かなかった子は積まない
-    if (result == Status::Idle) strands_[child_index].start(children_[child_index]);
+    if (result == Status::Idle) strands_[child_index].set_root_node(children_[child_index]);
     if (result == Status::Idle || result == Status::Running) result = strands_[child_index].tick();
 
     if (result == Status::Success) successes++;
@@ -195,7 +195,7 @@ NodeResult SwitchNode::tick(Context&) {
 
 CustomDecoratorNode::CustomDecoratorNode(Tree& tree, const uint32_t child, std::unique_ptr<Decorator> decorator)
     : strand_(tree), child_(child), decorator_(std::move(decorator)) {
-  uses_action = true;
+  used_action = true;
 }
 
 NodeResult CustomDecoratorNode::tick(Context& context) {

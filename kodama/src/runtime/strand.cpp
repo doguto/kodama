@@ -14,7 +14,7 @@ Strand::Strand(Tree& tree) : tree_(tree) {
   checkpoints_.reserve(tree.definition().max_depth);
 }
 
-void Strand::start(const uint32_t root) { push(root); }
+void Strand::set_root_node(const uint32_t root) { push(root); }
 
 void Strand::halt() { truncate(0); }
 
@@ -22,9 +22,10 @@ bool Strand::is_running() const { return !path_.empty(); }
 
 Status Strand::tick() {
   NodeResult result{};
-  bool action_ticked = false;
+  bool is_action_ticked = false;
   bool interrupted = false;
 
+  // Stack 上の Checkpoint を tick() し、前提条件を確認する
   const size_t checkpoints_size = checkpoints_.size();
   for (size_t checkpoint_index = 0; checkpoint_index < checkpoints_size; checkpoint_index++) {
     const uint32_t position = checkpoints_[checkpoint_index];
@@ -38,27 +39,30 @@ Status Strand::tick() {
 
   if (!interrupted) {
     runtime::Node& tip = *tree_.nodes_[path_.back()];
-    action_ticked = tip.uses_action;
+    is_action_ticked = tip.used_action;
     result = tip.tick(tree_.context_);
   }
 
   for (;;) {
+    // 次に tick する Node の切り替え
     if (result.next_child != no_child) {
       runtime::Node& node = *tree_.nodes_[result.next_child];
       push(result.next_child);
 
-      if (node.uses_action) {
+      if (node.used_action) {
         // 次の tick に先端として tick() する
-        if (action_ticked) return Status::Running;
-        action_ticked = true;
+        if (is_action_ticked) return Status::Running;
+        is_action_ticked = true;
       }
 
       result = node.tick(tree_.context_);
       continue;
     }
 
+    // Running なので Node の切り替えなし
     if (result.status == Status::Running) return Status::Running;
 
+    // Leaf の Action が終了した場合. pop() して stack の上の Node に次の Node を聞く
     pop();
     if (path_.empty()) return result.status;
     result = tree_.nodes_[path_.back()]->next(result.status);
