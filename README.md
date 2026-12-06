@@ -52,9 +52,9 @@ struct IsTargetVisible : Condition {
 
 struct Approach : Action {
   In<double> speed{this, "speed", 0.5};  // 省略したら 0.5
-  void start(Context&) override { /* 入ったときに1回: 目標を決める */ }
-  Status tick(Context&) override { /* 指令を出す */ return Status::Running; }
-  void halt() override { /* 停止 */ }
+  void on_start(Context&) override { /* 入ったときに1回: 目標を決める */ }
+  Status on_tick(Context&) override { /* 指令を出す */ return Status::Running; }
+  void on_halt() override { /* 停止 */ }
 };
 
 int main() {
@@ -80,8 +80,8 @@ int main() {
 }
 ```
 
-- `Action` は `start`・`tick`・`halt` を持つ。`start` は Running でない状態から入ったときに `tick` の前に1回、`halt` は Running 中に外から止められたときだけ呼ばれる
-- `Condition` は `bool evaluate(Context&)` だけを持つ。Running を返さず、`start`・`halt` もない。XML の要素としては書けず、式の中で呼ぶ。最適化で呼び出しが省かれることがある（`IsTargetVisible(...) && false` は `false` になる）ので、副作用を持たせない
+- `Action` は `on_start`・`on_tick`・`on_halt` を持つ。`on_start` は Running でない状態から入ったときに `on_tick` の前に1回、`on_halt` は Running 中に外から止められたときだけ呼ばれる
+- `Condition` は `bool evaluate(Context&)` だけを持つ。Running を返さず、`on_start`・`on_halt` もない。XML の要素としては書けず、式の中で呼ぶ。最適化で呼び出しが省かれることがある（`IsTargetVisible(...) && false` は `false` になる）ので、副作用を持たせない
 - ポートは `In<T>` / `Out<T>` のメンバとして宣言する。`register_node<T>` / `register_condition<T>` は `T` を1回作ってポートの名前と型を読み、捨てる。そのためコンストラクタに副作用を持たせず、ポートの組は条件で変えない
 - ハードウェアのハンドルなど外部のオブジェクトは、登録時の引数でコンストラクタに渡す（`builder.register_node<Approach>("Approach", std::ref(robot))`）。引数はコピーして持つので、参照は `std::ref` で包み、参照先を `Tree` より長く生かす
 - 1つの `TreeBuilder` から、別々の Blackboard を持つ `Tree` を何個でも作れる
@@ -131,7 +131,7 @@ tree = std::move(next);  // Blackboard は同じものを渡したので引き�
 
 - 実行中のノードを stack（strand）に積み、次の tick は先端から再開する
 - tick の初めに、経路上の `Timeout`・`While` を根に近い順に確かめる。期限切れや条件が偽なら、その上を halt して結果を返す
-- 1本の strand で `tick()` する Action は 1 tick に1つまで。Action が終わって次の Action に進むと、2つめは積むだけ（Running に見える）で、次の tick に `start` と `tick` が呼ばれる
+- 1本の strand で `tick()` する Action は 1 tick に1つまで。Action が終わって次の Action に進むと、2つめは積むだけ（Running に見える）で、次の tick に `on_start` と `on_tick` が呼ばれる
 - `Script` と、最適化でできた定数は Action に数えない。`AlwaysSuccess`・`AlwaysFailure`・`Sleep` は Action。最適化すると `AlwaysSuccess`・`AlwaysFailure` は定数になるので、終わるまでの tick 数が減ることがある
 - `Parallel` は子ごとに別の strand を持ち、各子が 1 tick に Action を1つずつ進める。親の strand からは、`Parallel` 全体で Action 1つに数える
 
@@ -145,7 +145,7 @@ tree = std::move(next);  // Blackboard は同じものを渡したので引き�
 struct Cooldown : Decorator {
   In<int> milliseconds{this, "milliseconds"};
   Clock::time_point next{};
-  Status tick(Context& context, Child& child) override {
+  Status on_tick(Context& context, Child& child) override {
     if (!child.running() && context.now() < next) return Status::Failure;
     Status status = child.tick();          // Running 中なら続きから（深い子でも安い）
     if (status != Status::Running) next = context.now() + std::chrono::milliseconds(*milliseconds);
@@ -155,7 +155,7 @@ struct Cooldown : Decorator {
 builder.register_node<Cooldown>("Cooldown");
 ```
 
-- `tick` は子が Running の間も毎 tick 呼ばれる。`child.halt()` で止め、次の `child.tick()` は最初からになる
+- `on_tick` は子が Running の間も毎 tick 呼ばれる。`child.halt()` で止め、次の `child.tick()` は最初からになる
 - Running 以外を返したときに子が実行中なら、自動で止める
 - 子は自分の strand で動く。親の strand からは、独自デコレータが Action 1つに数えられる
 - 省略できるポートはデフォルト値つきで宣言する（`In<int> x{this, "x", 0}`）

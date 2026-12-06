@@ -32,8 +32,8 @@ flowchart LR
     inbox[(inbox)]
     tick["Tree::tick()"]
     strand["Strand::tick<br/>先端から再開"]
-    nodes["runtime::Node<br/>tick / next / halt"]
-    actions["Action::start() / tick() / halt()<br/>ユーザー実装"]
+    nodes["Node<br/>tick / next / halt"]
+    actions["Action::on_start() / on_tick() / on_halt()<br/>ユーザー実装"]
     conditions["Condition::evaluate()<br/>If / While などの式の中"]
     blackboard[(Blackboard<br/>型付きスロット)]
   end
@@ -55,9 +55,9 @@ flowchart LR
 flowchart BT
   core["core<br/>Status・Error・parse"]
   blackboard["blackboard<br/>Slot・Blackboard・In / Out"]
-  node["node<br/>PortOwner・Action・Condition・Decorator・Context"]
+  node["node<br/>Component・Node・Action・Condition・Decorator・Context"]
   tree["tree<br/>Kind・TreeDefinition"]
-  runtime["runtime<br/>Strand・runtime::Node<br/>Inbox・Waker"]
+  runtime["runtime<br/>Strand・組み込みノード<br/>Inbox・Waker"]
   facade["Tree<br/>（tree.hpp）"]
   xml["xml<br/>XML パーサ"]
   file["TreeBuilder<br/>Analyzer・Optimizer・Generator"]
@@ -80,12 +80,13 @@ flowchart BT
 | `core/location.hpp` | 定義ファイルの中の位置 `Location`（行・列） |
 | `blackboard/slot.hpp` | 値1つぶんの箱（値・version）と、型ごとの操作の表 `SlotType` |
 | `blackboard/blackboard.hpp` | キー名 → スロットの表。名前で引くのは構築時だけ |
-| `blackboard/port.hpp` | `In<T>`・`Out<T>`（スロットへのポインタ）。作られるときに持ち主の `PortOwner` へ自分を登録する |
+| `blackboard/port.hpp` | `In<T>`・`Out<T>`（スロットへのポインタ）。作られるときに持ち主の `Component` へ自分を登録する |
 | `node/context.hpp` | `Context`（tick 番号、遅延取得の時刻） |
-| `node/port_owner.hpp` | `Action`・`Condition`・`Decorator` の共通の基底 `PortOwner` と、ポートの宣言 `PortDeclaration` |
-| `node/action.hpp` | XML の要素として書く葉 `Action`（`start`・`tick`・`halt`） |
-| `node/condition.hpp` | 式の中で呼ぶ条件 `Condition`（`evaluate`） |
-| `node/decorator.hpp` | 独自デコレータの基底 `Decorator` と、子の操作 `Child` |
+| `node/component.hpp` | すべての基底 `Component` と、ポートの宣言 `PortDeclaration` |
+| `node/node.hpp` | strand に積まれるものの基底 `Node : Component`（`tick`・`next`・`halt`、`need_check`・`used_action`）と `NodeResult` |
+| `node/action.hpp` | XML の要素として書く葉 `Action : Node`（`on_start`・`on_tick`・`on_halt`） |
+| `node/condition.hpp` | 式の中で呼ぶ条件 `Condition : Component`（`evaluate`）。strand には積まないので `Node` ではない |
+| `node/decorator.hpp` | 独自デコレータの基底 `Decorator : Node` と、子の操作 `Child` |
 | `detail/tree/kind.hpp` | ノードの種類 `Kind` と、種類ごとの分類（デコレータ・葉・Parallel） |
 | `detail/tree/definition.hpp` | `TreeDefinition`：平らにしたツリーと、構築時の解析結果。作ったあとは変わらない |
 | `tree_builder.hpp` | `TreeBuilder`：Action・独自デコレータ・Condition の登録と、定義ファイルから `Tree` を作る入口 |
@@ -104,8 +105,7 @@ flowchart BT
 | `src/script/compiler.hpp` | 型の決まった式の木へのコンパイル（`compile_condition`・`compile_script`）と評価 |
 | `src/script/slot_kind.hpp` | スクリプトから使えるスロットの C++ 型 `SlotKind` |
 | `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
-| `detail/runtime/node.hpp` | 実行時ノードの基底 `runtime::Node`（`tick`・`next`・`halt`、`need_check`・`uses_action`） |
-| `src/runtime/nodes.hpp` | 種類ごとの実行時ノード（`ActionNode`・`SequenceNode`・`ParallelNode`・`WhileNode` など） |
+| `src/runtime/node/builtin/` | 組み込みのノード（`SequenceNode`・`ParallelNode`・`WhileNode` など）。1クラス1ファイル |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
 | `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
 | `tree.hpp` | `Tree`：`TreeDefinition` から作る実行インスタンス。上の部品を束ねる窓口 |
@@ -175,13 +175,13 @@ BT.CPP はツリーごとに Blackboard を分け、SubTree の属性で親の�
 
 ### Action と Condition
 
-葉は2種類ある。どちらも `PortOwner` を継承し、ポートを `In<T>` / `Out<T>` のメンバで宣言する。
+葉は2種類ある。どちらも `Component` を継承し、ポートを `In<T>` / `Out<T>` のメンバで宣言する。strand に積まれる `Action` は `Node` でもあり、積まれない `Condition` は `Node` ではない。
 
 | | `Action` | `Condition` |
 | --- | --- | --- |
 | 登録 | `register_node<T>("Name")` | `register_condition<T>("Name")` |
 | 書く場所 | XML の要素（`<MoveTo goal="{goal}"/>`） | `If`・`While`・`IfElse` の `if` とスクリプトの式の中（`IsBatteryLow(battery: battery, threshold: 0.3)`） |
-| メソッド | `start`・`tick`・`halt` | `bool evaluate(Context&)` |
+| メソッド | `on_start`・`on_tick`・`on_halt` | `bool evaluate(Context&)` |
 | Running | 返せる | 返さない |
 | strand に積むか | 積む。1 strand・1 tick に1つだけ `tick()` する | 積まない。式を評価するノードの中で呼ぶ |
 
@@ -192,22 +192,22 @@ BT.CPP はツリーごとに Blackboard を分け、SubTree の属性で親の�
 
 ### Action のライフサイクル
 
-`Action` には `start`・`tick`・`halt` の3つがある。`start` と `halt` は空のデフォルト実装を持ち、必要な Action だけが上書きする。
+`Action` には `on_start`・`on_tick`・`on_halt` の3つがある。`on_start` と `on_halt` は空のデフォルト実装を持ち、必要な Action だけが上書きする。`Node` の `tick`・`halt` は `Action` が `final` で実装していて、上書きできない。
 
 | 呼ばれるとき | 呼ぶもの |
 |---|---|
-| Running でない状態から入ったとき | `start()` → `tick()` |
-| Running 中の再開 | `tick()` |
-| Running 中に外から中断されたとき | `halt()` |
+| Running でない状態から入ったとき | `on_start()` → `on_tick()` |
+| Running 中の再開 | `on_tick()` |
+| Running 中に外から中断されたとき | `on_halt()` |
 
-- 開始済みかは `ActionNode` が持つ。積まれただけでまだ `tick()` されていない Action（下の「1 tick に Action は1つ」）は始まっていないので、外されても `halt()` は呼ばれない
-- 正常終了（Success / Failure）は `tick` の戻り値で表し、専用のフックは持たない
-- 独自デコレータも同じで、入ったときは `start(Context&)` → `tick(Context&, Child&)`。`start` の時点では子は動いていないので `Child` は渡さない
-- BT.CPP の `StatefulActionNode` は `onStart` が Status を返して初回の tick を兼ねる。kodama では `onStart` の中身を、準備（`start`）と毎回の処理（`tick`）に分けて移す。`onRunning` → `tick`、`onHalted` → `halt` が対応する。BT.CPP のように `SyncActionNode` / `StatefulActionNode` とクラスを分けることはしない
+- 開始済みかは `Action` 自身が持つ。積まれただけでまだ `tick()` されていない Action（下の「1 tick に Action は1つ」）は始まっていないので、外されても `on_halt()` は呼ばれない
+- 正常終了（Success / Failure）は `on_tick` の戻り値で表し、専用のフックは持たない
+- 独自デコレータも同じで、入ったときは `on_start(Context&)` → `on_tick(Context&, Child&)`。`on_start` の時点では子は動いていないので `Child` は渡さない
+- BT.CPP の `StatefulActionNode` は `onStart` が Status を返して初回の tick を兼ねる。kodama では `onStart` の中身を、準備（`on_start`）と毎回の処理（`on_tick`）に分けて移す。`onRunning` → `on_tick`、`onHalted` → `on_halt` が対応する。`tick`・`halt` を基底で `final` にし、ユーザーには別名のフックを実装させる形は BT.CPP と同じ。BT.CPP のように `SyncActionNode` / `StatefulActionNode` とクラスを分けることはしない
 
 ### 独自デコレータ・ParallelAll・Switch・IfElse
 
-- **独自デコレータ**（`Kind::CustomDecorator`）：`Decorator : PortOwner` を継承する。子は Parallel と同じく専用の strand で動かし、デコレータ自身は親の strand の先端に留まる。そのため、子が Running の間もデコレータの `tick` が毎回呼ばれ、`Child::tick()` は子の strand を1回進める（子の深さに依存しない）。halt では子の strand を止めてから `Decorator::halt()` を呼ぶ。XML では「登録された種別名で、子を1つ持つ要素」がデコレータになる。親の strand からは Action 1つに数える
+- **独自デコレータ**（`Kind::CustomDecorator`）：`Decorator : Node` を継承する。子は Parallel と同じく専用の strand で動かし、デコレータ自身は親の strand の先端に留まる。そのため、子が Running の間もデコレータの `tick` が毎回呼ばれ、`Child::tick()` は子の strand を1回進める（子の深さに依存しない）。halt では子の strand を止めてから `Decorator::on_halt()` を呼ぶ。XML では「登録された種別名で、子を1つ持つ要素」がデコレータになる。親の strand からは Action 1つに数える
 - **ParallelAll**：Parallel と同じ strand の持ち方で、結果だけを「全部の子が終わってから、失敗数 ≥ `max_failures` なら Failure」にする
 - **Switch**：各 case の条件（`variable == case_k`）を式として持つ。case の値は変数の型に合わせて読む（`case_1="1"` は string の変数とも int の変数とも比べられる。読めなければ型エラー）。子に入るときだけ前から評価し、最初に真の case の子、なければ最後の子（default）に入る。子が Running の間は評価し直さない
 - **IfElse**：`if` の条件を式として持ち、子は真のときと偽のときの 2 つ（2 つでなければエラー）。子に入るときだけ評価し、選んだ子が終わるまで評価し直さない（BT.CPP の `IfThenElse` と同じ）
@@ -242,7 +242,7 @@ struct Node {
 ```
 
 - ノード `index` の最初の子は `index + 1`、子 `child` の次の兄弟は `nodes[child].end`。部分木の範囲が `[index, end)` で表せる
-- 構造（`TreeDefinition`）は変わらないデータで、実行状態は添字ごとの実行時ノード（`runtime::Node`）が持つ。Generator が `TreeDefinition` の各ノードに対して種類ごとのクラスを1つ作り、子の添字・条件の式・Action のインスタンスなどを渡す
+- 構造（`TreeDefinition`）は変わらないデータで、実行状態は添字ごとのノード（`Node`）が持つ。Generator が `TreeDefinition` の各ノードに対して種類ごとのクラスを1つ作り、子の添字・条件の式・Action のインスタンスなどを渡す
 
 | 置き場所 | 中身 |
 | --- | --- |
@@ -251,8 +251,8 @@ struct Node {
 | `RepeatNode` | 子が完了した回数 |
 | `TimeoutNode`・`DelayNode` | 期限と、待っているか |
 | `WhileNode`・`TimeoutNode` | 子に入っているか |
-| `ActionNode`・`CustomDecoratorNode` | 開始済みか（`start` を呼んだか） |
-| `Strand`（`Tree::main_`・`ParallelNode`・`CustomDecoratorNode`） | 実行中のノードの stack（後述） |
+| `Action`・`Decorator` | 開始済みか（`on_start` を呼んだか） |
+| `Strand`（`Tree::main_`・`ParallelNode`・`Decorator`） | 実行中のノードの stack（後述） |
 
 構造側（`TreeDefinition`）の解析結果：
 
@@ -297,7 +297,7 @@ template <class T> struct Slot : SlotBase { T value; };
 | `In<T>` | `const Slot<T>*` | `*in`、`in->`、`in.get()`。ポインタを1回たどるだけ |
 | `Out<T>` | `Slot<T>*` | `set(v)` で書いて `bump()`。`reference()` で直接いじったら `touch()` |
 
-ポートは `Action`・`Condition`・`Decorator` のメンバとして宣言する。`In` / `Out` のコンストラクタは `PortOwner*` を受け取る。`register_node<T>` / `register_condition<T>` が `T` を1回作ってポートの一覧を読むので、Analyzer は葉を作る前にポートを検査できる。
+ポートは `Action`・`Condition`・`Decorator` のメンバとして宣言する。`In` / `Out` のコンストラクタは `Component*` を受け取る。`register_node<T>` / `register_condition<T>` が `T` を1回作ってポートの一覧を読むので、Analyzer は葉を作る前にポートを検査できる。
 
 ```cpp
 struct Approach : Action {
@@ -323,7 +323,7 @@ struct Approach : Action {
 
 tick のたびにルートからたどり直すと、深さに比例したコストがかかる。kodama は実行中のノードを **strand**（ルート側が先頭の stack）に積んでおき、次の tick はその先端から再開する。
 
-- どのノードも `runtime::Node` で、`tick()`・`next(Status)`・`halt()` を持つ。`tick()` と `next()` は「この子を積む」「Running のまま留まる」「この Status で終わる」のどれかを返す（`NodeResult`）
+- どのノードも `Node` で、`tick()`・`next(Status)`・`halt()` を持つ。`tick()` と `next()` は「この子を積む」「Running のまま留まる」「この Status で終わる」のどれかを返す（`NodeResult`）
 - 積んだノードはすぐ `tick()` する。子を返されたら積んで `tick()`、終わったら pop して親の `next()` に結果を渡す。これを Running が出るまで繰り返す
 - 経路の途中で毎 tick 確認が必要なノード（`need_check`：`Timeout`・`While`）は、先端より先に確認する
 - 1本の strand で `tick()` する Action は 1 tick に1つまで（`uses_action`：`Action`・`Parallel`・`ParallelAll`・独自デコレータ）
@@ -366,7 +366,7 @@ class Strand {
 };
 ```
 
-- 持ち主がそれぞれ持つ。メインの1本は `Tree`、Parallel の子ごとの1本は `ParallelNode`、独自デコレータの1本は `CustomDecoratorNode`
+- 持ち主がそれぞれ持つ。メインの1本は `Tree`、Parallel の子ごとの1本は `ParallelNode`、独自デコレータの1本は `Decorator`
 - 容量はツリーの最大の深さぶんを事前に確保するので、tick 中にヒープ確保は起きない
 - 積むときに `need_check` なら `checkpoints` に位置を記録し、pop で外す
 
@@ -442,8 +442,8 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 
 `Strand::truncate(length)` が、strand の位置 `length` より上を先端から順に、各ノードの `halt()` を呼んで pop する。子 → 親の順に止まる。
 
-- `ActionNode` は開始済みのときだけ `Action::halt()` を呼ぶ
-- `ParallelNode` は子の strand をすべて halt する。`CustomDecoratorNode` は子の strand を halt してから `Decorator::halt()` を呼ぶ
+- `Action` は開始済みのときだけ `on_halt()` を呼ぶ
+- `ParallelNode` は子の strand をすべて halt する。`Decorator` は子の strand を halt してから `on_halt()` を呼ぶ
 - そのほかのノードは、入る前の状態に戻す（`Sequence` の位置など）
 - `Tree::halt()` はメインの strand を `halt()`（全部 `truncate`）する
 
@@ -453,7 +453,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 
 ### 実行方式の比較（2026-12-02、旧実行系）
 
-> 以下は旧実行系（Reactive 系・純粋な葉のメモ・Blackboard の変更を起点にした再評価を持ち、制御ノードを switch で実行する `Executor`）のときの記録。今の実行系は、上に書いた `runtime::Node` と strand による方式。
+> 以下は旧実行系（Reactive 系・純粋な葉のメモ・Blackboard の変更を起点にした再評価を持ち、制御ノードを switch で実行する `Executor`）のときの記録。今の実行系は、上に書いた `Node` と strand による方式。
 
 この方式に決める前に、4つの実行方式を実装して比べた（`bench/results/2026-12-02_engine_comparison.csv`）。
 

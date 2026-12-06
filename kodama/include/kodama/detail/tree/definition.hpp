@@ -8,7 +8,7 @@
 
 namespace kodama {
 
-struct Node {
+struct NodeDefinition {
   Kind kind;
 
   // このサブツリーの最後のノードの次（前順）
@@ -21,7 +21,7 @@ struct Node {
 // 実行用に平坦化したツリーと、構造の解析結果。Generator が作り、Tree が持つ
 struct TreeDefinition {
   // 前順
-  std::vector<Node> nodes;
+  std::vector<NodeDefinition> nodes;
 
   // --- compute_layout() が設定する
 

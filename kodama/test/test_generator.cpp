@@ -50,7 +50,7 @@ int main() {
   // If・While の else と、独自デコレータ
   {
     struct Pass : Decorator {
-      Status tick(Context&, Child& child) override { return child.tick(); }
+      Status on_tick(Context&, Child& child) override { return child.tick(); }
     };
     fixture.builder.register_node<Pass>("Pass");
 

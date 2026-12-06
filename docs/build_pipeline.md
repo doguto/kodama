@@ -113,7 +113,7 @@ Optimizer(catalog, blackboard).optimize(tree);
 
 1. IR を行きがけ順の配列に平坦化し、最大の深さ・Parallel のしきい値を計算する
 2. スロット配置に従って、まだないスロットを確保し、`<Variable>` の初期値を入れる。型は Analyzer で検査済み
-3. 各ノードに種類ごとの実行時ノード（`src/runtime/nodes.hpp`）を作る。登録された Action・独自デコレータは生成して、各ポートにスロットへのポインタを入れる。リテラルとデフォルト値は名前のないスロットに入れる
+3. 各ノードに種類ごとのノードを作る。組み込みのノードは `src/runtime/node/builtin/` のもの。登録された Action・独自デコレータはそれ自体が `Node` なので、生成して各ポートにスロットへのポインタを入れ、そのまま使う。リテラルとデフォルト値は名前のないスロットに入れる
 4. 条件を `script::compile_condition`、スクリプトを `script::compile_script` で型の決まった式の木にする。Condition の呼び出しは、そのたびに Condition を生成してポートをつなぎ、式の木の葉にする
 5. 実行時ノードを `Tree` に渡し、`Tree::initialize()` で根を積む
 
@@ -121,7 +121,7 @@ Optimizer(catalog, blackboard).optimize(tree);
 
 ## ポート
 
-ポートは `Action`・`Condition`・`Decorator`（どれも `PortOwner` を継承する）のメンバとして宣言する。名前・型・デフォルト値を書くのはこの 1 か所だけ。
+ポートは `Action`・`Condition`・`Decorator`（どれも `Component` を継承する）のメンバとして宣言する。名前・型・デフォルト値を書くのはこの 1 か所だけ。
 
 ```cpp
 struct IsBatteryLow : Condition {
@@ -132,7 +132,7 @@ struct IsBatteryLow : Condition {
 };
 ```
 
-- `In` / `Out` は作られるときに、持ち主の `PortOwner` へ名前・型・デフォルト値・自分の場所を登録する。名前とデフォルト値は持ち主の側の一覧に置き、`In<T>` / `Out<T>` 自体はスロットへのポインタ 1 つのままにする
+- `In` / `Out` は作られるときに、持ち主の `Component` へ名前・型・デフォルト値・自分の場所を登録する。名前とデフォルト値は持ち主の側の一覧に置き、`In<T>` / `Out<T>` 自体はスロットへのポインタ 1 つのままにする
 - `TreeBuilder::register_node<T>` / `register_condition<T>` は `T` を 1 回だけ作り、登録されたポートの一覧を `NodeSchema` として保存する。作ったものは捨てる
 - Generator は Action・独自デコレータ・Condition を作ったあと、ポートの一覧をたどってスロットへのポインタを入れる
 - コンストラクタに副作用を持たせない（登録時に一度作って捨てるため）。受け取った参照を持つだけにし、外部との接続などの準備は `start()` か準備用のフックで行う

@@ -6,8 +6,6 @@
 #include "kodama/node/action.hpp"
 #include "kodama/node/condition.hpp"
 #include "kodama/node/decorator.hpp"
-#include "runtime/node/base/action_node.hpp"
-#include "runtime/node/base/custom_decorator_node.hpp"
 #include "runtime/node/builtin/constant_node.hpp"
 #include "runtime/node/builtin/delay_node.hpp"
 #include "runtime/node/builtin/if_else_node.hpp"
@@ -62,7 +60,7 @@ class Flattener final : public ir::Visitor {
  private:
   uint32_t begin(const ir::Node& node, Kind kind, int32_t parameter, int32_t second_parameter) {
     const uint32_t index = (uint32_t)definition.nodes.size();
-    definition.nodes.push_back(Node{kind, 0, parameter, second_parameter});
+    definition.nodes.push_back(NodeDefinition{kind, 0, parameter, second_parameter});
     sources.push_back(&node);
     return index;
   }
@@ -73,7 +71,7 @@ class Flattener final : public ir::Visitor {
 std::string where(const ir::Node& node) { return to_string(node.location) + ": " + node.name + ": "; }
 
 // ports の引数でポートをスロットへ結びつける。引数の無いポートはデフォルト値
-void bind_ports(PortOwner& owner, const ir::Ports& ports, Blackboard& blackboard, const std::string& head) {
+void bind_ports(Component& owner, const ir::Ports& ports, Blackboard& blackboard, const std::string& head) {
   for (auto& port : owner.ports()) {
     const ir::Argument* argument = nullptr;
     for (auto& [port_name, given] : ports) {
@@ -129,7 +127,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     const NodeSchema* schema = catalog_.find(type);
     if (!schema) throw Error(head + "unknown node type '" + type + "'");
 
-    std::unique_ptr<PortOwner> object;
+    std::unique_ptr<Component> object;
     try {
       object = schema->make();
     } catch (const std::exception& error) {
@@ -153,10 +151,10 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
   auto condition = [&](const script::Code& code) { return script::compile_condition(code.condition, tree.environment, *blackboard, call); };
 
-  std::vector<std::unique_ptr<runtime::Node>> nodes(definition->size());
+  std::vector<std::unique_ptr<Node>> nodes(definition->size());
 
   for (uint32_t index = 0; index < definition->size(); index++) {
-    const Node& node = definition->nodes[index];
+    const NodeDefinition& node = definition->nodes[index];
     const ir::Node& source = *flattener.sources[index];
 
     std::vector<uint32_t> children;
@@ -164,13 +162,13 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
     const uint32_t first = definition->first_child(index);
     const Status otherwise = static_cast<Status>(node.second_parameter);
-    std::unique_ptr<runtime::Node> created;
+    std::unique_ptr<Node> created;
 
     switch (node.kind) {
       case Kind::Action: {
         auto& action = static_cast<const ir::Action&>(source);
         auto object = make(action.type, action.ports, where(source));
-        created = std::make_unique<runtime::ActionNode>(std::unique_ptr<Action>(static_cast<Action*>(object.release())));
+        created.reset(static_cast<Action*>(object.release()));
         break;
       }
 
@@ -229,7 +227,9 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
       case Kind::CustomDecorator: {
         auto& decorator = static_cast<const ir::Decorator&>(source);
         auto object = make(decorator.type, decorator.ports, where(source));
-        created = std::make_unique<runtime::CustomDecoratorNode>(*out, first, std::unique_ptr<Decorator>(static_cast<Decorator*>(object.release())));
+        auto* created_decorator = static_cast<Decorator*>(object.release());
+        created.reset(created_decorator);
+        created_decorator->attach(*out, first);
         break;
       }
     }

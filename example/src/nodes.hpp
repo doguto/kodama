@@ -23,7 +23,7 @@ struct MoveTo : Action {
   bool moving = false;
   Clock::time_point arrival{};
 
-  Status tick(Context& context) override {
+  Status on_tick(Context& context) override {
     if (!moving) {
       moving = true;
       arrival = context.now() + milliseconds(*duration_milliseconds);
@@ -36,7 +36,7 @@ struct MoveTo : Action {
     return Status::Success;
   }
 
-  void halt() override {
+  void on_halt() override {
     moving = false;
     std::printf("[MoveTo] %s: interrupted\n", goal->c_str());
   }
@@ -45,7 +45,7 @@ struct MoveTo : Action {
 struct WaitForItem : Action {
   In<bool> visible{this, "visible"};
 
-  Status tick(Context&) override {
+  Status on_tick(Context&) override {
     return *visible ? Status::Success : Status::Running;
   }
 };
@@ -58,7 +58,7 @@ struct Grasp : Action {
   Out<bool> holding{this, "holding"};
   int attempts = 0;
 
-  Status tick(Context&) override {
+  Status on_tick(Context&) override {
     if (++attempts % 2 == 1) {
       std::printf("[Grasp] slipped\n");
       return Status::Failure;
@@ -78,7 +78,7 @@ struct Charge : Action {
   In<double> battery{this, "battery"};
   In<double> target{this, "target"};
 
-  Status tick(Context&) override {
+  Status on_tick(Context&) override {
     if (!world.charging) {
       world.charging = true;
       std::printf("[Charge] start (battery %.2f)\n", *battery);
@@ -91,7 +91,7 @@ struct Charge : Action {
     return Status::Success;
   }
 
-  void halt() override {
+  void on_halt() override {
     world.charging = false;
   }
 };

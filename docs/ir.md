@@ -124,14 +124,14 @@ Condition（`register_condition` で登録した種別）は IR のノードに�
 
 ## Generator での対応
 
-IR を行きがけ順にたどり、実行用の `TreeDefinition::nodes`（`Node{kind, end, parameter, second_parameter}` の配列）にする。そのあと各ノードに、種類ごとの実行時ノード（`src/runtime/nodes.hpp`）を1つ作る。
+IR を行きがけ順にたどり、実行用の `TreeDefinition::nodes`（`NodeDefinition{kind, end, parameter, second_parameter}` の配列）にする。そのあと各ノードに、種類ごとのノード（`Node` の派生。組み込みは `src/runtime/node/builtin/`）を1つ作る。
 
-| IR | `Node.kind` | 実行時ノード |
+| IR | `NodeDefinition::kind` | ノード |
 | --- | --- | --- |
-| `Action` | `Action` | `ActionNode`。登録された種別のインスタンスを持ち、ポートはスロットにつなぐ |
+| `Action` | `Action` | 登録された種別のインスタンス（`Action : Node`）そのもの。ポートはスロットにつなぐ |
 | `Script` | `Script` | `ScriptNode`（`script::compile_script` の代入の列） |
 | `Constant` | `Script` | `ConstantNode`（いつも同じ Status） |
-| `Decorator` | `kind` | `If`・`While` は条件の式の木を持つ `IfNode`・`WhileNode`、独自デコレータはそのインスタンスを持つ `CustomDecoratorNode`。ほかは種類ごとのノード |
+| `Decorator` | `kind` | `If`・`While` は条件の式の木を持つ `IfNode`・`WhileNode`、独自デコレータは登録された種別のインスタンス（`Decorator : Node`）そのもので、作ったあとに子の strand を持たせる。ほかは種類ごとのノード |
 | `Control` | `kind` | `Switch`・`IfElse` は `cases` の式の木を持つ `SwitchNode`・`IfElseNode`。ほかは `SequenceNode`・`ParallelNode` |
 
 - `parameter`・`second_parameter` はそのまま `Node` に写し、実行時ノードを作るときに渡す

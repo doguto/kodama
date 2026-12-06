@@ -3,7 +3,7 @@
 #include <memory>
 #include <vector>
 
-#include "kodama/detail/runtime/node.hpp"
+#include "kodama/node/node.hpp"
 #include "script/compiler.hpp"
 
 namespace kodama::runtime {

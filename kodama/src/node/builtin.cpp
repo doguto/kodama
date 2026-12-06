@@ -11,16 +11,16 @@ namespace {
 
 template <Status S>
 struct Always final : Action {
-  Status tick(Context&) override { return S; }
+  Status on_tick(Context&) override { return S; }
 };
 
 struct Sleep final : Action {
   In<int> milliseconds{this, "milliseconds"};
   Clock::time_point until{};
 
-  void start(Context& context) override { until = context.now() + std::chrono::milliseconds(*milliseconds); }
+  void on_start(Context& context) override { until = context.now() + std::chrono::milliseconds(*milliseconds); }
 
-  Status tick(Context& context) override { return context.now() < until ? Status::Running : Status::Success; }
+  Status on_tick(Context& context) override { return context.now() < until ? Status::Running : Status::Success; }
 };
 
 }  // namespace

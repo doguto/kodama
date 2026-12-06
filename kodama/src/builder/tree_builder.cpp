@@ -9,13 +9,15 @@
 
 namespace kodama {
 
-TreeBuilder::TreeBuilder() : catalog_(std::make_unique<NodeCatalog>()) { add_builtin_nodes(*catalog_); }
+TreeBuilder::TreeBuilder() : catalog_(std::make_unique<NodeCatalog>()) {
+  add_builtin_nodes(*catalog_);
+}
 
 TreeBuilder::~TreeBuilder() = default;
 TreeBuilder::TreeBuilder(TreeBuilder&&) noexcept = default;
 TreeBuilder& TreeBuilder::operator=(TreeBuilder&&) noexcept = default;
 
-void TreeBuilder::add(const std::string& id, std::function<std::unique_ptr<PortOwner>()> make, NodeCategory category) const {
+void TreeBuilder::add(const std::string& id, ComponentFactory make, NodeCategory category) const {
   catalog_->add(id, std::move(make), category);
 }
 
