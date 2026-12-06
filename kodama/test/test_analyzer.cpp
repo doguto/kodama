@@ -6,7 +6,7 @@
 
 using namespace test;
 
-struct Copy : Leaf {
+struct Copy : Action {
   In<std::string> in{this, "in"};
   Out<std::string> out{this, "out"};
 
@@ -16,14 +16,18 @@ struct Copy : Leaf {
   }
 };
 
-// 行きがけ順に Action を集める
+// 行きがけ順に Action と、条件を持つデコレータ（If・While）を集める
 struct Actions final : ir::Visitor {
   std::vector<ir::Action*> found;
+  std::vector<ir::Decorator*> guards;
 
   void visit(ir::Action& node) override { found.push_back(&node); }
   void visit(ir::Script&) override {}
   void visit(ir::Constant&) override {}
-  void visit(ir::Decorator& node) override { node.child->accept(*this); }
+  void visit(ir::Decorator& node) override {
+    if (node.condition) guards.push_back(&node);
+    node.child->accept(*this);
+  }
   void visit(ir::Control& node) override {
     for (auto& child : node.children) child->accept(*this);
   }
@@ -45,9 +49,9 @@ static Attributes attributes(const ir::Action& action) {
 
 int main() {
   NodeCatalog catalog;
-  catalog.add<Script>("S");
-  catalog.add<IsPositive>("IsPositive");
-  catalog.add<Copy>("Copy");
+  catalog.add<Script>("S", NodeCategory::Action);
+  catalog.add<IsPositive>("IsPositive", NodeCategory::Condition);
+  catalog.add<Copy>("Copy", NodeCategory::Action);
 
   auto analyze = [&](const std::string& xml, std::string_view entry) {
     return Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), entry);
@@ -57,57 +61,69 @@ int main() {
 
   // 基本: 制御ノード・パラメータ・葉の属性
   {
-    auto tree = analyze(R"(<Kodama><Tree id="A">
-      <ReactiveSequence>
-        <IsPositive x="{v}"/>
+    auto tree = analyze(R"xml(<Kodama><Tree id="A">
+      <While if="IsPositive(x: v) &amp;&amp; IsPositive(x: -2)" else="Success">
         <Timeout milliseconds="3000"><Repeat cycles="-1"><S name="act"/></Repeat></Timeout>
-      </ReactiveSequence></Tree></Kodama>)", "A");
+      </While></Tree></Kodama>)xml", "A");
 
-    auto* root = dynamic_cast<ir::Control*>(tree.root.get());
-    CHECK(root && root->kind == Kind::ReactiveSequence && root->children.size() == 2);
+    auto* root = dynamic_cast<ir::Decorator*>(tree.root.get());
+    CHECK(root && root->kind == Kind::While && root->second_parameter == (int32_t)Status::Success);
 
-    auto* timeout = dynamic_cast<ir::Decorator*>(root->children[1].get());
+    const script::Expression& condition = root->condition->condition;
+    CHECK(condition.operation == script::Operation::And && condition.children.size() == 2);
+
+    const script::Expression& call = condition.children[0];
+    CHECK(call.operation == script::Operation::Call && call.text == "IsPositive" && call.arguments.size() == 1);
+    CHECK(call.arguments[0].port == "x" && call.arguments[0].is_key && call.arguments[0].text == "v");
+    CHECK(call.location.line == 2 && call.location.column == 18);
+
+    const script::CallArgument& negative = condition.children[1].arguments[0];
+    CHECK(!negative.is_key && negative.text == "-2");
+
+    auto* timeout = dynamic_cast<ir::Decorator*>(root->child.get());
     CHECK(timeout && timeout->kind == Kind::Timeout && timeout->parameter == 3000);
 
     auto* repeat = dynamic_cast<ir::Decorator*>(timeout->child.get());
     CHECK(repeat && repeat->kind == Kind::Repeat && repeat->parameter == -1 && repeat->child->name == "act");
 
     auto found = actions(tree);
-    CHECK(attributes(*found[0]) == Attributes({{"x", "{v}"}}));
-    CHECK(found[0]->location.line == 3 && found[0]->location.column == 9);
+    CHECK(found[0]->name == "act" && attributes(*found[0]).empty());
+    CHECK(found[0]->location.line == 3 && found[0]->location.column == 58);
 
-    // ポートの型で、キーの型が決まる
+    // 呼び出しの引数のポートの型で、キーの型が決まる
     CHECK(*tree.keys["v"]->type == typeid(int));
   }
 
   // SubTree 展開とキーの付け替え
   {
-    auto tree = analyze(R"(<Kodama>
+    auto tree = analyze(R"xml(<Kodama>
   <Tree id="Main">
-    <ReactiveSequence name="root">
-      <IsPositive x="{battery}"/>
-      <Parallel success_count="-1" failure_count="1">
-        <SubTree id="Approach" goal="{target}" gain="3" last_gain="{@last_gain}"/>
-        <Retry attempts="2"><S name="sense"/></Retry>
-      </Parallel>
-      <SubTree id="Approach" goal="{home}" _autoremap="true"/>
-    </ReactiveSequence>
+    <While name="root" if="IsPositive(x: battery)">
+      <Sequence>
+        <Parallel success_count="-1" failure_count="1">
+          <SubTree id="Approach" goal="{target}" gain="3" last_gain="{@last_gain}" level="2"/>
+          <Retry attempts="2"><S name="sense"/></Retry>
+        </Parallel>
+        <SubTree id="Approach" goal="{home}" _autoremap="true"/>
+        <SubTree id="Approach" goal="{home}" level="{battery}"/>
+      </Sequence>
+    </While>
   </Tree>
   <Tree id="Approach">
     <Timeout milliseconds="1000">
       <Sequence>
         <Copy in="{goal}" out="{tmp}"/>
         <Copy in="{gain}" out="{last_gain}"/>
-        <S/>
+        <If if="IsPositive(x: level) || IsPositive(x: 1)"><S/></If>
       </Sequence>
     </Timeout>
   </Tree>
-</Kodama>)", "Main");
+</Kodama>)xml", "Main");
 
     std::vector<Attributes> copies;
     for (auto* action : actions(tree))
       if (action->type == "Copy") copies.push_back(attributes(*action));
-    CHECK(copies.size() == 4);
+    CHECK(copies.size() == 6);
 
     // 1回目: goal は {target}、gain はリテラル、tmp は非公開、@ は根
     CHECK(copies[0] == Attributes({{"in", "{target}"}, {"out", "{Approach#1/tmp}"}}));
@@ -118,6 +134,23 @@ int main() {
     CHECK(copies[3] == Attributes({{"in", "{gain}"}, {"out", "{last_gain}"}}));
 
     CHECK(actions(tree)[1]->name == "Approach/Copy");
+
+    // 式の中の呼び出しの引数も、ポートと同じく付け替える。リテラルを渡せばリテラルになる
+    Actions visitor;
+    tree.root->accept(visitor);
+    std::vector<std::string> levels;
+    for (auto* guard : visitor.guards) {
+      const script::Expression& condition = guard->condition->condition;
+      if (condition.operation != script::Operation::Or) continue;
+
+      const script::CallArgument& level = condition.children[0].arguments[0];
+      levels.push_back(level.is_key ? "{" + level.text + "}" : level.text);
+
+      // リテラルの引数はそのまま
+      CHECK(!condition.children[1].arguments[0].is_key && condition.children[1].arguments[0].text == "1");
+    }
+    CHECK(levels == std::vector<std::string>({"2", "{level}", "{battery}"}));
+    CHECK(*tree.keys["battery"]->type == typeid(int));
   }
 
   // 非公開キーの番号は <Tree> ごとに 1 から振る
@@ -255,16 +288,16 @@ int main() {
   CHECK(has(error_of_xml("<Kodama><Tree id='M'><SubTree id='P' nope='{x}'/></Tree>"
                          "<Tree id='P'><Copy in='a' out='{o}'/></Tree></Kodama>"),
             "t.xml:1:22: tree 'P' has no key 'nope'"));
-  CHECK(has(error_of_xml("<Kodama><Tree id='M'><Sequence><SubTree id='P' x='{k}'/><IsPositive x='{k}'/></Sequence></Tree>"
+  CHECK(has(error_of_xml("<Kodama><Tree id='M'><Sequence><SubTree id='P' x='{k}'/><If if='IsPositive(x: k)'><S/></If></Sequence></Tree>"
                          "<Tree id='P'><Copy in='{x}' out='{o}'/></Tree></Kodama>"),
             "'k' is int here, but string"));
   {
-    auto tree = analyze("<Kodama><Tree id='M'><SubTree id='P' o='{@r}'/></Tree><Tree id='P'><IsPositive x='{o}'/></Tree></Kodama>", "M");
+    auto tree = analyze("<Kodama><Tree id='M'><SubTree id='P' o='{@r}'/></Tree><Tree id='P'><If if='IsPositive(x: o)'><S/></If></Tree></Kodama>", "M");
     CHECK(*tree.keys["r"]->type == typeid(int));
   }
   CHECK(has(error_of([&] {
               analyze("<Kodama><Tree id='M'><Sequence><SubTree id='P' o='{@r}'/><Copy in='a' out='{r}'/></Sequence></Tree>"
-                      "<Tree id='P'><IsPositive x='{o}'/></Tree></Kodama>",
+                      "<Tree id='P'><If if='IsPositive(x: o)'><S/></If></Tree></Kodama>",
                       "M");
             }),
             "'@r' is int here, but"));
@@ -272,7 +305,8 @@ int main() {
   // @ は SubTree の引数でだけ使える
   CHECK(has(error_of_xml("<Kodama><Tree id='A'><Copy in='{@x}' out='{o}'/></Tree></Kodama>"), "'@' can only be used in SubTree arguments"));
   CHECK(has(error_of_xml("<Kodama><Tree id='A'><Script code='@x := 1'/></Tree></Kodama>"), "'@' can only be used in SubTree arguments"));
-  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Condition if='@x &gt; 1'/></Tree></Kodama>"), "'@' can only be used in SubTree arguments"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='@x &gt; 1'><S/></If></Tree></Kodama>"), "'@' can only be used in SubTree arguments"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='IsPositive(x: @x)'><S/></If></Tree></Kodama>"), "'@' can only be used in SubTree arguments"));
 
   // <Variable> は <Tree> の中で、ノードより前に置く
   CHECK(has(error_of_xml("<Kodama><Variable name='v' type='int'/><Tree id='A'><S/></Tree></Kodama>"), "<Variable> must be inside <Tree>"));
@@ -287,9 +321,44 @@ int main() {
   // 登録内容を知らない検査ツール用: 未登録の種別のポートは検査しない
   {
     auto tree = Analyzer(catalog, {}, {false}).analyze(
-        xml::parse("<Kodama><Tree id='A'><Sequence><Nope a='{k}'/><Condition if='k &gt; 0'/></Sequence></Tree></Kodama>", "t.xml"), "A");
+        xml::parse("<Kodama><Tree id='A'><Sequence><Nope a='{k}'/><While if='k &gt; 0 &amp;&amp; Unknown(a: k, b: 1)'><Deco><S/></Deco></While>"
+                   "</Sequence></Tree></Kodama>",
+                   "t.xml"),
+        "A");
     CHECK(actions(tree)[0]->type == "Nope");
   }
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='Unknown(a: 1)'><S/></If></Tree></Kodama>"), "t.xml:1:30: unknown condition 'Unknown'"));
+
+  // 廃止した要素は、代わりの書き方を示して止める
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><ReactiveSequence><S/></ReactiveSequence></Tree></Kodama>"),
+            "t.xml:1:22: <ReactiveSequence> was removed: guard the work with <While"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><ReactiveFallback><S/></ReactiveFallback></Tree></Kodama>"), "<ReactiveFallback> was removed"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Condition if='true'/></Tree></Kodama>"), "<Condition> was removed: use <If"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Precondition if='true'><S/></Precondition></Tree></Kodama>"), "<Precondition> was removed"));
+
+  // If・While の形
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='true'><S/><S/></If></Tree></Kodama>"), "<If> must have exactly one child"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><While if='true'/></Tree></Kodama>"), "<While> must have exactly one child"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><While><S/></While></Tree></Kodama>"), "<While> requires 'if'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='true' else='Running'><S/></If></Tree></Kodama>"), "<If> else must be Success or Failure"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><While if='true' then='x'><S/></While></Tree></Kodama>"), "no attribute 'then'"));
+
+  // Condition は式の中でだけ呼べ、Action は式の中で呼べない
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><IsPositive x='1'/></Tree></Kodama>"),
+            "t.xml:1:22: 'IsPositive' is a condition: call it inside <If if=\"...\"> or <While if=\"...\">"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='S()'><S/></If></Tree></Kodama>"),
+            "'S' is not a condition (register it with register_condition)"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Script code='b := S()'/></Tree></Kodama>"), "'S' is not a condition"));
+
+  // 呼び出しの引数はポートとして検査する
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='IsPositive()'><S/></If></Tree></Kodama>"), "IsPositive requires argument 'x'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='IsPositive(x: 1, y: 2)'><S/></If></Tree></Kodama>"), "IsPositive has no port 'y'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='IsPositive(x: 1, x: 2)'><S/></If></Tree></Kodama>"), "argument 'x' is given twice"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='IsPositive(x: 1.5)'><S/></If></Tree></Kodama>"),
+            "port 'x' of IsPositive: cannot read '1.5' as int"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><If if='IsPositive(x: \"a\")'><S/></If></Tree></Kodama>"), "cannot read 'a' as int"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Sequence><Copy in='a' out='{k}'/><If if='IsPositive(x: k)'><S/></If></Sequence></Tree></Kodama>"),
+            "'k' is int here, but string"));
 
   // 複数の定義ファイル: SubTree はファイルをまたいで引け、エラーは要素のあるファイルを指す
   {

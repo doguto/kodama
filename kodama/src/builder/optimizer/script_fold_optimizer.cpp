@@ -206,6 +206,7 @@ bool ScriptFoldOptimizer::optimize(Expression& expression) const {
   switch (expression.operation) {
     case Operation::Literal:
     case Operation::Variable:
+    case Operation::Call:
       return changed;
 
     case Operation::Not:

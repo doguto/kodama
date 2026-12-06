@@ -4,17 +4,17 @@
 #include <utility>
 
 #include "kodama/blackboard/slot.hpp"
-#include "kodama/node/leaf.hpp"
+#include "kodama/node/port_owner.hpp"
 
 namespace kodama {
 
-// 葉のメンバとして宣言する。ツリーの生成時にスロットへ結びつけ、tick 中は名前で引かない。
+// Action・Condition・Decorator のメンバとして宣言する。ツリーの生成時にスロットへ結びつけ、tick 中は名前で引かない。
 //   In<double> speed{this, "speed", 0.5};
 template <typename T>
 class In {
  public:
-  In(Leaf* owner, std::string name) { declare(owner, std::move(name), {}); }
-  In(Leaf* owner, std::string name, T default_value) { declare(owner, std::move(name), std::any(std::move(default_value))); }
+  In(PortOwner* owner, std::string name) { declare(owner, std::move(name), {}); }
+  In(PortOwner* owner, std::string name, T default_value) { declare(owner, std::move(name), std::any(std::move(default_value))); }
 
   In(const In&) = delete;
   In& operator=(const In&) = delete;
@@ -25,7 +25,7 @@ class In {
   uint32_t version() const { return slot_->version; }
 
  private:
-  void declare(Leaf* owner, std::string name, std::any default_value) {
+  void declare(PortOwner* owner, std::string name, std::any default_value) {
     owner->declare_port(PortDeclaration{
         std::move(name),
         false,
@@ -43,7 +43,7 @@ class In {
 template <typename T>
 class Out {
  public:
-  Out(Leaf* owner, std::string name) {
+  Out(PortOwner* owner, std::string name) {
     owner->declare_port(PortDeclaration{
         std::move(name),
         true,

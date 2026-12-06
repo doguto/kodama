@@ -1,4 +1,4 @@
-#include "builder/optimizer/node/precondition_optimizer.hpp"
+#include "builder/optimizer/node/if_optimizer.hpp"
 
 #include "builder/optimizer/node_optimizer.hpp"
 #include "builder/optimizer/replace_node_helper.hpp"
@@ -6,7 +6,7 @@
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> PreconditionOptimizer::optimize(std::unique_ptr<ir::Decorator> node) const {
+std::unique_ptr<ir::Node> IfOptimizer::optimize(std::unique_ptr<ir::Decorator> node) const {
   node->child = NodeOptimizer(catalog_).optimize(std::move(node->child));
   ScriptFoldOptimizer().optimize(node->condition);
 

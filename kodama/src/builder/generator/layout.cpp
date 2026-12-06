@@ -7,7 +7,7 @@ namespace kodama::builder {
 void compute_layout(TreeDefinition& definition) {
   const uint32_t node_count = (uint32_t)definition.size();
 
-  // 根からリーフまでの最長チェーンが、どの strand の長さの上限にもなる
+  // 根から葉までの最長チェーンが、どの strand の長さの上限にもなる
   std::vector<uint32_t> depth(node_count, 1);
   definition.max_depth = 0;
 
@@ -20,18 +20,16 @@ void compute_layout(TreeDefinition& definition) {
     definition.max_depth = std::max(definition.max_depth, depth[index]);
   }
 
-  // strand の配置: [0] メイン, Reactive* ごとに作業用1本, Parallel の子ごとに1本
+  // strand の配置: [0] メイン, 独自デコレータごとに1本, Parallel の子ごとに1本
   definition.parallel_success_threshold.assign(node_count, 0);
   definition.parallel_failure_threshold.assign(node_count, 0);
-  definition.reactive_scratch.assign(node_count, 0);
-  definition.parallel_strands.assign(node_count, 0);
+  definition.child_strands.assign(node_count, 0);
 
   uint32_t strands = 1;
   for (uint32_t index = 0; index < node_count; index++) {
     const Node& node = definition.nodes[index];
 
-    if (is_reactive(node.kind)) definition.reactive_scratch[index] = strands++;
-    if (node.kind == Kind::CustomDecorator) definition.parallel_strands[index] = strands++;
+    if (node.kind == Kind::CustomDecorator) definition.child_strands[index] = strands++;
 
     if (is_parallel(node.kind)) {
       const int32_t total = (int32_t)definition.child_count(index);
@@ -39,7 +37,7 @@ void compute_layout(TreeDefinition& definition) {
       definition.parallel_success_threshold[index] = thresholds.success;
       definition.parallel_failure_threshold[index] = thresholds.failure;
 
-      definition.parallel_strands[index] = strands;
+      definition.child_strands[index] = strands;
       strands += (uint32_t)total;
     }
   }

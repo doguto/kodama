@@ -199,10 +199,8 @@ struct Update final : Assignment {
 
 class Compiler {
  public:
-  Compiler(const Environment& environment, Blackboard& blackboard) : environment_(environment), blackboard_(blackboard) {}
-
-  // 読んだスロット
-  std::vector<SlotBase*> reads;
+  Compiler(const Environment& environment, Blackboard& blackboard, const CallCompiler& call)
+      : environment_(environment), blackboard_(blackboard), call_(call) {}
 
   std::unique_ptr<BooleanExpression> boolean(const Expression& node) {
     switch (node.operation) {
@@ -220,6 +218,7 @@ class Compiler {
       case Operation::Conditional:
         return std::make_unique<Conditional<BooleanExpression, bool>>(boolean(node.children[0]), boolean(node.children[1]),
                                                                       boolean(node.children[2]));
+      case Operation::Call: return call_(node);
       default: throw std::logic_error("script: not a bool expression");
     }
   }
@@ -243,15 +242,7 @@ class Compiler {
   }
 
  private:
-  SlotBase* read(const Expression& node) {
-    SlotBase* slot = blackboard_.find(node.text);
-
-    bool seen = false;
-    for (auto* known : reads) seen |= known == slot;
-    if (!seen) reads.push_back(slot);
-
-    return slot;
-  }
+  SlotBase* read(const Expression& node) { return blackboard_.find(node.text); }
 
   template <class T>
   Slot<T>* typed_slot(const Expression& node) {
@@ -439,19 +430,19 @@ class Compiler {
 
   const Environment& environment_;
   Blackboard& blackboard_;
+  const CallCompiler& call_;
 };
 
 }  // namespace
 
-CompiledCondition compile_condition(const Expression& condition, const Environment& environment, Blackboard& blackboard) {
-  Compiler compiler(environment, blackboard);
-  auto expression = compiler.boolean(condition);
-  return {std::move(expression), std::move(compiler.reads)};
+std::unique_ptr<BooleanExpression> compile_condition(const Expression& condition, const Environment& environment, Blackboard& blackboard,
+                                                     const CallCompiler& call) {
+  return Compiler(environment, blackboard, call).boolean(condition);
 }
 
 std::vector<std::unique_ptr<Assignment>> compile_script(const std::vector<Statement>& statements, const Environment& environment,
-                                                        Blackboard& blackboard) {
-  Compiler compiler(environment, blackboard);
+                                                        Blackboard& blackboard, const CallCompiler& call) {
+  Compiler compiler(environment, blackboard, call);
   std::vector<std::unique_ptr<Assignment>> assignments;
   for (auto& statement : statements) assignments.push_back(compiler.assignment(statement));
   return assignments;

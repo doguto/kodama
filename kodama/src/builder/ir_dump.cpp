@@ -77,6 +77,15 @@ std::string expression_text(const script::Expression& expression, bool top) {
 
     case Operation::Variable: return expression.text;
 
+    case Operation::Call: {
+      std::string out = expression.text + "(";
+      for (size_t index = 0; index < expression.arguments.size(); index++) {
+        const script::CallArgument& argument = expression.arguments[index];
+        out += (index ? ", " : "") + argument.port + ": " + (argument.is_key ? argument.text : "'" + argument.text + "'");
+      }
+      return out + ")";
+    }
+
     case Operation::Negate:
     case Operation::Not: return operation_symbol(expression.operation) + expression_text(children[0], false);
 
@@ -133,8 +142,6 @@ class Dumper {
     if (auto* constant = as<Constant>(node)) return std::string("Constant ") + status_name(constant->status);
 
     if (auto* script = as<Script>(node)) {
-      if (script->code->is_condition) return "Condition [" + expression_text(script->code->condition, true) + "]";
-
       std::string out = "Script {";
       for (size_t index = 0; index < script->code->statements.size(); index++) {
         auto& statement = script->code->statements[index];
@@ -151,7 +158,8 @@ class Dumper {
         case Kind::Retry: return out + " attempts=" + std::to_string(decorator->parameter);
         case Kind::Timeout:
         case Kind::Delay: return out + " milliseconds=" + std::to_string(decorator->parameter);
-        case Kind::Precondition:
+        case Kind::If:
+        case Kind::While:
           return out + " [" + expression_text(decorator->condition->condition, true) + "] else=" +
                  status_name(static_cast<Status>(decorator->second_parameter));
         case Kind::CustomDecorator: return out + " " + decorator->type + ports_text(decorator->ports);

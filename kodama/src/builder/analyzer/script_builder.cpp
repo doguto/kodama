@@ -3,6 +3,7 @@
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/script_literal.hpp"
 #include "builder/helper/key_notation_helper.hpp"
+#include "builder/type_name.hpp"
 #include "script/parser.hpp"
 
 namespace kodama::builder {
@@ -27,12 +28,12 @@ std::shared_ptr<script::Code> ScriptBuilder::code(const Element& element, const 
   auto code = condition ? script::parse_condition(*source, file_of(element.location), locations(element, key))
                         : script::parse_script(*source, file_of(element.location), locations(element, key));
 
-  if (condition) check_variables(code->condition);
+  if (condition) check_expression(code->condition);
 
   for (auto& statement : code->statements) {
     if (is_root_key(statement.variable)) fail(statement.location, at_message);
 
-    check_variables(statement.value);
+    check_expression(statement.value);
     context_.usage.written.insert(statement.variable);
   }
 
@@ -61,10 +62,56 @@ std::shared_ptr<script::Code> ScriptBuilder::case_condition(const std::string& v
   return code;
 }
 
-void ScriptBuilder::check_variables(const script::Expression& expression) const {
-  for (auto& child : expression.children) check_variables(child);
+void ScriptBuilder::check_expression(const script::Expression& expression) {
+  for (auto& child : expression.children) check_expression(child);
+
   if (expression.operation == script::Operation::Variable && is_root_key(expression.text)) {
     fail(expression.location, at_message);
+  }
+
+  if (expression.operation != script::Operation::Call) return;
+
+  const NodeSchema* schema = context_.global.catalog.find(expression.text);
+  if (!schema && context_.global.strict) fail(expression.location, "unknown condition '" + expression.text + "'");
+  if (schema && schema->category != NodeCategory::Condition) {
+    fail(expression.location, "'" + expression.text + "' is not a condition (register it with register_condition)");
+  }
+
+  const auto& arguments = expression.arguments;
+  for (size_t index = 0; index < arguments.size(); index++) {
+    const script::CallArgument& argument = arguments[index];
+
+    for (size_t other = 0; other < index; other++) {
+      if (arguments[other].port == argument.port) fail(argument.location, "argument '" + argument.port + "' is given twice");
+    }
+    if (argument.is_key && is_root_key(argument.text)) fail(argument.location, at_message);
+
+    if (!schema) {
+      if (argument.is_key) context_.usage.key_uses.push_back({argument.text, nullptr, argument.location});
+      continue;
+    }
+
+    const NodeSchema::Port* port = schema->port(argument.port);
+    if (!port) fail(argument.location, expression.text + " has no port '" + argument.port + "'");
+
+    const std::string description = "port '" + argument.port + "' of " + expression.text;
+    if (argument.is_key) {
+      context_.usage.key_uses.push_back({argument.text, port->type, argument.location});
+    } else if (!port->type->parse) {
+      fail(argument.location, description + " is " + type_name(*port->type) + ", which cannot be written as a literal");
+    } else if (!context_.global.literals.readable(*port->type, argument.text)) {
+      fail(argument.location, description + ": cannot read '" + argument.text + "' as " + type_name(*port->type));
+    }
+  }
+
+  if (!schema) return;
+
+  for (auto& port : schema->ports) {
+    if (port.has_default) continue;
+
+    bool given = false;
+    for (auto& argument : arguments) given |= argument.port == port.name;
+    if (!given) fail(expression.location, expression.text + " requires argument '" + port.name + "'");
   }
 }
 
@@ -79,7 +126,7 @@ script::Expression ScriptBuilder::operand(const std::string& raw, const Location
 
   expression.operation = script::Operation::Variable;
   expression.text = strip_braces(raw);
-  check_variables(expression);
+  if (is_root_key(expression.text)) fail(location, at_message);
   return expression;
 }
 

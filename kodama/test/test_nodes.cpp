@@ -52,8 +52,8 @@ struct Counter {
   int64_t total = 0;
 };
 
-// デフォルト構築できず、登録時の引数を受け取る葉
-struct AddTo : Leaf {
+// デフォルト構築できず、登録時の引数を受け取る Action
+struct AddTo : Action {
   AddTo(Counter& counter, Status result) : counter(counter), result(result) { counter.made++; }
 
   Counter& counter;
@@ -81,22 +81,34 @@ int main() {
     fixture.scripts[0]->behavior = [] { return Status::Success; };
     fixture.scripts[1]->behavior = [] { return Status::Running; };
 
+    // 子の strand でも Action は 1 tick に1つ。2つめの S は次の tick に始まる
+    CHECK(tree.tick() == Status::Running);
+    CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 0);
     CHECK(tree.tick() == Status::Running);
     CHECK(tree.tick() == Status::Running);
     CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 2);  // 子は続きから
-    CHECK(retrigger_instance->ticks == 2);                                    // デコレータは毎 tick 呼ばれる
+    CHECK(retrigger_instance->ticks == 3);                                    // デコレータは毎 tick 呼ばれる
 
     tree.post([](Blackboard& blackboard) { blackboard.set<int64_t>("trig", 1); });
     CHECK(tree.tick() == Status::Running);
     CHECK(fixture.scripts[1]->halts == 1 && fixture.scripts[0]->ticks == 2);  // 止めて最初から
 
-    // 親が止めるとデコレータと子も止まる
+    // まだ始まっていない Action は、止めても halt() されない
     tree.halt();
-    CHECK(retrigger_instance->halts == 1 && fixture.scripts[1]->halts == 2);
+    CHECK(retrigger_instance->halts == 1 && fixture.scripts[1]->halts == 1);
 
-    // 子が終わればデコレータも終わり、次へ進む
+    // 親が止めるとデコレータと子も止まる
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Running);
+    tree.halt();
+    CHECK(retrigger_instance->halts == 2 && fixture.scripts[1]->halts == 2);
+
+    // 子が終わればデコレータも終わり、次の tick に次の Action へ進む
     fixture.scripts[1]->behavior = [] { return Status::Success; };
     fixture.scripts[2]->behavior = [] { return Status::Running; };
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Running);
+    CHECK(fixture.scripts[2]->ticks == 0);
     CHECK(tree.tick() == Status::Running);
     CHECK(fixture.scripts[2]->ticks == 1);
 
@@ -110,7 +122,7 @@ int main() {
   {
     Fixture fixture;
     fixture.builder.register_node<CountSuccess>("CountSuccess");
-    auto tree_pointer = fixture.build("<CountSuccess n='2'><ReactiveSequence><AlwaysSuccess/><S/></ReactiveSequence></CountSuccess>");
+    auto tree_pointer = fixture.build("<CountSuccess n='2'><Sequence><AlwaysSuccess/><S/></Sequence></CountSuccess>");
     Tree& tree = *tree_pointer;
 
     int count = 0;
@@ -128,13 +140,13 @@ int main() {
     CHECK(tree.tick() == Status::Success);
   }
 
-  // 葉とデコレータの取り違え
+  // Action とデコレータの取り違え
   {
     Fixture fixture;
     fixture.builder.register_node<CountSuccess>("CountSuccess");
 
     CHECK(has(error_of([&] { fixture.build("<CountSuccess n='1'/>"); }), "t.xml:1:22: 'CountSuccess' is a decorator and needs exactly one child"));
-    CHECK(has(error_of([&] { fixture.build("<S><S/></S>"); }), "is a leaf and cannot have a child"));
+    CHECK(has(error_of([&] { fixture.build("<S><S/></S>"); }), "'S' is an action and cannot have a child"));
     CHECK(has(error_of([&] { fixture.build("<CountSuccess><S/><S/></CountSuccess>"); }), "must have exactly one child"));
     CHECK(has(error_of([&] { fixture.build("<CountSuccess><S/></CountSuccess>"); }), "<CountSuccess> requires port 'n'"));
   }
@@ -148,6 +160,7 @@ int main() {
 
     auto tree_pointer = fixture.build("<Sequence><AddTo/><AddTo step='10'/></Sequence>");
     CHECK(counter.made == 3);
+    CHECK(tree_pointer->tick() == Status::Running);
     CHECK(tree_pointer->tick() == Status::Success);
     CHECK(counter.total == 11);
   }
@@ -183,7 +196,7 @@ int main() {
     CHECK(tree.tick() == Status::Failure);
   }
 
-  // Switch: 値で子を選び、値が変わったら実行中の子を止めて切り替える
+  // Switch: 入るときだけ値で子を選び、実行中に値が変わっても切り替えない
   {
     Fixture fixture;
     auto blackboard = std::make_shared<Blackboard>();
@@ -199,9 +212,14 @@ int main() {
 
     tree.post([](Blackboard& blackboard) { blackboard.set<int64_t>("mode", 7); });
     CHECK(tree.tick() == Status::Running);
-    CHECK(fixture.scripts[1]->halts == 1 && fixture.scripts[3]->ticks == 1);  // default
+    CHECK(fixture.scripts[1]->ticks == 2 && fixture.scripts[1]->halts == 0 && fixture.scripts[3]->ticks == 0);
+
+    fixture.scripts[1]->behavior = [] { return Status::Success; };
+    CHECK(tree.tick() == Status::Success);
+
+    // 次に入るときに選び直す
     CHECK(tree.tick() == Status::Running);
-    CHECK(fixture.scripts[3]->ticks == 2);
+    CHECK(fixture.scripts[3]->ticks == 1);  // default
 
     fixture.scripts[3]->behavior = [] { return Status::Failure; };
     CHECK(tree.tick() == Status::Failure);
@@ -246,6 +264,9 @@ int main() {
     int count = 0;
     fixture.scripts[0]->behavior = [&] { return ++count < 3 ? Status::Failure : Status::Success; };
 
+    // Retry が入り直した S は次の tick に tick される
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Running);
     CHECK(tree.tick() == Status::Success);
     CHECK(fixture.scripts[0]->ticks == 3);
   }
@@ -258,11 +279,12 @@ int main() {
     CHECK(fixture.scripts[0]->ticks == 0);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(40));
+    CHECK(tree.tick() == Status::Running);
     CHECK(tree.tick() == Status::Success);
 
     // ユーザーの登録が組み込みより優先
     Fixture other_fixture;
-    struct No : Leaf {
+    struct No : Action {
       Status tick(Context&) override { return Status::Failure; }
     };
     other_fixture.builder.register_node<No>("AlwaysSuccess");

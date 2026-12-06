@@ -12,25 +12,28 @@ int main() {
   // 前順レイアウト: 最初の子 = i + 1, 次の兄弟 = end
   {
     auto tree = fixture.build(
-        "<ReactiveSequence name='root'>"                                  // 0
-        "<IsPositive x='1'/>"                                             // 1
-        "<Sequence><S name='Approach'/>"                                  // 2, 3
-        "<Timeout milliseconds='3000'><S name='Grasp'/></Timeout>"       // 4, 5
-        "</Sequence></ReactiveSequence>");
+        "<While name='root' if='IsPositive(x: 1)'>"                       // 0
+        "<Sequence><S name='Approach'/>"                                  // 1, 2
+        "<Timeout milliseconds='3000'><S name='Grasp'/></Timeout>"       // 3, 4
+        "<Script code='done := true'/>"                                   // 5
+        "</Sequence></While>",
+        nullptr,
+        "<Variable name='done' type='bool'/>");
     const TreeDefinition& definition = tree->definition();
 
     CHECK(definition.size() == 6);
-    CHECK(definition.nodes[0].end == 6 && definition.nodes[1].end == 2);
-    CHECK(definition.nodes[2].end == 6 && definition.nodes[4].end == 6);
-    CHECK(definition.next_sibling(1) == 2);
-    CHECK(definition.child_count(0) == 2 && definition.child_count(2) == 2);
-    CHECK(definition.names[0] == "root" && definition.names[2] == "Sequence" && definition.names[3] == "Approach");
-    CHECK(definition.leaf_count == 3 && definition.nodes[5].leaf == 2);
-    CHECK(definition.nodes[4].parameter == 3000);
+    CHECK(definition.nodes[0].end == 6 && definition.nodes[1].end == 6 && definition.nodes[2].end == 3);
+    CHECK(definition.nodes[3].end == 5 && definition.nodes[5].end == 6);
+    CHECK(definition.next_sibling(2) == 3 && definition.next_sibling(3) == 5);
+    CHECK(definition.child_count(0) == 1 && definition.child_count(1) == 3);
+    CHECK(definition.names[0] == "root" && definition.names[1] == "Sequence" && definition.names[2] == "Approach");
+    CHECK(definition.nodes[3].parameter == 3000);
+
+    CHECK(definition.nodes[0].kind == Kind::While && definition.nodes[0].second_parameter == (int32_t)Status::Failure);
+    CHECK(definition.nodes[2].kind == Kind::Action && definition.nodes[5].kind == Kind::Script);
 
     CHECK(definition.max_depth == 4);
-    CHECK(definition.strand_count == 2);  // メイン + reactive の作業用
-    CHECK(definition.reactive_scratch[0] == 1);
+    CHECK(definition.strand_count == 1);
   }
 
   // Parallel の閾値と strand の配置
@@ -44,38 +47,39 @@ int main() {
 
     CHECK(definition.parallel_success_threshold[1] == 3 && definition.parallel_failure_threshold[1] == 1);
     CHECK(definition.parallel_success_threshold[5] == 2 && definition.parallel_failure_threshold[5] == 3);
-    CHECK(definition.parallel_strands[1] == 1 && definition.parallel_strands[5] == 4);
+    CHECK(definition.child_strands[1] == 1 && definition.child_strands[5] == 4);
     CHECK(definition.strand_count == 7);
   }
 
-  // Precondition・Switch・IfElse・独自デコレータは、ノード自身が葉の配列を指す
+  // If・While の else と、独自デコレータの strand
   {
+    struct Pass : Decorator {
+      Status tick(Context&, Child& child) override { return child.tick(); }
+    };
+    fixture.builder.register_node<Pass>("Pass");
+
     auto tree = fixture.build(
         "<Sequence>"
-        "<Precondition if='true'><S/></Precondition>"
-        "<Switch2 variable='{m}' case_1='1' case_2='2'><S/><S/><S/></Switch2>"
+        "<If if='m == 1'><S/></If>"
+        "<If if='m == 2' else='Failure'><S/></If>"
+        "<While if='m == 3' else='Success'><Pass><S/></Pass></While>"
+        "<IfElse if='m == 1'><S/><S/></IfElse>"
         "</Sequence>",
         nullptr,
         "<Variable name='m' type='int' initial_value='1'/>");
     const TreeDefinition& definition = tree->definition();
 
-    CHECK(definition.nodes[1].kind == Kind::Precondition && definition.nodes[1].leaf == 0);
-    CHECK(definition.nodes[2].leaf == 1);
-    CHECK(definition.nodes[3].kind == Kind::Switch && definition.nodes[3].leaf == 2);  // case の条件が 2 つ
-    CHECK(definition.nodes[4].leaf == 4);
-    CHECK(definition.leaf_count == 7);
-  }
-  {
-    auto tree = fixture.build(
-        "<IfElse if='m == 1'><S/><S/></IfElse>", nullptr, "<Variable name='m' type='int' initial_value='1'/>");
-    const TreeDefinition& definition = tree->definition();
-
-    CHECK(definition.nodes[0].kind == Kind::IfElse && definition.nodes[0].leaf == 0);
-    CHECK(definition.nodes[1].leaf == 1 && definition.nodes[2].leaf == 2);
-    CHECK(definition.leaf_count == 3);
+    CHECK(definition.nodes[1].kind == Kind::If && definition.nodes[1].second_parameter == (int32_t)Status::Success);
+    CHECK(definition.nodes[3].kind == Kind::If && definition.nodes[3].second_parameter == (int32_t)Status::Failure);
+    CHECK(definition.nodes[5].kind == Kind::While && definition.nodes[5].second_parameter == (int32_t)Status::Success);
+    CHECK(definition.nodes[6].kind == Kind::CustomDecorator && definition.child_strands[6] == 1);
+    CHECK(definition.nodes[8].kind == Kind::IfElse && definition.child_count(8) == 2);
+    CHECK(definition.strand_count == 2);
   }
 
   CHECK(std::string(kind_name(Kind::KeepRunningUntilFailure)) == "KeepRunningUntilFailure");
+  CHECK(std::string(kind_name(Kind::While)) == "While");
+  CHECK(std::string(kind_name(Kind::Script)) == "Script");
 
   return report();
 }

@@ -33,6 +33,20 @@ enum class Operation : uint8_t {
   And,
   Or,
   Conditional,
+
+  // 登録した Condition の呼び出し。text が種別の名前で、引数は arguments
+  Call,
+};
+
+// Call の引数1つ。ポートの属性と同じく、キーかリテラル
+struct CallArgument {
+  std::string port;
+  bool is_key = false;
+
+  // キーの名前、またはリテラルを書かれたままの文字列
+  std::string text;
+
+  Location location;
 };
 
 struct Expression {
@@ -45,13 +59,15 @@ struct Expression {
   double number = 0;
   bool boolean = false;
 
-  // 文字列リテラル、または変数名（Blackboard のキー）
+  // 文字列リテラル、変数名（Blackboard のキー）、または呼び出す Condition の種別
   std::string text;
 
   // Switch の case: 比較相手の型に合わせて text を読む
   bool flexible = false;
 
   std::vector<Expression> children;
+
+  std::vector<CallArgument> arguments;
 };
 
 enum class Assign : uint8_t { Set, Add, Subtract, Multiply, Divide };
@@ -63,7 +79,7 @@ struct Statement {
   Expression value;
 };
 
-// Condition / Precondition は式1つ、Script は文の列
+// If / While などの条件は式1つ、Script は文の列
 struct Code {
   std::string file;
   bool is_condition = false;

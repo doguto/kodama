@@ -5,13 +5,10 @@
 
 namespace kodama {
 
-// Leaf 以外はランタイム自身が実行する。
 enum class Kind : uint8_t {
   Sequence,
   SequenceWithMemory,
-  ReactiveSequence,
   Fallback,
-  ReactiveFallback,
 
   // parameter = 成功閾値, second_parameter = 失敗閾値
   Parallel,
@@ -35,19 +32,25 @@ enum class Kind : uint8_t {
 
   KeepRunningUntilFailure,
 
-  // leaf = 条件の葉, second_parameter = 条件が偽のときの Status
-  Precondition,
+  // 子に入るときだけ条件を評価する。second_parameter = 条件が偽のときの Status
+  If,
 
-  // leaf から parameter 個 = 各 case の条件の葉。最後の子は default
+  // 子が Running の間も毎 tick 条件を評価し、偽になったら子を halt する。second_parameter = 条件が偽のときの Status
+  While,
+
+  // parameter 個の case の条件を、子に入るときだけ評価する。最後の子は default
   Switch,
 
-  // leaf = 条件の葉。子を始めるときだけ評価し、真なら 1 番目、偽なら 2 番目の子
+  // 条件を子に入るときだけ評価し、真なら 1 番目、偽なら 2 番目の子
   IfElse,
 
-  // leaf = 独自デコレータ
   CustomDecorator,
 
-  Leaf,
+  // 登録された Action。1 tick に1つだけ tick() される
+  Action,
+
+  // Script と定数。黒板のほかに作用せず、すぐ終わるので Action に数えない
+  Script,
 };
 
 const char* kind_name(Kind kind);
@@ -63,7 +66,8 @@ constexpr bool is_decorator(Kind kind) {
     case Kind::Timeout:
     case Kind::Delay:
     case Kind::KeepRunningUntilFailure:
-    case Kind::Precondition:
+    case Kind::If:
+    case Kind::While:
     case Kind::CustomDecorator:
       return true;
     default:
@@ -71,39 +75,12 @@ constexpr bool is_decorator(Kind kind) {
   }
 }
 
-constexpr bool is_reactive(Kind kind) { return kind == Kind::ReactiveSequence || kind == Kind::ReactiveFallback; }
-
-// 子孫が実行中の間、毎 tick 再検査する
-constexpr bool is_checkpoint(Kind kind) { return is_reactive(kind) || kind == Kind::Timeout || kind == Kind::Switch; }
+constexpr bool is_leaf(Kind kind) { return kind == Kind::Action || kind == Kind::Script; }
 
 constexpr bool is_parallel(Kind kind) { return kind == Kind::Parallel || kind == Kind::ParallelAll; }
 
-// 子が終了したときだけ動作する（Delay / KeepRunningUntilFailure は先端で待機することもある）
-constexpr bool is_pass_through(Kind kind) {
-  switch (kind) {
-    case Kind::Sequence:
-    case Kind::SequenceWithMemory:
-    case Kind::Fallback:
-    case Kind::Inverter:
-    case Kind::ForceSuccess:
-    case Kind::ForceFailure:
-    case Kind::Repeat:
-    case Kind::Retry:
-    case Kind::KeepRunningUntilFailure:
-    case Kind::Delay:
-    case Kind::Precondition:
-    case Kind::Switch:
-    case Kind::IfElse:
-      return true;
-    default:
-      return false;
-  }
-}
-
-// Sequence 系ノードは子がこれを返す間は続行し、stop_of で停止する
-constexpr Status continue_status_of(Kind kind) {
-  return (kind == Kind::Fallback || kind == Kind::ReactiveFallback) ? Status::Failure : Status::Success;
-}
+// 子を順に、止める結果が出るまで実行する。子がこれを返す間は続け、stop_of で止まる
+constexpr Status continue_status_of(Kind kind) { return kind == Kind::Fallback ? Status::Failure : Status::Success; }
 
 constexpr Status stop_of(Kind kind) { return continue_status_of(kind) == Status::Success ? Status::Failure : Status::Success; }
 
