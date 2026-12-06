@@ -15,9 +15,9 @@ struct NodeResult {
   uint32_t next_child = no_child;
 };
 
-inline NodeResult push_child(uint32_t child) { return {Status::Running, child}; }
-inline NodeResult done(Status status) { return {status, no_child}; }
-inline NodeResult stay() { return {Status::Running, no_child}; }
+constexpr NodeResult push_child(uint32_t child) { return {Status::Running, child}; }
+constexpr NodeResult done(Status status) { return {status, no_child}; }
+constexpr NodeResult stay() { return {Status::Running, no_child}; }
 
 class Node {
  public:
@@ -28,7 +28,7 @@ class Node {
   virtual NodeResult tick(Context& context) = 0;
 
   // 積んだ子が終わったときに呼ばれる
-  virtual NodeResult next(Status child_status) { return done(child_status); }
+  virtual NodeResult next(Status child_status);
 
   // 終わる前に strand から外されるときに呼ばれる。入る前の状態に戻す
   virtual void halt() {}
@@ -36,7 +36,7 @@ class Node {
   bool need_check = false;
 
   // tick() するとこの tick の Action の枠を使う（Action・Parallel・独自デコレータ）
-  bool uses_action = false;
+  bool used_action = false;
 };
 
 }  // namespace kodama::runtime

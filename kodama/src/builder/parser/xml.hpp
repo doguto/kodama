@@ -19,19 +19,9 @@ struct Element {
   std::vector<Element> children;
   Location location;
 
-  const std::string* get_attribute_value(std::string_view key) const {
-    for (auto& [attribute_name, attribute_value] : attributes) {
-      if (attribute_name == key) return &attribute_value;
-    }
+  const std::string* get_attribute_value(std::string_view key) const;
 
-    return nullptr;
-  }
-
-  const std::vector<Location>* positions_of(std::string_view key) const {
-    for (size_t index = 0; index < attributes.size(); index++)
-      if (attributes[index].first == key) return &value_positions[index];
-    return nullptr;
-  }
+  const std::vector<Location>* positions_of(std::string_view key) const;
 };
 
 // 構文エラーは "file:line:col: ..." の Error を投げる

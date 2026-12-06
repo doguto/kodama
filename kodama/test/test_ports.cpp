@@ -185,6 +185,7 @@ int main() {
     CHECK(tree->tick() == Status::Success);
 
     blackboard->set("target", Position{3, 0});
+    tree->initialize();
     CHECK(tree->tick() == Status::Failure);
 
     CHECK(has(error_of([&] { fixture.build("<If if='Near(p: {target})'><S/></If>", blackboard); }), "t.xml:1:"));

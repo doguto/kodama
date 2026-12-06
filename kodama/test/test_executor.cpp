@@ -5,19 +5,6 @@
 
 using namespace test;
 
-struct Transition {
-  uint32_t node;
-  Status previous, now;
-
-  bool operator==(const Transition&) const = default;
-};
-
-struct RecordingTracer : Tracer {
-  std::vector<Transition> transitions;
-
-  void on_status(uint32_t node, Status previous, Status now, const Context&) override { transitions.push_back({node, previous, now}); }
-};
-
 int main() {
   // 定義ファイルどおりの木で実行系を確かめる。最適化は test_optimizer で確かめる
   Fixture::optimization = false;
@@ -48,6 +35,7 @@ int main() {
     CHECK(fixture.scripts[0]->ticks == 1);
     CHECK(fixture.scripts[2]->ticks == 1);
 
+    tip->initialize();
     CHECK(tip.tick() == Status::Running);  // 最初からやり直す
     CHECK(fixture.scripts[0]->ticks == 2);
   }
@@ -66,19 +54,16 @@ int main() {
     CHECK(fixture.scripts[0]->ticks == 1);
     CHECK(fixture.scripts[1]->starts == 0 && fixture.scripts[1]->ticks == 0);
     CHECK(tip->running_path() == std::vector<uint32_t>({0, 2}));
-    CHECK(tip->status(0) == Status::Running && tip->status(1) == Status::Success && tip->status(2) == Status::Running);
 
     CHECK(tip.tick() == Status::Success);
     CHECK(fixture.scripts[1]->starts == 1 && fixture.scripts[1]->ticks == 1 && fixture.scripts[1]->ticks_at_start == 0);
     CHECK(tip->running_path().empty());
-    CHECK(tip->status(0) == Status::Success && tip->status(2) == Status::Success);
 
     // 積まれただけで始まっていない Action は、止めても halt() されない
+    tip->initialize();
     CHECK(tip.tick() == Status::Running);
     tip.halt();
     CHECK(fixture.scripts[1]->halts == 0 && fixture.scripts[1]->starts == 1);
-    CHECK(tip->status(0) == Status::Idle && tip->status(2) == Status::Idle);
-    CHECK(tip->status(1) == Status::Success);  // 終わったノードは結果のまま
   }
 
   // Script と定数は Action に数えない
@@ -154,13 +139,14 @@ int main() {
     blackboard->set("x", -1);
     CHECK(tree->tick() == Status::Success);
     CHECK(action.ticks == 3 && action.halts == 1);  // 偽になった tick では子を tick しない
-    CHECK(tree->status(0) == Status::Success && tree->status(1) == Status::Idle);
 
     // 子が終われば、その結果を返す（else ではない）
     blackboard->set("x", 1);
     action.behavior = [] { return Status::Failure; };
+    tree->initialize();
     CHECK(tree->tick() == Status::Failure);
     action.behavior = [] { return Status::Success; };
+    tree->initialize();
     CHECK(tree->tick() == Status::Success);
     CHECK(action.halts == 1);
   }
@@ -237,6 +223,7 @@ int main() {
     CHECK(tree->tick() == Status::Failure);  // 2つめの If は入るときに偽
     CHECK(fixture.conditions[1]->evaluations == 1 && fixture.scripts[1]->ticks == 0);
 
+    tree->initialize();
     CHECK(tree->tick() == Status::Failure);  // 1つめの If は偽で Success、2つめは Failure
     CHECK(fixture.conditions[0]->evaluations == 2 && fixture.scripts[0]->ticks == 3);
   }
@@ -342,6 +329,7 @@ int main() {
 
     CHECK(tip.tick() == Status::Running);
     CHECK(tip.tick() == Status::Failure);
+    tip->initialize();
     CHECK(tip.tick() == Status::Success);
     CHECK(fixture.scripts[0]->ticks == 1);
   }
@@ -410,6 +398,7 @@ int main() {
     CHECK(tip.tick() == Status::Success);
     CHECK(fixture.scripts[0]->ticks == 1);
 
+    tip->initialize();
     CHECK(tip.tick() == Status::Running);  // 再突入で新たな待機が始まる
     CHECK(fixture.scripts[0]->ticks == 1);
   }
@@ -466,6 +455,7 @@ int main() {
     CHECK(fixture.scripts[2]->halts == 1);
 
     tip.blackboard().set("ok", 1);
+    tip->initialize();
     CHECK(tip.tick() == Status::Running);  // 最初からやり直す
     CHECK(fixture.scripts[0]->ticks == 2);
   }
@@ -586,6 +576,7 @@ int main() {
 
     // 完了後に入り直すと start から
     action.behavior = [] { return Status::Running; };
+    tip->initialize();
     CHECK(tip.tick() == Status::Running);
     CHECK(action.starts == 2 && action.ticks_at_start == 3);
 
@@ -593,6 +584,7 @@ int main() {
     tip.blackboard().set("ok", 0);
     CHECK(tip.tick() == Status::Failure && action.halts == 1);
     tip.blackboard().set("ok", 1);
+    tip->initialize();
     CHECK(tip.tick() == Status::Running && action.starts == 3);
   }
 
@@ -613,6 +605,7 @@ int main() {
     virtual_time += std::chrono::milliseconds(60);
     tip.halt();
 
+    tip->initialize();
     CHECK(tip.tick() == Status::Running);
     virtual_time += std::chrono::milliseconds(60);
     CHECK(tip.tick() == Status::Running);  // halt 前の 60ms は数えない
@@ -620,39 +613,6 @@ int main() {
     virtual_time += std::chrono::milliseconds(40);
     CHECK(tip.tick() == Status::Running && fixture.scripts[0]->ticks == 0);  // Sleep が成功し、S は次の tick へ
     CHECK(tip.tick() == Status::Success && fixture.scripts[0]->ticks == 1);
-  }
-
-  // Tracer: 積んだときに Running、外したときに結果、halt で Idle
-  {
-    Fixture fixture;
-    auto blackboard = std::make_shared<Blackboard>();
-    blackboard->set("x", 1);
-    auto tree = fixture.build("<While if='IsPositive(x: x)'><Sequence><S/><S/></Sequence></While>", blackboard);
-    fixture.scripts[1]->behavior = [] { return Status::Running; };
-
-    RecordingTracer tracer;
-    tree->set_tracer(&tracer);
-
-    CHECK(tree->tick() == Status::Running);
-    CHECK(tracer.transitions == std::vector<Transition>({
-                                    {0, Status::Idle, Status::Running},
-                                    {1, Status::Idle, Status::Running},
-                                    {2, Status::Idle, Status::Running},
-                                    {2, Status::Running, Status::Success},
-                                    {3, Status::Idle, Status::Running},
-                                }));
-
-    tracer.transitions.clear();
-    CHECK(tree->tick() == Status::Running);
-    CHECK(tracer.transitions.empty());
-
-    blackboard->set("x", 0);
-    CHECK(tree->tick() == Status::Failure);
-    CHECK(tracer.transitions == std::vector<Transition>({
-                                    {3, Status::Running, Status::Idle},
-                                    {1, Status::Running, Status::Idle},
-                                    {0, Status::Running, Status::Failure},
-                                }));
   }
 
   // AlwaysSuccess・AlwaysFailure は最適化しなければ Action として 1 tick 使い、最適化すると定数になって数えない。
@@ -676,7 +636,10 @@ int main() {
         auto tree = fixture.build(test_case.body, nullptr, "<Variable name='a' type='int'/>");
 
         std::string results;
-        for (int tick = 0; tick < 3; tick++) results += "IRSF"[(int)tree->tick()];
+        for (int tick = 0; tick < 3; tick++) {
+          if (tree->running_path().empty()) tree->initialize();
+          results += "IRSF"[(int)tree->tick()];
+        }
 
         const std::string& expected = optimization ? test_case.with_optimization : test_case.without_optimization;
         if (results != expected) std::printf("  %s (optimization %s): %s\n", test_case.body.c_str(), optimization ? "on" : "off", results.c_str());

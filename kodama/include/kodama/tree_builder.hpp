@@ -59,7 +59,7 @@ class TreeBuilder {
   }
 
   // 構築時の最適化（木の書き換えとスロットの配置）を行うか。既定は true。
-  // 最適化しても実行結果は変わらないが、ノードの数と名前（Tree::names()・Tracer に見える構造）は変わる。
+  // 最適化しても実行結果は変わらないが、ノードの数と添字は変わる。
   // 定義ファイルどおりの構造を見たいときに false にする
   void set_optimization(bool enabled) { enable_optimization_ = enabled; }
 

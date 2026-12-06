@@ -69,11 +69,12 @@ int main() {
   auto tree = builder.build(text, "Main", blackboard, "trees.xml");
 
   // センサのコールバック（別スレッド）から
-  //   tree->post([](Blackboard& blackboard) { blackboard.set("target_visible", true); });
+  //   tree->post<bool>("target_visible", true);
   //   tree->wake();
 
+  // 根は build で積まれる。終わったツリーは止まったままなので、やり直すときは initialize() する
   while (true) {
-    tree->tick();
+    if (tree->tick() != Status::Running) tree->initialize();
     tree->sleep(std::chrono::milliseconds(10));  // wake() で即座に起きる
   }
 }
@@ -214,5 +215,5 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 - [x] 独自デコレータの登録、`ParallelAll`・`Switch` など
 - [ ] `WhileDoElse`、独自の制御ノード（子が複数）
 - [ ] ROS 2 連携パッケージ（`kodama_ros`：アクション・サービス・トピック用ノード）
-- [ ] 可視化（`Tracer` → Web UI）
+- [ ] 可視化（状態変化の通知 → Web UI）
 - [ ] 1kHz ループでのジッタ計測

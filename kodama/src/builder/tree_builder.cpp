@@ -5,7 +5,7 @@
 #include "builder/ir_dump.hpp"
 #include "builder/optimizer/optimizer.hpp"
 #include "node/builtin.hpp"
-#include "xml/xml.hpp"
+#include "builder/parser/xml.hpp"
 
 namespace kodama {
 

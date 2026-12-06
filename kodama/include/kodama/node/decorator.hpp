@@ -2,36 +2,28 @@
 #include <cstdint>
 
 #include "kodama/core/status.hpp"
+#include "kodama/detail/runtime/strand.hpp"
 #include "kodama/node/context.hpp"
 #include "kodama/node/port_owner.hpp"
 
 namespace kodama {
 
-// 独自デコレータに渡す子の操作。子は自分の stack で実行されるので、深い子でも安い。
+// 独自デコレータに渡す子の操作。子は自分の strand で実行されるので、深い子でも安い。
 class Child {
  public:
-  struct Operations {
-    virtual Status child_tick(uint32_t node) = 0;
-    virtual void child_halt(uint32_t node) = 0;
-    virtual bool child_running(uint32_t node) const = 0;
-
-   protected:
-    ~Operations() = default;
-  };
-
-  Child(Operations* operations, uint32_t node) : operations_(operations), node_(node) {}
+  Child(Strand& strand, uint32_t root) : strand_(strand), root_(root) {}
 
   // Running 中なら続きから、そうでなければ最初から
-  Status tick() { return operations_->child_tick(node_); }
+  Status tick() const;
 
   // 実行中なら止める。次の tick() は最初から
-  void halt() { operations_->child_halt(node_); }
+  void halt() const;
 
-  bool running() const { return operations_->child_running(node_); }
+  bool running() const;
 
  private:
-  Operations* operations_;
-  uint32_t node_;
+  Strand& strand_;
+  uint32_t root_;
 };
 
 // 子を1つ持つ独自ノード。TreeBuilder::register_node<T>("Name") で登録し、XML では子を1つ書く。

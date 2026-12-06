@@ -26,17 +26,15 @@ int main() {
     CHECK(definition.nodes[3].end == 5 && definition.nodes[5].end == 6);
     CHECK(definition.next_sibling(2) == 3 && definition.next_sibling(3) == 5);
     CHECK(definition.child_count(0) == 1 && definition.child_count(1) == 3);
-    CHECK(definition.names[0] == "While" && definition.names[1] == "Sequence" && definition.names[2] == "S");
     CHECK(definition.nodes[3].parameter == 3000);
 
     CHECK(definition.nodes[0].kind == Kind::While && definition.nodes[0].second_parameter == (int32_t)Status::Failure);
     CHECK(definition.nodes[2].kind == Kind::Action && definition.nodes[5].kind == Kind::Script);
 
     CHECK(definition.max_depth == 4);
-    CHECK(definition.strand_count == 1);
   }
 
-  // Parallel の閾値と strand の配置
+  // Parallel の閾値
   {
     auto tree = fixture.build(
         "<Sequence>"
@@ -47,11 +45,9 @@ int main() {
 
     CHECK(definition.parallel_success_threshold[1] == 3 && definition.parallel_failure_threshold[1] == 1);
     CHECK(definition.parallel_success_threshold[5] == 2 && definition.parallel_failure_threshold[5] == 2);
-    CHECK(definition.child_strands[1] == 1 && definition.child_strands[5] == 4);
-    CHECK(definition.strand_count == 7);
   }
 
-  // If・While の else と、独自デコレータの strand
+  // If・While の else と、独自デコレータ
   {
     struct Pass : Decorator {
       Status tick(Context&, Child& child) override { return child.tick(); }
@@ -72,9 +68,8 @@ int main() {
     CHECK(definition.nodes[1].kind == Kind::If && definition.nodes[1].second_parameter == (int32_t)Status::Success);
     CHECK(definition.nodes[3].kind == Kind::If && definition.nodes[3].second_parameter == (int32_t)Status::Failure);
     CHECK(definition.nodes[5].kind == Kind::While && definition.nodes[5].second_parameter == (int32_t)Status::Success);
-    CHECK(definition.nodes[6].kind == Kind::CustomDecorator && definition.child_strands[6] == 1);
+    CHECK(definition.nodes[6].kind == Kind::CustomDecorator);
     CHECK(definition.nodes[8].kind == Kind::IfElse && definition.child_count(8) == 2);
-    CHECK(definition.strand_count == 2);
   }
 
   CHECK(std::string(kind_name(Kind::KeepRunningUntilFailure)) == "KeepRunningUntilFailure");

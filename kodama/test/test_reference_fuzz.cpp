@@ -1,8 +1,7 @@
 // 独立した素朴な参照実装との差分テスト。ランダムなツリー・Action の振る舞い・
 // ブラックボードの変更・仮想時計に対し、kodama が参照実装とまったく同じイベントログ
 // （Action の start / tick / halt、Condition の評価、各 tick の根のステータス）を出すことを確認する。
-// 最適化した木と、定義ファイルどおりの木の両方を確かめる。定義ファイルどおりの木では、
-// 各ノードの Tree::status と running_path も突き合わせる。
+// 最適化した木と、定義ファイルどおりの木の両方を確かめる。定義ファイルどおりの木では running_path も突き合わせる。
 #include <kodama/kodama.hpp>
 #include <algorithm>
 #include <cstdio>
@@ -304,9 +303,6 @@ struct ReferenceNode {
   const Description& description;
   std::vector<std::unique_ptr<ReferenceNode>> children;
 
-  // Tree::status に相当する
-  Status status = Status::Idle;
-
   // 入っていて、まだ終わっていない
   bool active = false;
 
@@ -363,7 +359,6 @@ struct ReferenceNode {
     child_entered = false;
     results.assign(children.size(), Status::Idle);
     active = false;
-    status = Status::Idle;
   }
 
   Status tick(bool& action_used) {
@@ -373,10 +368,7 @@ struct ReferenceNode {
     Status result;
     if (uses_action()) {
       if (!started) {
-        if (action_used) {
-          status = Status::Running;
-          return Status::Running;
-        }
+        if (action_used) return Status::Running;
 
         started = true;
         if (description.leaf == LeafType::Scripted && description.kind == Kind::Action) {
@@ -394,7 +386,6 @@ struct ReferenceNode {
     }
 
     if (result != Status::Running) active = false;
-    status = result;
     return result;
   }
 
@@ -648,12 +639,12 @@ static std::string run_kodama(const Description& description, const Scenario& sc
       blackboard->set("k" + std::to_string(scenario.writes[index].first), scenario.writes[index].second);
     }
 
+    // 参照実装は終わると最初からやり直すので、合わせる
+    if (tree.running_path().empty()) tree.initialize();
     Status status = tree.tick();
     log += "|" + status_letter(status);
 
     if (!optimization) {
-      log += " ";
-      for (uint32_t node = 0; node < tree.size(); node++) log += status_letter(tree.status(node));
       log += " path";
       for (uint32_t node : tree.running_path()) log += " " + std::to_string(node);
     }
@@ -671,7 +662,6 @@ static std::string run_kodama(const Description& description, const Scenario& sc
 }
 
 static std::string run_reference(const Description& description, const Scenario& scenario, bool optimization) {
-  const bool with_status = !optimization;
   optimized = optimization;
   std::string log;
   log_output = &log;
@@ -691,10 +681,7 @@ static std::string run_reference(const Description& description, const Scenario&
     Status status = root.tick(action_used);
     log += "|" + status_letter(status);
 
-    if (with_status) {
-      log += " ";
-      for (auto* node : nodes) log += status_letter(node->status);
-
+    if (!optimization) {
       // メインの strand: 根から実行中の子を辿り、Parallel で止まる
       log += " path";
       ReferenceNode* node = root.active ? &root : nullptr;

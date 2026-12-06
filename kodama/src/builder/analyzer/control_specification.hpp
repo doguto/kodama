@@ -3,7 +3,7 @@
 #include <string_view>
 
 #include "kodama/detail/tree/kind.hpp"
-#include "xml/xml.hpp"
+#include "builder/parser/xml.hpp"
 
 namespace kodama::builder {
 

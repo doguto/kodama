@@ -15,7 +15,7 @@ flowchart TD
 | XmlParser | テキスト → `xml::Element` | XML の構文解析のみ |
 | KodamaAnalyzer | `xml::Element` → `ir::Tree`（入口のツリー） | 構文・構造の検査、SubTree の展開、組み込みノードの書き換え、スクリプトの構文解析、型推論と型検査 |
 | KodamaOptimizer | `ir::Tree` → `ir::Tree` | 実行結果を変えない最適化（[optimazation.md](optimazation.md)） |
-| KodamaGenerator | `ir::Tree` → `Tree` | 平坦化と strand 配置、実行時ノードと Action・独自デコレータ・Condition の生成、スクリプトのコンパイル |
+| KodamaGenerator | `ir::Tree` → `Tree` | 平坦化と実行時の配置、実行時ノードと Action・独自デコレータ・Condition の生成、スクリプトのコンパイル |
 
 - エラーはすべて `kodama::Error` で、どの段階でも `file:line:column` を付ける
 - 定義ファイルの誤りは Analyzer で出し切る。Optimizer は誤りを報告しない。Generator が報告するのは、登録された種別の生成で起きる誤りだけ
@@ -37,7 +37,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 
 - `register_node<T>(id, arguments...)` は Action と独自デコレータを、`register_condition<T>(id, arguments...)` は Condition を登録する。`T` が `Action`・`Decorator`・`Condition` のどれを継承しているかで、XML のどこに書けるかが決まる。`arguments` はコピーして持ち、作るたびにコンストラクタへ渡す。生成関数そのものは受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
 - `build` は XmlParser → Analyzer → Optimizer → Generator を順に実行し、`std::unique_ptr<Tree>` を返す
-- `set_optimization(false)` で Optimizer を止められる。最適化しても実行結果は変わらないが、ノードの数と名前（`Tree::names()`・Tracer に見える構造）は変わるので、定義ファイルどおりの構造を見たいときに使う
+- `set_optimization(false)` で Optimizer を止められる。最適化しても実行結果は変わらないが、ノードの数と添字は変わるので、定義ファイルどおりの構造を見たいときに使う
 - `dump_ir(text, id, blackboard, file)` は `build` と同じ引数で XmlParser → Analyzer → Optimizer まで実行し、Generator に渡す直前の `ir::Tree` を人が読む文字列にして返す（`ir::dump`）。最適化の有無は `set_optimization` に従う。形式は固定しない
 - `build` は定義の文字列を受け取り、ファイルは読まない。ゲームエンジンでは資源管理からバイト列で渡されることが多いため。エラーメッセージに出す名前は最後の引数で渡す
 - 読み込みは起動時に十数 µs なので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
@@ -111,11 +111,11 @@ Optimizer(catalog, blackboard).optimize(tree);
 
 `ir::Tree`・登録された種別・`Blackboard` から `Tree` を作る。IR は読むだけで書き換えない。
 
-1. IR を行きがけ順の配列に平坦化し、最大の深さ・Parallel のしきい値・strand の割り当てを計算する
+1. IR を行きがけ順の配列に平坦化し、最大の深さ・Parallel のしきい値を計算する
 2. スロット配置に従って、まだないスロットを確保し、`<Variable>` の初期値を入れる。型は Analyzer で検査済み
 3. 各ノードに種類ごとの実行時ノード（`src/runtime/nodes.hpp`）を作る。登録された Action・独自デコレータは生成して、各ポートにスロットへのポインタを入れる。リテラルとデフォルト値は名前のないスロットに入れる
 4. 条件を `script::compile_condition`、スクリプトを `script::compile_script` で型の決まった式の木にする。Condition の呼び出しは、そのたびに Condition を生成してポートをつなぎ、式の木の葉にする
-5. 実行時ノードを `Executor` に渡す
+5. 実行時ノードを `Tree` に渡し、`Tree::initialize()` で根を積む
 
 平坦化した配列は実行用のデータとして `Tree` が持ち、外には公開しない。エラーの位置は IR のノードから取る。
 

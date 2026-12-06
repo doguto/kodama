@@ -50,12 +50,9 @@ class Blackboard {
     return slot<T>(key)->value;
   }
 
-  bool has(const std::string& key) const { return index_.count(key) != 0; }
+  bool has(const std::string& key) const;
 
-  SlotBase* find(const std::string& key) const {
-    auto found = index_.find(key);
-    return found == index_.end() ? nullptr : found->second;
-  }
+  SlotBase* find(const std::string& key) const;
 
   // キーとスロットの一覧（ビルド時の解析用）
   const std::unordered_map<std::string, SlotBase*>& slots() const { return index_; }

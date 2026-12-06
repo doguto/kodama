@@ -16,7 +16,9 @@ class Tree {
  public:
   Tree(const std::string& file, const std::string& id);
 
-  void tick() { tree_->tick(); }
+  void tick() {
+    if (tree_->tick() != kodama::Status::Running) tree_->initialize();
+  }
   void set(const std::string& key, int64_t value) { blackboard_->set(key, value); }
   std::size_t size() const { return tree_->size(); }
 

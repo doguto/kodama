@@ -23,9 +23,6 @@ struct TreeDefinition {
   // 前順
   std::vector<Node> nodes;
 
-  // ノードごと。デバッグ・トレース用
-  std::vector<std::string> names;
-
   // --- compute_layout() が設定する
 
   // 根から葉までの最長チェーン（stack の容量）
@@ -35,21 +32,11 @@ struct TreeDefinition {
   std::vector<int32_t> parallel_success_threshold;
   std::vector<int32_t> parallel_failure_threshold;
 
-  // ノードごと: Parallel・独自デコレータの最初の子の strand
-  std::vector<uint32_t> child_strands;
-
-  // [0] はメインの strand
-  uint32_t strand_count = 0;
-
-  size_t size() const { return nodes.size(); }
-  uint32_t first_child(uint32_t index) const { return index + 1; }
+  size_t size() const;
+  uint32_t first_child(uint32_t index) const;
   uint32_t next_sibling(uint32_t child) const { return nodes[child].end; }
 
-  uint32_t child_count(uint32_t index) const {
-    uint32_t count = 0;
-    for (uint32_t child = first_child(index); child < nodes[index].end; child = next_sibling(child)) count++;
-    return count;
-  }
+  uint32_t child_count(uint32_t index) const;
 };
 
 }  // namespace kodama

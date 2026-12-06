@@ -34,7 +34,7 @@ class PortOwner {
 
   const std::vector<PortDeclaration>& ports() const { return ports_; }
 
-  void declare_port(PortDeclaration declaration) { ports_.push_back(std::move(declaration)); }
+  void declare_port(PortDeclaration declaration);
 
  private:
   std::vector<PortDeclaration> ports_;

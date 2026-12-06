@@ -118,12 +118,6 @@ const T* as(const Node& node) {
   return as<T>(const_cast<Node&>(node));
 }
 
-inline void Action::accept(Visitor& visitor) { visitor.visit(*this); }
-inline void Script::accept(Visitor& visitor) { visitor.visit(*this); }
-inline void Constant::accept(Visitor& visitor) { visitor.visit(*this); }
-inline void Decorator::accept(Visitor& visitor) { visitor.visit(*this); }
-inline void Control::accept(Visitor& visitor) { visitor.visit(*this); }
-
 struct Variable {
   std::string name;
   script::Type type = script::Type::Unknown;

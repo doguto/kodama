@@ -11,14 +11,16 @@ find_package(Threads REQUIRED)
 
 add_library(kodama
   src/blackboard/blackboard.cpp
+  src/blackboard/slot.cpp
   src/builder/analyzer/analyzer.cpp
   src/builder/analyzer/control_specification.cpp
   src/builder/analyzer/diagnostics.cpp
   src/builder/analyzer/key_type.cpp
+  src/builder/analyzer/literal_reader.cpp
   src/builder/analyzer/node/control_analyzer.cpp
   src/builder/analyzer/node/decorator_analyzer.cpp
-  src/builder/analyzer/node/if_else_analyzer.cpp
   src/builder/analyzer/node/if_analyzer.cpp
+  src/builder/analyzer/node/if_else_analyzer.cpp
   src/builder/analyzer/node/registered_node_analyzer.cpp
   src/builder/analyzer/node/script_analyzer.cpp
   src/builder/analyzer/node/subtree_analyzer.cpp
@@ -34,6 +36,8 @@ add_library(kodama
   src/builder/catalog.cpp
   src/builder/generator/generator.cpp
   src/builder/generator/layout.cpp
+  src/builder/helper/key_notation_helper.cpp
+  src/builder/ir.cpp
   src/builder/ir_dump.cpp
   src/builder/optimizer/node/action_optimizer.cpp
   src/builder/optimizer/node/control_optimizer.cpp
@@ -47,17 +51,26 @@ add_library(kodama
   src/builder/optimizer/replace_node_helper.cpp
   src/builder/optimizer/script_fold_optimizer.cpp
   src/builder/optimizer/slot_layout_optimizer.cpp
+  src/builder/parser/xml.cpp
   src/builder/tree_builder.cpp
+  src/builder/type_name.cpp
+  src/core/location.cpp
+  src/helper/node_kind_helper.cpp
   src/node/builtin.cpp
-  src/runtime/executor.cpp
+  src/node/context.cpp
+  src/node/decorator.cpp
+  src/node/port_owner.cpp
   src/runtime/inbox.cpp
+  src/runtime/node.cpp
+  src/runtime/nodes.cpp
+  src/runtime/strand.cpp
+  src/runtime/tree.cpp
   src/runtime/waker.cpp
   src/script/check.cpp
-  src/script/parser.cpp
   src/script/compiler.cpp
+  src/script/parser.cpp
   src/script/slot_kind.cpp
-  src/tree/kind.cpp
-  src/xml/xml.cpp
+  src/tree/definition.cpp
 )
 add_library(kodama::kodama ALIAS kodama)
 target_include_directories(kodama PUBLIC

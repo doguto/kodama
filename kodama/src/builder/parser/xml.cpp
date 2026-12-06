@@ -1,4 +1,4 @@
-#include "xml/xml.hpp"
+#include "builder/parser/xml.hpp"
 
 #include <memory>
 
@@ -209,6 +209,20 @@ class Parser {
 };
 
 }  // namespace
+
+const std::string* Element::get_attribute_value(const std::string_view key) const {
+  for (auto& [attribute_name, attribute_value] : attributes) {
+    if (attribute_name == key) return &attribute_value;
+  }
+
+  return nullptr;
+}
+
+const std::vector<Location>* Element::positions_of(const std::string_view key) const {
+  for (size_t index = 0; index < attributes.size(); index++)
+    if (attributes[index].first == key) return &value_positions[index];
+  return nullptr;
+}
 
 Element parse(std::string_view text, const std::string& filename, bool skip_text) {
   return Parser(text, filename, skip_text).document();

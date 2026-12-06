@@ -26,13 +26,13 @@ flowchart LR
 
 変わるもの：
 
-- ノードの数・名前・添字（`Tree::size()`・`Tree::names()`・`Tree::status(index)`・`Tracer` に見える構造）。どれもデバッグ・可視化用
+- ノードの数と添字（`Tree::size()`・`Tree::running_path()` に見える構造）
 - 届かない葉（`Sequence(..., AlwaysFailure, X)` の `X` など）は生成しない。葉のコンストラクタは副作用を持たない決まり（[build_pipeline.md](build_pipeline.md) の「ポート」）なので、生成しなくても実行は変わらない
 - `Context::now()` を最初に呼ぶ位置。`Delay(0)` を外すと、時刻を取るのが後のノードになる
 - 終わるまでの tick 数。1 tick に `tick()` する Action は1つまでで（[design.md](design.md) の「1 tick に Action は1つ」）、`AlwaysSuccess`・`AlwaysFailure` は Action に数えるが、定数にすると数えない。閾値が 1 の `Parallel` も Action 1つに数えるので、外すと減ることがある。どちらも減る方向にだけ変わる
 - Condition の呼び出しの回数。式に副作用はないとして畳むので、`IsBatteryLow(...) && false` の呼び出しは消える
 
-定義ファイルどおりの構造を Tracer で見たいときは、`set_optimization(false)` にする。
+定義ファイルどおりの構造で動かしたいときは、`set_optimization(false)` にする。
 
 ## 構成
 

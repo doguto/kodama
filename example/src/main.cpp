@@ -29,10 +29,8 @@ void run_sensors(Tree& tree, World& world, const std::atomic<bool>& stop) {
     if (cycle % 10 == 0) world.item_present = true;
 
     bool item_visible = world.item_present;
-    tree.post([battery, item_visible](Blackboard& black_board) {
-      black_board.set("battery", battery);
-      black_board.set("item_visible", item_visible);
-    });
+    tree.post<double>("battery", battery);
+    tree.post<bool>("item_visible", item_visible);
     tree.wake();
   }
 }
@@ -62,7 +60,7 @@ int main() {
   std::thread sensors([&] { run_sensors(tree, robot_world, stop); });
 
   while (black_board.get<int64_t>("delivered") < goal) {
-    tree.tick();
+    if (tree.tick() != Status::Running) tree.initialize();
     tree.sleep(milliseconds(1));
   }
   std::cout << "delivered " << goal << " items" << std::endl;

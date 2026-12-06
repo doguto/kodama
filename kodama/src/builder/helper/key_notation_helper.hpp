@@ -10,17 +10,14 @@ namespace kodama::builder {
 
 inline const std::string at_message = "'@' can only be used in SubTree arguments";
 
-inline bool is_key(const std::string& raw) { return raw.size() >= 2 && raw.front() == '{' && raw.back() == '}'; }
+bool is_key(const std::string& raw);
 
-inline std::string strip_braces(const std::string& raw) { return raw.substr(1, raw.size() - 2); }
+std::string strip_braces(const std::string& raw);
 
-inline ir::Argument argument_of(const std::string& resolved) {
-  if (is_key(resolved)) return {ir::Argument::Form::Key, strip_braces(resolved)};
-  return {ir::Argument::Form::Literal, resolved};
-}
+ir::Argument argument_of(const std::string& resolved);
 
-inline bool is_root_key(const std::string& key) { return !key.empty() && key[0] == '@'; }
+bool is_root_key(const std::string& key);
 
-inline std::string strip_root_mark(const std::string& key) { return is_root_key(key) ? key.substr(1) : key; }
+std::string strip_root_mark(const std::string& key);
 
 }  // namespace kodama::builder
