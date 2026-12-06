@@ -4,7 +4,7 @@
 
 #include "builder/analyzer/tree_context.hpp"
 #include "script/ast.hpp"
-#include "xml/xml.hpp"
+#include "builder/parser/xml.hpp"
 
 namespace kodama::builder {
 

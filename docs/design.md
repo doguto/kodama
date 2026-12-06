@@ -31,7 +31,7 @@ flowchart LR
   subgraph tickthread["tick スレッド（1本）"]
     inbox[(inbox)]
     tick["Tree::tick()"]
-    executor["Executor::run<br/>strand の先端から再開"]
+    strand["Strand::tick<br/>先端から再開"]
     nodes["runtime::Node<br/>tick / next / halt"]
     actions["Action::start() / tick() / halt()<br/>ユーザー実装"]
     conditions["Condition::evaluate()<br/>If / While などの式の中"]
@@ -40,7 +40,7 @@ flowchart LR
   sensor_callback -- "post(function)" --> inbox
   sensor_callback -- "wake()" --> tick
   inbox -- "tick の先頭で反映" --> blackboard
-  tick --> executor --> nodes
+  tick --> strand --> nodes
   nodes --> actions
   nodes --> conditions
   actions -- "In&lt;T&gt; でポインタ参照 / Out&lt;T&gt;::set()" --> blackboard
@@ -57,7 +57,7 @@ flowchart BT
   blackboard["blackboard<br/>Slot・Blackboard・In / Out"]
   node["node<br/>PortOwner・Action・Condition・Decorator・Context"]
   tree["tree<br/>Kind・TreeDefinition"]
-  runtime["runtime<br/>Executor・Strand・runtime::Node<br/>Inbox・Waker"]
+  runtime["runtime<br/>Strand・runtime::Node<br/>Inbox・Waker"]
   trace["trace<br/>Tracer"]
   facade["Tree<br/>（tree.hpp）"]
   xml["xml<br/>XML パーサ"]
@@ -91,22 +91,21 @@ flowchart BT
 | `detail/tree/kind.hpp` | ノードの種類 `Kind` と、種類ごとの分類（デコレータ・葉・Parallel） |
 | `detail/tree/definition.hpp` | `TreeDefinition`：平らにしたツリーと、構築時の解析結果。作ったあとは変わらない |
 | `tree_builder.hpp` | `TreeBuilder`：Action・独自デコレータ・Condition の登録と、定義ファイルから `Tree` を作る入口 |
-| `src/xml/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
+| `src/builder/parser/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
 | `src/builder/tree_builder.cpp` | `TreeBuilder` の実装。XML の読み込み → Analyzer → Optimizer → Generator の順に呼ぶ |
 | `src/builder/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
 | `src/builder/ir_dump.hpp` | `TreeBuilder::dump_ir` が使う、IR を人が読む文字列にする関数 |
 | `src/builder/catalog.hpp` | 登録された種別 → 生成関数・分類（Action・Decorator・Condition）・ポートの一覧の `NodeCatalog` |
 | `src/builder/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
 | `src/builder/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み）と、スロットの配置。詳細は [optimazation.md](optimazation.md) |
-| `src/builder/generator/` | 平坦化、スロットの確保、種類ごとの実行時ノードの生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値、strand の割り当て） |
+| `src/builder/generator/` | 平坦化、スロットの確保、種類ごとの実行時ノードの生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値） |
 | `src/node/builtin.hpp` | 登録不要の Action（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`・`Wait`） |
 | `src/script/ast.hpp` | 式言語の AST（位置付き）と型 |
 | `src/script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
 | `src/script/check.hpp` | 意味解析：代入からの型推論と型検査 |
 | `src/script/compiler.hpp` | 型の決まった式の木へのコンパイル（`compile_condition`・`compile_script`）と評価 |
 | `src/script/slot_kind.hpp` | スクリプトから使えるスロットの C++ 型 `SlotKind` |
-| `detail/runtime/strand.hpp` | 実行中のノードの stack `Strand` |
-| `detail/runtime/executor.hpp` | 実行の本体 `Executor`（strand の検査・先端の再開・積み下ろし・halt） |
+| `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
 | `src/runtime/node.hpp` | 実行時ノードの基底 `runtime::Node`（`tick`・`next`・`halt`、`need_check`・`uses_action`） |
 | `src/runtime/nodes.hpp` | 種類ごとの実行時ノード（`ActionNode`・`SequenceNode`・`ParallelNode`・`WhileNode` など） |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
@@ -117,7 +116,7 @@ flowchart BT
 ### 定義とインスタンス
 
 - **`TreeDefinition`**（定義）：平坦化した構造と、構造だけで決まる解析結果。Generator が作る
-- **`Tree`**（インスタンス）：`TreeDefinition`・Blackboard・`Executor`（種類ごとの実行時ノードと strand）を持つ。`TreeBuilder::build` で作り、1つの `TreeBuilder` から別々の Blackboard を持つインスタンスをいくつでも作れる
+- **`Tree`**（インスタンス）：`TreeDefinition`・Blackboard・種類ごとの実行時ノード・メインの `Strand` を持つ。`TreeBuilder::build` で作り、1つの `TreeBuilder` から別々の Blackboard を持つインスタンスをいくつでも作れる
 
 定義の読み直しは「`build` をもう一度呼んで、`Tree` を差し替える」で済む。
 
@@ -256,8 +255,8 @@ struct Node {
 | `TimeoutNode`・`DelayNode` | 期限と、待っているか |
 | `WhileNode`・`TimeoutNode` | 子に入っているか |
 | `ActionNode`・`CustomDecoratorNode` | 開始済みか（`start` を呼んだか） |
-| `Executor::strands_` | 実行中のノードの stack（後述） |
-| `Executor::status_` | 各ノードの直近の結果。Tracer と `Tree::status` 用で、実行の判断には使わない |
+| `Strand`（`Tree::main_`・`ParallelNode`・`CustomDecoratorNode`） | 実行中のノードの stack（後述） |
+| `Tree::status_` | 各ノードの直近の結果。Tracer と `Tree::status` 用で、実行の判断には使わない |
 
 構造側（`TreeDefinition`）の解析結果：
 
@@ -265,7 +264,6 @@ struct Node {
 | --- | --- |
 | `max_depth` | ルートから葉までの最長の段数。strand の容量に使う |
 | `parallel_success_threshold` / `parallel_failure_threshold` | Parallel の成功・失敗しきい値 |
-| `child_strands` / `strand_count` | strand の割り当て。`[0]` はメイン、独自デコレータごとに1本、Parallel の子ごとに1本 |
 
 - ノード名（`TreeDefinition::names`）はデバッグ・可視化用で、要素名（SubTree の中は `id/` を付ける）から作る。実行時には使わない。最適化で木を書き換えるので、定義ファイルのノードと一対一にはならない（`TreeBuilder::set_optimization(false)` なら一対一）
 
@@ -339,16 +337,13 @@ tick のたびにルートからたどり直すと、深さに比例したコス
 
 ```mermaid
 flowchart TD
-  tick["Executor::run(strand)"] --> empty{"strand は空？"}
-  empty -- "はい（初回・完了後）" --> push["根を積む"]
-  empty -- "いいえ" --> check["need_check のノードを根に近い順に tick()<br/>Timeout の期限 / While の条件"]
+  tick["Strand::tick()"] --> check["need_check のノードを根に近い順に tick()<br/>Timeout の期限 / While の条件"]
   check -- "終わった" --> cut["その上を halt して外し、<br/>そのノードの結果を下に渡す"]
   check -- "全部通過" --> top["先端を tick()"]
-  push --> run["積んだノードを tick()"]
   top --> result{"結果"}
   run --> result
   result -- "子を積む" --> action{"Action で、<br/>この tick に Action を<br/>tick() 済み？"}
-  action -- "いいえ" --> run
+  action -- "いいえ" --> run["積んだノードを tick()"]
   action -- "はい" --> wait(["積むだけで、この tick は終わり"])
   result -- "Running" --> done(["この tick は終わり"])
   result -- "終わった" --> up["pop して、下のノードの next() に結果を渡す"]
@@ -361,13 +356,23 @@ flowchart TD
 ### strand
 
 ```cpp
-struct Strand {
-  std::vector<uint32_t> path;         // 実行中のノード。ルート側が先頭で、back() が次に tick される
-  std::vector<uint32_t> checkpoints;  // path の中の need_check なノードの位置
+class Strand {
+ public:
+  Strand(Tree& tree, uint32_t root);
+  void start();      // root を積む。tick() はしない
+  Status tick();     // 積まれている先端から 1 tick 進める
+  void halt();       // 全部外す
+  bool running() const;
+
+ private:
+  Tree& tree_;                         // ノードと Context、状態の記録
+  uint32_t root_;
+  std::vector<uint32_t> path_;         // 実行中のノード。ルート側が先頭で、back() が次に tick される
+  std::vector<uint32_t> checkpoints_;  // path_ の中の need_check なノードの位置
 };
 ```
 
-- メインの strand 1本、独自デコレータごとに1本、Parallel の子ごとに1本。割り当ては `compute_layout()`、確保は `Executor` の生成時
+- 持ち主がそれぞれ持つ。メインの1本は `Tree`、Parallel の子ごとの1本は `ParallelNode`、独自デコレータの1本は `CustomDecoratorNode`
 - 容量はツリーの最大の深さぶんを事前に確保するので、tick 中にヒープ確保は起きない
 - 積むときに `need_check` なら `checkpoints` に位置を記録し、pop で外す
 
@@ -375,16 +380,19 @@ struct Strand {
 
 1. `inbox_.drain()`：他スレッドから `post()` された変更を適用する。空なら atomic を1回読むだけ
 2. `context_.new_tick()`：tick 番号を進め、時刻のキャッシュを無効にする
-3. `Executor::run(strands_[0], 0)`：メインの strand を 1 tick 進める
+3. `main_.tick()`：メインの strand を 1 tick 進める
+
+ツリーは1本で、終わったらそれで終わり。根は build の最後に `Tree::initialize()`（`main_.start()`）が tick() せずに積むので、`Strand::tick()` は空でない strand だけを受け取る。終わって空になったツリーをやり直すときは、呼び出し側が `Tree::initialize()` で根を積み直す。Parallel は子をまだ始めていなければ（結果が Idle）`start()` してから `tick()` する。独自デコレータの `Child::tick()` は、子の strand が動いていなければ `start()` してから `tick()` する。
+
+積まれただけでまだ tick() されていないノードも、`Strand::tick()` からは先端として再開するノードと同じに見える。need_check のノードなら検査として呼ばれる最初の `tick()` が入るときの `tick()` になり、子を返すので検査はそこで打ち切られる。
 
 `run` の中身：
 
-1. **strand が空なら根を積む**（初回と、前の tick で終わったあと）
-2. **need_check のノードを根に近い順に `tick()` する**。Running のまま留まれば通過。終わったら、その上を先端から halt して外し、そのノードの結果を下に渡す（4 へ）。外が偽なら内は確かめない
+1. **need_check のノードを根に近い順に `tick()` する**。Running のまま留まれば通過。終わったら、その上を先端から halt して外し、そのノードの結果を下に渡す（3 へ）。外が偽なら内は確かめない
    - **Timeout**：期限を過ぎていたら Failure。期限は子より先に確認するので、期限切れの tick に子は tick されない
    - **While**：条件が偽なら `else`（既定 Failure）。偽になった tick に子は tick されない
-3. **先端を `tick()` する**：Action なら `Action::tick`、Parallel なら子の strand を回す、待機中の `Delay` なら期限を確かめて子に入る、`KeepRunningUntilFailure` なら子に入り直す
-4. **結果に応じて積み下ろす**
+2. **先端を `tick()` する**：Action なら `Action::tick`、Parallel なら子の strand を回す、待機中の `Delay` なら期限を確かめて子に入る、`KeepRunningUntilFailure` なら子に入り直す
+3. **結果に応じて積み下ろす**
    - 子を返されたら積んで `tick()` する
    - 終わったら pop して、すぐ下のノードの `next()` に結果を渡す。`next()` は次の子を返すか、自分も終わる
    - strand が空になったら、それがこの strand の結果
@@ -432,18 +440,18 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 ```
 
 - Parallel は親の strand では先端（Action と同じ扱い）で、親の strand からは Parallel 全体で Action 1つに数える
-- `tick()` されると、終わっていない子の strand をそれぞれ `run` する。各子の strand は自分の Action の枠を持つので、子ごとに 1 tick に Action を1つずつ進める
+- `tick()` されると、終わっていない子の strand をそれぞれ `tick()` する。まだ始めていない子は `start()` してから。各子の strand は自分の Action の枠を持つので、子ごとに 1 tick に Action を1つずつ進める
 - 親の strand ですでに Action を `tick()` していたら、Parallel は積まれるだけで、子は次の tick から始まる
 - **しきい値**：子を順に tick している途中で成功数か失敗数がしきい値に達したら、その場で決まり、残りの子はその tick では tick しない（BT.CPP と同じ）。終わるときは子の strand をすべて halt して空にする
 
 ### halt
 
-`truncate(strand, length)` が、strand の位置 `length` より上を先端から順に、各ノードの `halt()` を呼んで pop する。子 → 親の順に止まる。
+`Strand::truncate(length)` が、strand の位置 `length` より上を先端から順に、各ノードの `halt()` を呼んで pop する。子 → 親の順に止まる。
 
 - `ActionNode` は開始済みのときだけ `Action::halt()` を呼ぶ
 - `ParallelNode` は子の strand をすべて halt する。`CustomDecoratorNode` は子の strand を halt してから `Decorator::halt()` を呼ぶ
 - そのほかのノードは、入る前の状態に戻す（`Sequence` の位置など）
-- `Tree::halt()` はメインの strand を全部 `truncate` する
+- `Tree::halt()` はメインの strand を `halt()`（全部 `truncate`）する
 
 ### 時刻
 
@@ -475,14 +483,14 @@ tree.wake();
 
 // メインループ
 while (rclcpp::ok()) {
-  tree.tick();
+  if (tree.tick() != Status::Running) tree.initialize();  // 終わったらやり直す
   tree.sleep(10ms);  // wake() で即座に起きる
 }
 ```
 
 ## 可視化のフック
 
-`Tree::set_tracer(Tracer*)` を設定すると、状態が変わったノードについてだけ `on_status(node, previous, now, context)` が呼ばれる。未設定ならポインタの null チェック1回だけ。`Tree::names()` と `Tree::status(index)` で、ノード名と現在の状態を、`Tree::running_path()` でメインの strand を引ける。ノードは積まれた時点で Running になり、終わったら結果、halt されたら Idle になる。
+`Tree::set_tracer(Tracer*)` を設定すると、状態が変わったノードについてだけ `on_status(node, previous, now, context)` が呼ばれる。未設定ならポインタの null チェック1回だけ。`Tree::names()` と `Tree::status(index)` で、ノード名と現在の状態を、`Tree::running_path()` でメインの strand を引ける。ノードは積まれた時点で Running になり、終わったら結果、halt されたら Idle になる。根は build（と `Tree::initialize()`）で積まれるので、その後に付けた Tracer には根が Running になる変化は届かない。
 
 ## 性能（2026-12-02、旧実行系）
 

@@ -32,11 +32,7 @@ struct NodeSchema {
 
   bool has_no_effect() const { return constant.has_value(); }
 
-  const Port* port(std::string_view name) const {
-    for (auto& port : ports)
-      if (port.name == name) return &port;
-    return nullptr;
-  }
+  const Port* port(std::string_view name) const;
 };
 
 class NodeCatalog {
@@ -52,10 +48,7 @@ class NodeCatalog {
   // 登録済みの id を、いつも status を返す副作用のない葉として扱う
   void mark_constant(const std::string& id, Status status) { schemas_.at(id).constant = status; }
 
-  const NodeSchema* find(const std::string_view id) const {
-    const auto found = schemas_.find(std::string(id));
-    return found == schemas_.end() ? nullptr : &found->second;
-  }
+  const NodeSchema* find(std::string_view id) const;
 
  private:
   std::unordered_map<std::string, NodeSchema> schemas_;

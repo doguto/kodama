@@ -8,10 +8,7 @@ namespace kodama::builder {
 // リテラルがその型として読めるかを、実際に読んで確かめる
 class LiteralReader {
  public:
-  bool readable(const SlotType& type, const std::string& text) {
-    SlotBase* slot = scratch_.anonymous(type);
-    return type.parse(*slot, text);
-  }
+  bool readable(const SlotType& type, const std::string& text);
 
  private:
   Blackboard scratch_;

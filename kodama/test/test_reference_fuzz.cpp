@@ -648,6 +648,8 @@ static std::string run_kodama(const Description& description, const Scenario& sc
       blackboard->set("k" + std::to_string(scenario.writes[index].first), scenario.writes[index].second);
     }
 
+    // 参照実装は終わると最初からやり直すので、合わせる
+    if (tree.running_path().empty()) tree.initialize();
     Status status = tree.tick();
     log += "|" + status_letter(status);
 

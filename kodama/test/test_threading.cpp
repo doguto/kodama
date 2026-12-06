@@ -31,6 +31,7 @@ int main() {
 
     CHECK(woke);
     CHECK(elapsed < 100);
+    tree->initialize();
     CHECK(tree.tick() == Status::Success);
   }
 

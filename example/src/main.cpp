@@ -62,7 +62,7 @@ int main() {
   std::thread sensors([&] { run_sensors(tree, robot_world, stop); });
 
   while (black_board.get<int64_t>("delivered") < goal) {
-    tree.tick();
+    if (tree.tick() != Status::Running) tree.initialize();
     tree.sleep(milliseconds(1));
   }
   std::cout << "delivered " << goal << " items" << std::endl;

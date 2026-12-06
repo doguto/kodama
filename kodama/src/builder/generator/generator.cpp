@@ -110,7 +110,6 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
   auto definition = std::make_shared<const TreeDefinition>(std::move(flattener.definition));
   std::unique_ptr<Tree> out(new Tree(definition, blackboard));
-  Executor& executor = out->executor_;
   Context& context = out->context_;
 
   auto make = [&](const std::string& type, const ir::Ports& ports, const std::string& head) {
@@ -179,8 +178,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Parallel:
       case Kind::ParallelAll:
-        created = std::make_unique<runtime::ParallelNode>(executor, index, node.kind == Kind::ParallelAll, std::move(children),
-                                                          definition->parallel_success_threshold[index],
+        created = std::make_unique<runtime::ParallelNode>(*out, node.kind == Kind::ParallelAll, children, definition->parallel_success_threshold[index],
                                                           definition->parallel_failure_threshold[index]);
         break;
 
@@ -218,7 +216,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
       case Kind::CustomDecorator: {
         auto& decorator = static_cast<const ir::Decorator&>(source);
         auto object = make(decorator.type, decorator.ports, where(source));
-        created = std::make_unique<runtime::CustomDecoratorNode>(executor, index, std::unique_ptr<Decorator>(static_cast<Decorator*>(object.release())));
+        created = std::make_unique<runtime::CustomDecoratorNode>(*out, first, std::unique_ptr<Decorator>(static_cast<Decorator*>(object.release())));
         break;
       }
     }
@@ -226,7 +224,8 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     nodes[index] = std::move(created);
   }
 
-  executor.set_nodes(std::move(nodes));
+  out->nodes_ = std::move(nodes);
+  out->initialize();
   return out;
 }
 

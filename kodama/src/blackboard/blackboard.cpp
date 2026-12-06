@@ -33,6 +33,11 @@ SlotBase* Blackboard::slot(const std::string& key, const SlotType& type) {
 
 SlotBase* Blackboard::anonymous(const SlotType& type) { return create(type); }
 
+SlotBase* Blackboard::find(const std::string& key) const {
+  auto found = index_.find(key);
+  return found == index_.end() ? nullptr : found->second;
+}
+
 SlotBase* Blackboard::create(const SlotType& type) {
   void* memory = ::operator new(type.size, std::align_val_t(type.alignment));
   SlotBase* created = type.construct(memory);

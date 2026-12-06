@@ -4,7 +4,7 @@
 #include <string_view>
 
 #include "kodama/core/location.hpp"
-#include "xml/xml.hpp"
+#include "builder/parser/xml.hpp"
 
 namespace kodama::builder {
 

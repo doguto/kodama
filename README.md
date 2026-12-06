@@ -72,8 +72,9 @@ int main() {
   //   tree->post([](Blackboard& blackboard) { blackboard.set("target_visible", true); });
   //   tree->wake();
 
+  // 根は build で積まれる。終わったツリーは止まったままなので、やり直すときは initialize() する
   while (true) {
-    tree->tick();
+    if (tree->tick() != Status::Running) tree->initialize();
     tree->sleep(std::chrono::milliseconds(10));  // wake() で即座に起きる
   }
 }

@@ -16,7 +16,7 @@ class Inbox {
   // スレッドセーフ
   void post(Function function);
 
-  // 空のときに mutex を取らないよう、先に atomic で確かめる
+  // hpp: 毎 tick 呼ばれる。空のときに mutex を取らないよう、先に atomic で確かめる
   void drain(Blackboard& blackboard) {
     if (nonempty_.load(std::memory_order_acquire)) drain_slow(blackboard);
   }

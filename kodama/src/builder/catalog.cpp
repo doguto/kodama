@@ -2,6 +2,12 @@
 
 namespace kodama {
 
+const NodeSchema::Port* NodeSchema::port(const std::string_view name) const {
+  for (auto& port : ports)
+    if (port.name == name) return &port;
+  return nullptr;
+}
+
 void NodeCatalog::add(const std::string& id, std::function<std::unique_ptr<PortOwner>()> make, NodeCategory category) {
   NodeSchema schema;
   schema.category = category;
@@ -20,6 +26,11 @@ void NodeCatalog::add(const std::string& id, std::function<std::unique_ptr<PortO
 
   schema.make = std::move(make);
   schemas_[id] = std::move(schema);
+}
+
+const NodeSchema* NodeCatalog::find(const std::string_view id) const {
+  const auto found = schemas_.find(std::string(id));
+  return found == schemas_.end() ? nullptr : &found->second;
 }
 
 }  // namespace kodama

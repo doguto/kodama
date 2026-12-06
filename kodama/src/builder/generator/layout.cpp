@@ -20,16 +20,11 @@ void compute_layout(TreeDefinition& definition) {
     definition.max_depth = std::max(definition.max_depth, depth[index]);
   }
 
-  // strand の配置: [0] メイン, 独自デコレータごとに1本, Parallel の子ごとに1本
   definition.parallel_success_threshold.assign(node_count, 0);
   definition.parallel_failure_threshold.assign(node_count, 0);
-  definition.child_strands.assign(node_count, 0);
 
-  uint32_t strands = 1;
   for (uint32_t index = 0; index < node_count; index++) {
     const Node& node = definition.nodes[index];
-
-    if (node.kind == Kind::CustomDecorator) definition.child_strands[index] = strands++;
 
     if (is_parallel(node.kind)) {
       const int32_t total = (int32_t)definition.child_count(index);
@@ -41,13 +36,8 @@ void compute_layout(TreeDefinition& definition) {
       if (node.kind == Kind::Parallel) {
         definition.parallel_failure_threshold[index] = std::min(thresholds.failure, total - thresholds.success + 1);
       }
-
-      definition.child_strands[index] = strands;
-      strands += (uint32_t)total;
     }
   }
-
-  definition.strand_count = strands;
 }
 
 }  // namespace kodama::builder

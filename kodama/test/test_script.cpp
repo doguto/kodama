@@ -44,6 +44,7 @@ int main() {
     auto tree = fixture.build("<Sequence><Script code='y := x * 2'/><Script code='x := 0.25'/></Sequence>", blackboard);
 
     tree->tick();
+    tree->initialize();
     tree->tick();
     CHECK(blackboard->get<double>("y") == 0.5);
   }
@@ -82,6 +83,7 @@ int main() {
 
     other_fixture.scripts[0]->behavior = [] { return Status::Success; };
     CHECK(tree->tick() == Status::Success);
+    tree->initialize();
     CHECK(tree->tick() == Status::Failure);  // 次に始めるときは評価する
   }
 
@@ -121,6 +123,7 @@ int main() {
     CHECK(tree->tick() == Status::Success);
 
     // 次に始めるときは評価する
+    tree->initialize();
     CHECK(tree->tick() == Status::Success);
     CHECK(other_fixture.scripts[1]->ticks == 1);
   }
@@ -286,6 +289,7 @@ int main() {
     for (auto* condition : other_fixture.conditions) CHECK(condition->evaluations == 1);
 
     blackboard->set("n", 5);
+    tree->initialize();
     CHECK(tree->tick() == Status::Success);
     CHECK(blackboard->get<bool>("a") == true && blackboard->get<int64_t>("c") == 1);
     CHECK(other_fixture.conditions[3]->evaluations == 1);  // a が真なので呼ばない

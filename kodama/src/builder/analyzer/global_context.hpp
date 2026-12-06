@@ -8,7 +8,7 @@
 #include "builder/analyzer/literal_reader.hpp"
 #include "builder/catalog.hpp"
 #include "builder/ir.hpp"
-#include "xml/xml.hpp"
+#include "builder/parser/xml.hpp"
 
 namespace kodama::builder {
 
