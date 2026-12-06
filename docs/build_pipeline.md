@@ -132,9 +132,10 @@ struct IsBatteryLow : Condition {
 };
 ```
 
-- `In` / `Out` は作られるときに、持ち主の `Component` へ名前・型・デフォルト値・自分の場所を登録する。名前とデフォルト値は持ち主の側の一覧に置き、`In<T>` / `Out<T>` 自体はスロットへのポインタ 1 つのままにする
-- `TreeBuilder::register_node<T>` / `register_condition<T>` は `T` を 1 回だけ作り、登録されたポートの一覧を `NodeSchema` として保存する。作ったものは捨てる
-- Generator は Action・独自デコレータ・Condition を作ったあと、ポートの一覧をたどってスロットへのポインタを入れる
+- `In` / `Out` は作られるときに、名前・型・デフォルト値・自分の場所を宣言する。宣言は持ち主にも `In<T>` / `Out<T>` にも残さず、builder が `T` を作っている間だけ立てる受け皿（`PortDeclarationScope`）に集める。宣言を読むのは作った直後だけなので、tick で触るオブジェクトを小さく保てる。`In<T>` / `Out<T>` 自体はスロットへのポインタ 1 つ
+- 受け皿が集めるのは、立てたあとに最初に作られた `Component`（基底はメンバより先に作られるので、作ろうとしている `T` 自身）の宣言だけ。コンストラクタの中で別の `Component` を作っても、そのポートは混ざらない。builder の外で作ったときは宣言を捨てる
+- `TreeBuilder::register_node<T>` / `register_condition<T>` は `T` を 1 回だけ作り、集めたポートの一覧を `NodeSchema` として保存する。作ったものは捨てる
+- Generator は Action・独自デコレータ・Condition を `Tree` がノードをまとめて置く領域（[design.md](design.md) の「定義とインスタンス」）に作り、集めた宣言をたどってスロットへのポインタを入れる
 - コンストラクタに副作用を持たせない（登録時に一度作って捨てるため）。受け取った参照を持つだけにし、外部との接続などの準備は `start()` か準備用のフックで行う
 - ポートの有無は条件で変えられない。省略できるポートはデフォルト値で表す
 - 外部のオブジェクトを渡すときは `register_node` / `register_condition` の引数でコンストラクタに渡す（参照は `std::ref`）。Blackboard には置かない。Blackboard は tick スレッド専用で、センサスレッドなどと共有するオブジェクトを置けないため

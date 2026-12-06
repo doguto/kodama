@@ -80,9 +80,10 @@ flowchart BT
 | `core/location.hpp` | 定義ファイルの中の位置 `Location`（行・列） |
 | `blackboard/slot.hpp` | 値1つぶんの箱（値・version）と、型ごとの操作の表 `SlotType` |
 | `blackboard/blackboard.hpp` | キー名 → スロットの表。名前で引くのは構築時だけ |
-| `blackboard/port.hpp` | `In<T>`・`Out<T>`（スロットへのポインタ）。作られるときに持ち主の `Component` へ自分を登録する |
+| `blackboard/port.hpp` | `In<T>`・`Out<T>`（スロットへのポインタ）。作られるときに、builder が立てた受け皿へ自分を宣言する |
 | `node/context.hpp` | `Context`（tick 番号、遅延取得の時刻） |
-| `node/component.hpp` | すべての基底 `Component` と、ポートの宣言 `PortDeclaration` |
+| `node/component.hpp` | すべての基底 `Component`（データを持たない）と、ポートの宣言 `PortDeclaration` |
+| `src/node/port_declaration_scope.hpp` | builder が `Component` を作る間だけ立てる、ポートの宣言の受け皿 `PortDeclarationScope` |
 | `node/node.hpp` | strand に積まれるものの基底 `Node : Component`（`tick`・`next`・`halt`、`need_check`・`used_action`）と `NodeResult` |
 | `node/action.hpp` | XML の要素として書く葉 `Action : Node`（`on_start`・`on_tick`・`on_halt`） |
 | `node/condition.hpp` | 式の中で呼ぶ条件 `Condition : Component`（`evaluate`）。strand には積まないので `Node` ではない |
@@ -113,7 +114,7 @@ flowchart BT
 ### 定義とインスタンス
 
 - **`TreeDefinition`**（定義）：平坦化した構造と、構造だけで決まる解析結果。Generator が作る
-- **`Tree`**（インスタンス）：`TreeDefinition`・Blackboard・種類ごとの実行時ノード・メインの `Strand` を持つ。`TreeBuilder::build` で作り、1つの `TreeBuilder` から別々の Blackboard を持つインスタンスをいくつでも作れる
+- **`Tree`**（インスタンス）：`TreeDefinition`・Blackboard・種類ごとの実行時ノード・メインの `Strand` を持つ。実行時ノード（組み込み・Action・独自デコレータ）と式の中の Condition は、`Tree` が持つ 1 つの領域（`node_memory_`）に前順で置く。tick で上り下りする親子がメモリ上でも近くなり、ヒープの散らかり具合で配置が変わらない。登録した型は `ComponentFactory` が大きさとアラインメントを持ち、builder が用意した場所に作る。`TreeBuilder::build` で作り、1つの `TreeBuilder` から別々の Blackboard を持つインスタンスをいくつでも作れる
 
 定義の読み直しは「`build` をもう一度呼んで、`Tree` を差し替える」で済む。
 
@@ -297,7 +298,7 @@ template <class T> struct Slot : SlotBase { T value; };
 | `In<T>` | `const Slot<T>*` | `*in`、`in->`、`in.get()`。ポインタを1回たどるだけ |
 | `Out<T>` | `Slot<T>*` | `set(v)` で書いて `bump()`。`reference()` で直接いじったら `touch()` |
 
-ポートは `Action`・`Condition`・`Decorator` のメンバとして宣言する。`In` / `Out` のコンストラクタは `Component*` を受け取る。`register_node<T>` / `register_condition<T>` が `T` を1回作ってポートの一覧を読むので、Analyzer は葉を作る前にポートを検査できる。
+ポートは `Action`・`Condition`・`Decorator` のメンバとして宣言する。`In` / `Out` のコンストラクタは `Component*` を受け取る。`register_node<T>` / `register_condition<T>` が `T` を1回作ってポートの一覧を読むので、Analyzer は葉を作る前にポートを検査できる。宣言は `Component` には残さず、作っている間だけ立てる受け皿に集める（[build_pipeline.md](build_pipeline.md)）。
 
 ```cpp
 struct Approach : Action {
