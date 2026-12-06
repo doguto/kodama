@@ -78,17 +78,19 @@ flowchart LR
 
 | クラス | 子 | XML の要素 | 主なメンバ |
 | --- | --- | --- | --- |
-| `Action` | なし | 登録された葉（組み込みの `AlwaysSuccess`・`AlwaysFailure`・`Sleep` を含む） | `type`（要素名）・`ports` |
-| `Script` | なし | `<Script code>`・`<Condition if>` | `code` |
-| `Constant` | なし | なし。Optimizer だけが作る（`AlwaysSuccess`・`AlwaysFailure`、条件がリテラルになった `<Condition>`、`Timeout(<=0)` など）。定数はこの形だけで表す | `status` |
-| `Decorator` | 1 つ | 組み込みのデコレータ・`<Precondition>`・`<If>`・子を持つ登録されたノード | `kind`・`parameter`・`second_parameter`・`condition`・`type`・`ports`・`child` |
-| `Control` | 1 つ以上 | `Sequence` 系・`Fallback` 系・`Parallel` 系・`Switch`・`IfElse` | `kind`・`parameter`・`second_parameter`・`cases`・`children` |
+| `Action` | なし | 登録された Action（組み込みの `AlwaysSuccess`・`AlwaysFailure`・`Sleep` を含む） | `type`（要素名）・`ports` |
+| `Script` | なし | `<Script code>` | `code` |
+| `Constant` | なし | なし。Optimizer だけが作る（`AlwaysSuccess`・`AlwaysFailure`、条件がリテラルの偽になった `If`・`While`、`Timeout(<=0)` など）。定数はこの形だけで表す | `status` |
+| `Decorator` | 1 つ | 組み込みのデコレータ・`<If>`・`<While>`・子を持つ登録されたノード | `kind`・`parameter`・`second_parameter`・`condition`・`type`・`ports`・`child` |
+| `Control` | 1 つ以上 | `Sequence` 系・`Fallback`・`Parallel` 系・`Switch`・`IfElse` | `kind`・`parameter`・`second_parameter`・`cases`・`children` |
+
+Condition（`register_condition` で登録した種別）は IR のノードにならない。式の中の呼び出し（`Expression` の `Call`）として `code`・`condition`・`cases` の中にある。
 
 `Decorator` と `Control` の `kind`（`kodama::Kind`）と属性：
 
 | 要素 | `kind` | `parameter` | `second_parameter` | その他 |
 | --- | --- | --- | --- | --- |
-| `Sequence`・`SequenceWithMemory`・`ReactiveSequence`・`Fallback`・`ReactiveFallback` | 同名 | | | |
+| `Sequence`・`SequenceWithMemory`・`Fallback` | 同名 | | | |
 | `Parallel` | `Parallel` | `success_count` | `failure_count` | |
 | `ParallelAll` | `ParallelAll` | `max_failures`（既定 1） | | |
 | `Switch`・`SwitchN` | `Switch` | case の数 | | `cases`：各 case の条件。`children`：case ごと + default |
@@ -96,8 +98,8 @@ flowchart LR
 | `Repeat` | `Repeat` | `cycles` | | |
 | `Retry`・`RetryUntilSuccessful` | `Retry` | `attempts` | | |
 | `Timeout`・`Delay` | 同名 | `milliseconds` | | |
-| `Precondition` | `Precondition` | | `else`（条件が偽のときの `Status`。既定 Failure） | `condition`：`if` の条件 |
-| `If` | `Precondition` | | Success（偽なら子を飛ばす） | `condition`：`if` の条件 |
+| `If` | `If` | | `else`（条件が偽のときの `Status`。既定 Success） | `condition`：`if` の条件 |
+| `While` | `While` | | `else`（条件が偽のときの `Status`。既定 Failure） | `condition`：`if` の条件 |
 | `IfElse` | `IfElse` | | | `cases`：`if` の条件 1 つ。`children`：真のとき + 偽のとき |
 | 子を 1 つ持つ登録されたノード | `CustomDecorator` | | | `type`（要素名）・`ports` |
 
@@ -110,30 +112,29 @@ flowchart LR
 
 | 持つノード | 元の属性 | `is_condition` | 中身 |
 | --- | --- | --- | --- |
-| `Script`（`<Condition>`） | `if` | true | `condition`：条件式 |
-| `Script`（`<Script>`） | `code` | false | `statements`：代入文の列（`a := 1; b += a`） |
-| `Decorator`（Precondition・If） | `if` | true | `condition`：条件式 |
+| `Script` | `code` | false | `statements`：代入文の列（`a := 1; b += a`） |
+| `Decorator`（If・While） | `if` | true | `condition`：条件式 |
 | `Control`（IfElse） | `if` | true | `cases[0]`：条件式 |
 | `Control`（Switch） | `variable`・`case_N` | true | `condition`：`variable == case_N`。Analyzer が組み立てる |
 
 - `Statement` は `variable`（書き込むキー）・`operation`（`:=`・`+=` など）・`value`（式）
-- `Expression` は `operation`（`Literal`・`Variable`・演算子）と `children` の木。`Variable` の `text` は Blackboard のキー
-- Generator は `Code` を 1 つずつコンパイルし（条件は `script::compile_condition`、スクリプトは `script::compile_script`）、葉にする。Precondition の条件と、Switch・IfElse の `cases` も、そのノードに付く葉になる
+- `Expression` は `operation`（`Literal`・`Variable`・演算子・`Call`）と `children` の木。`Variable` の `text` は Blackboard のキー
+- `Call` は登録された Condition の呼び出しで、`text` が種別名、`arguments` が引数の並び（`CallArgument`：`port`・キーか `is_key`・キー名かリテラルの `text`）。型は bool
+- Generator は `Code` を 1 つずつコンパイルする（条件は `script::compile_condition`、スクリプトは `script::compile_script`）。`Call` は、そのたびに Condition を生成してポートをスロットにつなぎ、式の木の葉にする
 
 ## Generator での対応
 
-IR を行きがけ順にたどり、実行用の `TreeDefinition::nodes`（`Node{kind, end, leaf, parameter, second_parameter}` の配列）と、葉のオブジェクトの配列にする。
+IR を行きがけ順にたどり、実行用の `TreeDefinition::nodes`（`Node{kind, end, parameter, second_parameter}` の配列）にする。そのあと各ノードに、種類ごとの実行時ノード（`src/runtime/nodes.hpp`）を1つ作る。
 
-| IR | `Node.kind` | `Node.leaf` が指す葉 |
+| IR | `Node.kind` | 実行時ノード |
 | --- | --- | --- |
-| `Action` | `Leaf` | 登録された種別のインスタンス。ポートはスロットにつなぐ |
-| `Script`（`<Script>`） | `Leaf` | `ScriptLeaf`（`script::compile_script` の代入の列） |
-| `Script`（`<Condition>`） | `Leaf` | `ConditionLeaf`（`script::compile_condition` の式の木）。純粋な葉 |
-| `Constant` | `Leaf` | 定数の葉 |
-| `Decorator` | `kind` | Precondition は条件の `ConditionLeaf`、独自デコレータはそのインスタンス。ほかはなし |
-| `Control` | `kind` | Switch・IfElse は `cases` の `ConditionLeaf` を連続して持ち、その先頭 |
+| `Action` | `Action` | `ActionNode`。登録された種別のインスタンスを持ち、ポートはスロットにつなぐ |
+| `Script` | `Script` | `ScriptNode`（`script::compile_script` の代入の列） |
+| `Constant` | `Script` | `ConstantNode`（いつも同じ Status） |
+| `Decorator` | `kind` | `If`・`While` は条件の式の木を持つ `IfNode`・`WhileNode`、独自デコレータはそのインスタンスを持つ `CustomDecoratorNode`。ほかは種類ごとのノード |
+| `Control` | `kind` | `Switch`・`IfElse` は `cases` の式の木を持つ `SwitchNode`・`IfElseNode`。ほかは `SequenceNode`・`ParallelNode` |
 
-- `parameter`・`second_parameter` はそのまま `Node` に写す。組み込みのノードはクラスを持たず、`Executor` が `kind` で分岐してこの値を読む
+- `parameter`・`second_parameter` はそのまま `Node` に写し、実行時ノードを作るときに渡す
 - `end` は部分木の終わり（最後の子孫の次の位置）
 
 ## ir::Signature
