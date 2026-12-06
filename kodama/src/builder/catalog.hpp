@@ -22,7 +22,7 @@ struct NodeSchema {
     bool has_default = false;
   };
 
-  ComponentFactory make;
+  ComponentFactory factory;
   NodeCategory category = NodeCategory::Action;
   std::vector<Port> ports;
 
@@ -39,11 +39,11 @@ class NodeCatalog {
  public:
   template <typename T>
   void add(const std::string& id, NodeCategory category) {
-    add(id, [] { return std::unique_ptr<Component>(new T()); }, category);
+    add(id, ComponentFactory::of<T>(), category);
   }
 
-  // make を1回呼んでポートの一覧を読み取る
-  void add(const std::string& id, ComponentFactory make, NodeCategory category);
+  // 1つ作ってポートの一覧を読み取る
+  void add(const std::string& id, ComponentFactory factory, NodeCategory category);
 
   // 登録済みの id を、いつも status を返す副作用のない葉として扱う
   void mark_constant(const std::string& id, Status status);

@@ -58,8 +58,35 @@ struct ReadPose : Action {
   Status on_tick(Context&) override { return pose->x == 3 ? Status::Success : Status::Failure; }
 };
 
+// コンストラクタの中で別の Component を作る。その Component のポートは、自分のポートに混ざらない
+struct Positive : Condition {
+  In<int> value{this, "value"};
+
+  bool evaluate(Context&) override { return *value > 0; }
+};
+
+struct AddWithInner : Action {
+  In<int> left{this, "a"};
+  std::unique_ptr<Condition> inner = std::make_unique<Positive>();
+  Out<int> out{this, "out"};
+
+  Status on_tick(Context&) override {
+    out.set(*left + 1);
+    return Status::Success;
+  }
+};
+
+// ポートをメンバでなくヒープに置いても、持ち主は自分なので宣言される
+struct ReadFromHeap : Action {
+  std::unique_ptr<In<int>> value = std::make_unique<In<int>>(this, "v");
+
+  Status on_tick(Context&) override { return **value == 7 ? Status::Success : Status::Failure; }
+};
+
 int main() {
   Fixture fixture;
+  fixture.builder.register_node<AddWithInner>("AddWithInner");
+  fixture.builder.register_node<ReadFromHeap>("ReadFromHeap");
   fixture.builder.register_node<Add>("Add");
   fixture.builder.register_node<ReadPosition>("ReadPosition");
   fixture.builder.register_node<ReadString>("ReadString");
@@ -107,6 +134,21 @@ int main() {
     CHECK(tree->tick() == Status::Success);
     CHECK(blackboard->get<int>("r") == 42);
     CHECK(blackboard->get<int>("r2") == 42);
+  }
+
+  // ポートの宣言は、作っているもの自身の分だけ集める
+  {
+    auto blackboard = std::make_shared<Blackboard>();
+    auto tree = fixture.build("<Sequence><AddWithInner a='41' out='{r}'/><ReadFromHeap v='7'/></Sequence>", blackboard);
+    CHECK(tree->tick() == Status::Running);
+    CHECK(tree->tick() == Status::Success);
+    CHECK(blackboard->get<int>("r") == 42);
+
+    CHECK(has(error_of([&] { fixture.build("<AddWithInner a='1' value='2' out='{o}'/>"); }), "<AddWithInner> has no port 'value'"));
+
+    // builder の外で作ったときは宣言を捨てる
+    Add outside;
+    (void)outside;
   }
 
   // ポートの誤りは解析時に位置付きで見つかる

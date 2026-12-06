@@ -72,6 +72,19 @@ int main() {
     CHECK(definition.nodes[8].kind == Kind::IfElse && definition.child_count(8) == 2);
   }
 
+  // ノードは Tree の領域にまとめて置くが、登録した型のアラインメントは守る
+  {
+    struct alignas(64) Aligned : Action {
+      Status on_tick(Context&) override { return reinterpret_cast<uintptr_t>(this) % 64 == 0 ? Status::Success : Status::Failure; }
+    };
+    fixture.builder.register_node<Aligned>("Aligned");
+
+    auto tree = fixture.build("<Sequence><S/><Aligned/><S/><Aligned/></Sequence>");
+    Status status = Status::Running;
+    for (int index = 0; index < 4 && status == Status::Running; index++) status = tree->tick();
+    CHECK(status == Status::Success);
+  }
+
   CHECK(std::string(kind_name(Kind::KeepRunningUntilFailure)) == "KeepRunningUntilFailure");
   CHECK(std::string(kind_name(Kind::While)) == "While");
   CHECK(std::string(kind_name(Kind::Script)) == "Script");

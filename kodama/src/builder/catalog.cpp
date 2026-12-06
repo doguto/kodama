@@ -1,5 +1,9 @@
 #include "builder/catalog.hpp"
 
+#include <new>
+
+#include "node/port_declaration_scope.hpp"
+
 namespace kodama {
 
 const NodeSchema::Port* NodeSchema::port(const std::string_view name) const {
@@ -8,13 +12,26 @@ const NodeSchema::Port* NodeSchema::port(const std::string_view name) const {
   return nullptr;
 }
 
-void NodeCatalog::add(const std::string& id, ComponentFactory make, NodeCategory category) {
+void NodeCatalog::add(const std::string& id, ComponentFactory factory, NodeCategory category) {
   NodeSchema schema;
   schema.category = category;
 
-  // ポートはメンバが作られるときに登録されるので、1つ作って読み取る
-  auto probe = make();
-  for (auto& port : probe->ports()) {
+  // ポートはメンバが作られるときに宣言されるので、1つ作って読み取る
+  std::vector<PortDeclaration> declarations;
+  {
+    const std::align_val_t alignment{factory.alignment};
+    void* memory = ::operator new(factory.size, alignment);
+    try {
+      PortDeclarationScope scope(declarations);
+      factory.construct(memory)->~Component();
+    } catch (...) {
+      ::operator delete(memory, alignment);
+      throw;
+    }
+    ::operator delete(memory, alignment);
+  }
+
+  for (auto& port : declarations) {
     for (auto& other : schema.ports) {
       if (other.name == port.name) throw Error("node type '" + id + "' declares port '" + port.name + "' twice");
     }
@@ -24,7 +41,7 @@ void NodeCatalog::add(const std::string& id, ComponentFactory make, NodeCategory
     schema.ports.push_back({port.name, port.output, port.type, port.default_value.has_value()});
   }
 
-  schema.make = std::move(make);
+  schema.factory = std::move(factory);
   schemas_[id] = std::move(schema);
 }
 
