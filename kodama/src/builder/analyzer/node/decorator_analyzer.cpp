@@ -6,12 +6,12 @@
 namespace kodama::builder {
 
 std::unique_ptr<ir::Node> DecoratorAnalyzer::analyze(
-    const xml::Element& element, const ControlSpecification& specification, const std::string& name) {
+    const xml::Element& element, const ControlSpecification& specification) {
   const ControlParameters parameters = read_parameters(element, specification);
   if (element.children.size() != 1) fail(element, "<" + element.name + "> must have exactly one child");
 
   auto out = std::make_unique<ir::Decorator>();
-  out->name = name;
+  out->name = element.name;
   out->location = element.location;
   out->kind = specification.kind;
   out->parameter = parameters.first;

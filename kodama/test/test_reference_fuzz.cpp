@@ -4,6 +4,7 @@
 // 最適化した木と、定義ファイルどおりの木の両方を確かめる。定義ファイルどおりの木では、
 // 各ノードの Tree::status と running_path も突き合わせる。
 #include <kodama/kodama.hpp>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -127,6 +128,8 @@ struct RandomTree {
       if (description.kind == Kind::ParallelAll) description.first_parameter = random_below(3) - 1;
 
       int child_total = 1 + random_below(4);
+      // しきい値は子の数まで（超えると構築時エラー）
+      if (description.kind == Kind::Parallel && description.second_parameter > child_total) description.second_parameter = child_total;
       if (description.kind == Kind::IfElse) {
         description.condition = condition();
         child_total = 2;
@@ -415,7 +418,10 @@ struct ReferenceNode {
     auto threshold = [total](int value, int default_value) { return value > 0 ? value : value < 0 ? total + value + 1 : default_value; };
 
     const int success_threshold = wait_for_all ? total : threshold(description.first_parameter, total);
-    const int failure_threshold = wait_for_all ? threshold(description.first_parameter, 1) : threshold(description.second_parameter, 1);
+    int failure_threshold = wait_for_all ? threshold(description.first_parameter, 1) : threshold(description.second_parameter, 1);
+
+    // 失敗数が「子の数 - 成功のしきい値」を超えたら、成功には届かないので Failure（BT.CPP と同じ）
+    if (!wait_for_all) failure_threshold = std::min(failure_threshold, total - success_threshold + 1);
 
     int successes = 0, failures = 0;
     for (size_t child = 0; child < children.size(); child++) {

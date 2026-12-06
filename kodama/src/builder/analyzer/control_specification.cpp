@@ -56,8 +56,6 @@ ControlParameters read_parameters(const Element& element, const ControlSpecifica
   bool has_first = false;
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
-    if (attribute_name == "name") continue;
-
     const bool is_first = specification.first_parameter &&
                           (attribute_name == specification.first_parameter ||
                            (specification.first_alternative && attribute_name == specification.first_alternative));

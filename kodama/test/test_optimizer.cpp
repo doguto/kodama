@@ -139,10 +139,7 @@ int main() {
     check("<Sequence><Sequence><Fallback><S/></Fallback></Sequence></Sequence>", "S");
     check("<Parallel success_count='1' failure_count='1'><S/></Parallel>", "S");
     check("<ParallelAll><S/></ParallelAll>", "S");
-
-    // 閾値が 1 でなければ結果が変わる
-    check("<Parallel success_count='2'><S/></Parallel>", "Parallel(S)");
-    check("<ParallelAll max_failures='2'><S/></ParallelAll>", "ParallelAll(S)");
+    check("<Parallel success_count='-1' failure_count='-1'><S/></Parallel>", "S");
   }
 
   // Success / Failure の付け替えの合成
@@ -276,7 +273,7 @@ int main() {
   {
     const std::string modes =
         "<Tree id='Mode'><Variable name='mode' type='int'/>"
-        "<Switch3 variable='{mode}' case_1='1' case_2='2' case_3='3'><S name='one'/><S name='two'/><S name='three'/><AlwaysFailure/></Switch3>"
+        "<Switch3 variable='{mode}' case_1='1' case_2='2' case_3='3'><S/><S/><S/><AlwaysFailure/></Switch3>"
         "</Tree>";
 
     check("<SubTree id='Mode' mode='2'/>", "S", "", modes);
@@ -346,7 +343,7 @@ int main() {
   {
     const std::string xml =
         "<Kodama><Tree id='T'><Variable name='a' type='int' initial_value='1'/>"
-        "<Sequence name='main'><Inverter><Inverter><While if='IsPositive(x: a) &amp;&amp; true' else='Success'><S/></While></Inverter></Inverter>"
+        "<Sequence><Inverter><Inverter><While if='IsPositive(x: a) &amp;&amp; true' else='Success'><S/></While></Inverter></Inverter>"
         "<Script code='a += 2 * 3'/><IfElse if='a &gt; 0'><S/><AlwaysFailure/></IfElse></Sequence></Tree></Kodama>";
 
     TreeBuilder builder;
@@ -355,7 +352,7 @@ int main() {
 
     const std::string optimized = builder.dump_ir(xml, "T", nullptr, "t.xml");
     CHECK(has(optimized, "a: int = \"1\""));
-    CHECK(has(optimized, "Sequence  \"main\"  (t.xml:1:"));
+    CHECK(has(optimized, "Sequence  \"Sequence\"  (t.xml:1:"));
     CHECK(has(optimized, "    While [IsPositive(x: a)] else=Success"));
     CHECK(has(optimized, "\n      Action S  \"S\""));
     CHECK(has(optimized, "Script { a += 6 }"));

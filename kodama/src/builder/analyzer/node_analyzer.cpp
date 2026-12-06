@@ -1,5 +1,7 @@
 #include "builder/analyzer/node_analyzer.hpp"
 
+#include <regex>
+
 #include "builder/analyzer/control_specification.hpp"
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/node/control_analyzer.hpp"
@@ -16,20 +18,19 @@ namespace kodama::builder {
 using xml::Element;
 
 std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
-  const std::string* given_name = element.get_attribute_value("name");
-  const std::string name = given_name ? *given_name : element.name;
-
   if (element.name == "SubTree") return SubTreeAnalyzer(context_).analyze(element);
 
   if (const ControlSpecification* specification = control_specification(element.name)) {
-    if (is_decorator(specification->kind)) return DecoratorAnalyzer(context_).analyze(element, *specification, name);
-    return ControlAnalyzer(context_).analyze(element, *specification, name);
+    if (is_decorator(specification->kind)) return DecoratorAnalyzer(context_).analyze(element, *specification);
+    return ControlAnalyzer(context_).analyze(element, *specification);
   }
 
-  if (element.name.rfind("Switch", 0) == 0) return SwitchAnalyzer(context_).analyze(element, name);
-  if (element.name == "Script") return ScriptAnalyzer(context_).analyze(element, name);
-  if (element.name == "If" || element.name == "While") return IfAnalyzer(context_).analyze(element, name);
-  if (element.name == "IfElse") return IfElseAnalyzer(context_).analyze(element, name);
+  // Switch と SwitchN（N は数字）。SwitchLight など、Switch で始まる登録ノードは含めない
+  static const std::regex switch_pattern("Switch[0-9]*");
+  if (std::regex_match(element.name, switch_pattern)) return SwitchAnalyzer(context_).analyze(element);
+  if (element.name == "Script") return ScriptAnalyzer(context_).analyze(element);
+  if (element.name == "If" || element.name == "While") return IfAnalyzer(context_).analyze(element);
+  if (element.name == "IfElse") return IfElseAnalyzer(context_).analyze(element);
 
   if (element.name == "ReactiveSequence" || element.name == "ReactiveFallback") {
     fail(element, "<" + element.name + "> was removed: guard the work with <While if=\"...\"> (conditions are called inside the expression)");
@@ -41,7 +42,7 @@ std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
     fail(element, "<" + element.name + "> is not allowed here");
   }
 
-  return RegisteredNodeAnalyzer(context_).analyze(element, name);
+  return RegisteredNodeAnalyzer(context_).analyze(element);
 }
 
 }  // namespace kodama::builder

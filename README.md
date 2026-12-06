@@ -106,7 +106,7 @@ int main() {
 </Kodama>
 ```
 
-- 要素名は制御ノード（`Sequence`・`Timeout milliseconds`・`Repeat cycles`・`Retry attempts`・`Parallel success_count failure_count` など）か、`register_node` で登録した Action・独自デコレータの種別名。属性はポートになる。`name` はノード名
+- 要素名は制御ノード（`Sequence`・`Timeout milliseconds`・`Repeat cycles`・`Retry attempts`・`Parallel success_count failure_count` など）か、`register_node` で登録した Action・独自デコレータの種別名。属性はポートになる。ノードに名前を付ける属性（BT.CPP の `name`）はなく、ノード名は要素名で決まる
 - Condition は `If`・`While`・`IfElse` の `if` 属性（と `Script` の式）の中で `名前(ポート: 値, ...)` と呼ぶ。値はキー名（`{}` は付けない）か、リテラル（数値・`'文字列'`・`true`・`false`）。デフォルト値のあるポートは省略できる
 - ツリーは自分のキーだけで閉じていて、1本ずつ単体で型を検査する。キーの型は、つながるポートの型・`<Variable>`・呼び出し先のツリー・スクリプトの代入から決まる。食い違いは `trees.xml:12:7: 'goal' is int here, but string in trees.xml:8:9` のように位置付きで出る
 - `SubTree` は構築時に展開するので、実行時のコストはない。属性は呼び出し先のキーへの引数で、`{key}` は呼び出し側のキーに、`{@key}` は根（入口のツリー）のキーにつなぎ、それ以外はリテラルとして渡す。呼び出し先にないキーを書くとエラー。引数にないキーは呼び出しごとの非公開キー（`Approach#1/key`）になる。`_autoremap="true"` で、引数にないキーを呼び出し側の同じ名前のキーにつなぐ（`_` で始まるキーは除く）
@@ -114,6 +114,7 @@ int main() {
 - `build` に渡した Blackboard にすでにあるキーとは、型を照らし合わせる
 - 未知のポート、出力ポートへのリテラル、読めないリテラル、省略できないポートの抜けも、葉を作る前にすべて位置付きで出る
 - まだ Blackboard にないキーは、1つの領域にまとめて確保する
+- `Parallel` のしきい値は 1 から子の数まで（負の値は「子の数 + 値 + 1」）。失敗が重なって成功のしきい値に届かなくなった時点で Failure になる
 
 定義を読み直したいときは、新しい `Tree` を作って差し替える（いつ読み直すかはアプリ側で決める）。
 

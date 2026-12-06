@@ -2,12 +2,12 @@
 <!-- テスト用: SubTree・キーの付け替え・パラメータ付き制御ノード・式の中の条件の呼び出し -->
 <Kodama>
   <Tree id="Main">
-    <While name="root" if="IsPositive(x: battery)">
+    <While if="IsPositive(x: battery)">
       <Sequence>
         <Parallel success_count="-1" failure_count="1">
           <SubTree id="Approach" goal="{target}" gain="3" last_gain="{@last_gain}"/>
           <Retry attempts="2">
-            <S name="sense"/>
+            <S/>
           </Retry>
         </Parallel>
         <SubTree id="Approach" goal="{home}" _autoremap="true"/>

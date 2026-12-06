@@ -7,7 +7,7 @@
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> IfAnalyzer::analyze(const xml::Element& element, const std::string& name) {
+std::unique_ptr<ir::Node> IfAnalyzer::analyze(const xml::Element& element) {
   const bool is_while = element.name == "While";
   allow_attributes(element, {"if", "else"});
   if (element.children.size() != 1) fail(element, "<" + element.name + "> must have exactly one child");
@@ -20,7 +20,7 @@ std::unique_ptr<ir::Node> IfAnalyzer::analyze(const xml::Element& element, const
   }
 
   auto out = std::make_unique<ir::Decorator>();
-  out->name = name;
+  out->name = element.name;
   out->location = element.location;
   out->kind = is_while ? Kind::While : Kind::If;
   out->second_parameter = static_cast<int32_t>(otherwise);

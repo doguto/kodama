@@ -41,7 +41,7 @@ classDiagram
 
 ```xml
 <Tree id="Main">
-  <SubTree id="Move" name="m" target="{goal}" speed="3"/>
+  <SubTree id="Move" target="{goal}" speed="3"/>
 </Tree>
 <Tree id="Move">
   <Sequence>
@@ -54,8 +54,8 @@ classDiagram
 ```mermaid
 flowchart LR
   subgraph after["Main の root（展開後）"]
-    s["Control Sequence<br/>name: m/Sequence"]
-    a["Script<br/>m#1/tmp := 3 * 2"]
+    s["Control Sequence<br/>name: Move/Sequence"]
+    a["Script<br/>Move#1/tmp := 3 * 2"]
     b["Action MoveTo<br/>target = {goal}"]
     s --> a
     s --> b
@@ -67,14 +67,14 @@ flowchart LR
 | 引数でキーを渡した（`target="{goal}"`） | 呼び出し側のキー `goal` |
 | 引数でリテラルを渡した（`speed="3"`） | リテラル。スクリプトの変数は `Literal` の式に、ポートは `Form::Literal` になる |
 | `_autoremap="true"` で渡していない（`_` で始まるものを除く） | 同じ名前のキー |
-| それ以外 | 非公開キー `{name}#{呼び出し回数}/{key}`（`m#1/tmp`） |
+| それ以外 | 非公開キー `{id}#{id ごとの呼び出し回数}/{key}`（`Move#1/tmp`） |
 
-- ノードの名前には `{name}/` を付ける。`name` が無ければ SubTree の `id`
+- ノードの名前には `{id}/` を付ける
 - `{@key}` は付け替えず、根まで持ち上げる
 
 ## ir::Node
 
-すべてのノードは `name`（`name` 属性、無ければ要素名）と元ファイルの `location` を持つ。
+すべてのノードは `name`（要素名。SubTree の中のノードは `{id}/` を付ける）と元ファイルの `location` を持つ。
 
 | クラス | 子 | XML の要素 | 主なメンバ |
 | --- | --- | --- | --- |

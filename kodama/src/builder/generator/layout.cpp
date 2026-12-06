@@ -37,6 +37,11 @@ void compute_layout(TreeDefinition& definition) {
       definition.parallel_success_threshold[index] = thresholds.success;
       definition.parallel_failure_threshold[index] = thresholds.failure;
 
+      // Parallel は、失敗数が「子の数 - 成功のしきい値」を超えたら成功には届かないので、そこで Failure にする（BT.CPP と同じ）
+      if (node.kind == Kind::Parallel) {
+        definition.parallel_failure_threshold[index] = std::min(thresholds.failure, total - thresholds.success + 1);
+      }
+
       definition.child_strands[index] = strands;
       strands += (uint32_t)total;
     }

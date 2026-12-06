@@ -168,7 +168,7 @@ BT.CPP はツリーごとに Blackboard を分け、SubTree の属性で親の�
 | `x="{@y}"` | 根のキー `y` につなぐ |
 | `x="5"` | 定数。呼び出し先の `x` の型として読めること。呼び出し先が `x` に書き込むならエラー |
 | `_autoremap="true"` | 引数に書いていないキーを、呼び出し側の同じ名前のキーにつなぐ。`_` で始まるキーは除く（BT.CPP と同じ） |
-| どれでもない | 呼び出しごとの非公開キー `呼び出し名#n/x` |
+| どれでもない | 呼び出しごとの非公開キー `id#n/x`（n は呼び出し側の `<Tree>` の中での、その id の呼び出し回数） |
 
 - 呼び出し先にないキー名を引数に書くとエラー。`<Variable>` で宣言したキーに限らず、呼び出し先のすべてのキーをつなげる
 - **`@` は SubTree の引数でだけ使える**：ツリーの中身（ポート・スクリプト・Condition の呼び出しの引数・`Switch` の `variable`）で `@` を使うとエラー。中身で根を直接読むと、入口によって指すものが変わり、単体で検査できないため。根とつなぐのは呼び出し側が引数で書く
@@ -267,7 +267,7 @@ struct Node {
 | `parallel_success_threshold` / `parallel_failure_threshold` | Parallel の成功・失敗しきい値 |
 | `child_strands` / `strand_count` | strand の割り当て。`[0]` はメイン、独自デコレータごとに1本、Parallel の子ごとに1本 |
 
-- ノード名（`TreeDefinition::names`）はデバッグ・可視化用。実行時には使わない。最適化で木を書き換えるので、定義ファイルのノードと一対一にはならない（`TreeBuilder::set_optimization(false)` なら一対一）
+- ノード名（`TreeDefinition::names`）はデバッグ・可視化用で、要素名（SubTree の中は `id/` を付ける）から作る。実行時には使わない。最適化で木を書き換えるので、定義ファイルのノードと一対一にはならない（`TreeBuilder::set_optimization(false)` なら一対一）
 
 ### 構築 API
 
@@ -409,7 +409,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 | `Sequence` | 子を順に実行。Running ならそこで止まる。Failure で終了し、次回は先頭から |
 | `SequenceWithMemory` | Sequence と同じ。ただし Failure の後は、次に入ったとき失敗した子から再開する（halt されても、実行中でなければ記憶は残る） |
 | `Fallback` | Sequence の Success と Failure を入れ替えたもの |
-| `Parallel` | 全部の子をそれぞれの strand で tick する。完了した子は次から tick しない。成功数・失敗数がしきい値に達したら、残りを halt して終了 |
+| `Parallel` | 全部の子をそれぞれの strand で tick する。完了した子は次から tick しない。成功数・失敗数がしきい値に達したら、残りを halt して終了。失敗数が「子の数 − 成功のしきい値」を超えたら、成功には届かないので Failure（BT.CPP と同じ） |
 | `ParallelAll` | 全部の子を tick し、全部が終わってから、失敗数 ≥ `parameter` なら Failure、そうでなければ Success |
 | `Inverter` / `ForceSuccess` / `ForceFailure` | 結果を反転・固定する。Running はそのまま |
 | `KeepRunningUntilFailure` | 子が Success なら自分が先端に留まって Running を返し、次の tick に子へ入り直す。Failure で終了 |
@@ -421,7 +421,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 | `Switch` | 子に入るときだけ case の条件を前から評価し、最初に真の case の子、なければ最後の子（default）を実行する |
 | `IfElse` | 子に入るときだけ条件を評価し、真なら 1 番目、偽なら 2 番目の子を実行する |
 
-`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。`compute_layout()` で計算しておく（`TreeDefinition::parallel_success_threshold` / `parallel_failure_threshold`）。
+`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。どちらも 1 から子の数までで、範囲の外は構築時エラー（`analyze()` で検査する）。失敗のしきい値は「子の数 − 成功のしきい値 + 1」を上限に切り詰める（成功に届かなくなった時点で Failure にする）。`compute_layout()` で計算しておく（`TreeDefinition::parallel_success_threshold` / `parallel_failure_threshold`）。
 
 ### Parallel
 

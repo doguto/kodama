@@ -94,9 +94,9 @@ class NodeOptimizer {
 | | `Timeout(<=0)` → `Failure` | 子を実行せずに Failure を返す |
 | | `Inverter(Inverter(x))` → `x`、`Inverter(ForceSuccess(x))` → `ForceFailure(x)` など | `Inverter`・`ForceSuccess`・`ForceFailure` は Success / Failure の付け替えで、合成も付け替えになる |
 | | `Inverter(Success)` → `Failure`、`ForceSuccess(Failure)` → `Success` など | 定数は副作用がなく Running を返さない |
-| `ControlOptimizer` | 1. `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback` の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が同じ |
-| | 2. `Sequence` 系・`Fallback` から続行の定数を消し、止める定数より後ろを消す。子がなくなれば続行の定数 | 続行の定数は何もしない子で、止める定数より後ろの子には届かない。止める定数は `SequenceWithMemory` の再開位置になるので残す |
-| | 3. 子が1つの `Sequence` 系・`Fallback` → 子。`Parallel` / `ParallelAll` は閾値が成功・失敗とも 1 のときだけ | 子の結果をそのまま返す |
+| `ControlOptimizer` | 1. `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback` の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が変わらない |
+| | 2. `Sequence` 系・`Fallback` から続行の定数を消し、止める定数より後ろを消す。子がなくなれば続行の定数 | 続行の定数は何もしない子で、止める定数より後ろの子には届かない |
+| | 3. 子が1つの `Sequence` 系・`Fallback` → 子。`Parallel` / `ParallelAll` も、子が1つならしきい値は成功・失敗とも 1（構築時に検査する）なので外せる | 子の結果をそのまま返す |
 | `SlotLayoutOptimizer` | `Blackboard` にまだないキーを、アラインメントの大きい型から1つの領域に並べる | Generator が確保する場所が変わるだけ |
 
 例：SubTree の引数で動作を切り替えるツリー（`test/test_optimizer.cpp` の「いくつもの書き換えが重なる例」）
@@ -132,7 +132,6 @@ class NodeOptimizer {
 | 書き換え | 理由 |
 | --- | --- |
 | 種類の違う入れ子を平らにする（`Sequence` の中の `SequenceWithMemory` など） | 失敗したときの再開位置の扱いが違い、結果が変わる |
-| 閾値が 1 でない、子が1つの `Parallel` を外す | 結果が変わる（`success_count=2` なら終わらない） |
 | `Parallel` の定数の子を消す | 成功数・失敗数の数え方が変わる |
 | `Repeat(n)` / `KeepRunningUntilFailure` の中の定数を畳む | 回数の数え方（`-1` なら無限ループ）を保つ必要があり、効く場面がほぼない |
 | スロットを使う順に並べる | 差が誤差の範囲（キー 256〜4096 個で 0〜10%、計測の順序で逆転する）。普通の大きさのツリーはどの並びでも L1 に収まる |

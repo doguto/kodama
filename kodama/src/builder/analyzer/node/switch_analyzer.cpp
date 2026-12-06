@@ -1,6 +1,7 @@
 #include "builder/analyzer/node/switch_analyzer.hpp"
 
 #include <charconv>
+#include <regex>
 #include <vector>
 
 #include "builder/analyzer/diagnostics.hpp"
@@ -9,14 +10,18 @@
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, const std::string& name) {
+std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element) {
+
+  // SwitchN の N（case の数）。Switch なら決めない
+  static const std::regex switch_pattern("Switch([0-9]*)");
+  std::smatch match;
+  if (!std::regex_match(element.name, match, switch_pattern)) fail(element, "unknown element <" + element.name + ">");
 
   int expect = -1;
-  if (element.name != "Switch") {
-    std::string suffix = element.name.substr(6);
-    const char* suffix_end = suffix.data() + suffix.size();
-    auto [parsed_end, error_code] = std::from_chars(suffix.data(), suffix_end, expect);
-    if (error_code != std::errc() || parsed_end != suffix_end || expect < 1) fail(element, "unknown element <" + element.name + ">");
+  if (match[1].length() > 0) {
+    const std::string digits = match[1];
+    auto [parsed_end, error_code] = std::from_chars(digits.data(), digits.data() + digits.size(), expect);
+    if (error_code != std::errc() || expect < 1) fail(element, "unknown element <" + element.name + ">");
   }
 
   const std::string* variable = element.get_attribute_value("variable");
@@ -30,7 +35,7 @@ std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, c
   }
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
-    bool ok = attribute_name == "name" || attribute_name == "variable";
+    bool ok = attribute_name == "variable";
     for (size_t case_index = 0; case_index < cases.size(); case_index++) ok |= attribute_name == "case_" + std::to_string(case_index + 1);
     if (!ok) fail(element, "<" + element.name + "> has no attribute '" + attribute_name + "'");
   }
@@ -46,7 +51,7 @@ std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element, c
   }
 
   auto out = std::make_unique<ir::Control>();
-  out->name = name;
+  out->name = element.name;
   out->location = element.location;
   out->kind = Kind::Switch;
   out->parameter = (int32_t)cases.size();

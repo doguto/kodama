@@ -63,7 +63,7 @@ int main() {
   {
     auto tree = analyze(R"xml(<Kodama><Tree id="A">
       <While if="IsPositive(x: v) &amp;&amp; IsPositive(x: -2)" else="Success">
-        <Timeout milliseconds="3000"><Repeat cycles="-1"><S name="act"/></Repeat></Timeout>
+        <Timeout milliseconds="3000"><Repeat cycles="-1"><S/></Repeat></Timeout>
       </While></Tree></Kodama>)xml", "A");
 
     auto* root = dynamic_cast<ir::Decorator*>(tree.root.get());
@@ -84,10 +84,10 @@ int main() {
     CHECK(timeout && timeout->kind == Kind::Timeout && timeout->parameter == 3000);
 
     auto* repeat = dynamic_cast<ir::Decorator*>(timeout->child.get());
-    CHECK(repeat && repeat->kind == Kind::Repeat && repeat->parameter == -1 && repeat->child->name == "act");
+    CHECK(repeat && repeat->kind == Kind::Repeat && repeat->parameter == -1 && repeat->child->name == "S");
 
     auto found = actions(tree);
-    CHECK(found[0]->name == "act" && attributes(*found[0]).empty());
+    CHECK(found[0]->name == "S" && attributes(*found[0]).empty());
     CHECK(found[0]->location.line == 3 && found[0]->location.column == 58);
 
     // 呼び出しの引数のポートの型で、キーの型が決まる
@@ -98,11 +98,11 @@ int main() {
   {
     auto tree = analyze(R"xml(<Kodama>
   <Tree id="Main">
-    <While name="root" if="IsPositive(x: battery)">
+    <While if="IsPositive(x: battery)">
       <Sequence>
         <Parallel success_count="-1" failure_count="1">
           <SubTree id="Approach" goal="{target}" gain="3" last_gain="{@last_gain}" level="2"/>
-          <Retry attempts="2"><S name="sense"/></Retry>
+          <Retry attempts="2"><S/></Retry>
         </Parallel>
         <SubTree id="Approach" goal="{home}" _autoremap="true"/>
         <SubTree id="Approach" goal="{home}" level="{battery}"/>
@@ -204,8 +204,16 @@ int main() {
   CHECK(has(error_of_xml("<Kodama><Tree id=\"A\"><S/></Tree>"), "unclosed element <Kodama>"));
   CHECK(has(error_of_xml("<Kodama><Tree id=\"A\">hello<S/></Tree></Kodama>"), "unexpected text"));
   CHECK(has(error_of_xml("<root/>"), "root element must be <Kodama>"));
-  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Sequence><Nope name='x'/></Sequence></Tree></Kodama>"),
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Sequence><Nope/></Sequence></Tree></Kodama>"),
             "t.xml:1:32: unknown node type 'Nope'"));
+
+  // name 属性はない。ノード名は要素名（SubTree の中は「id/」を付ける）で決まる
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Sequence name='x'><S/></Sequence></Tree></Kodama>"), "<Sequence> has no attribute 'name'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Inverter name='x'><S/></Inverter></Tree></Kodama>"), "<Inverter> has no attribute 'name'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><Script name='x' code='a := 1'/></Tree></Kodama>"), "<Script> has no attribute 'name'"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><S name='x'/></Tree></Kodama>"), "name"));
+  CHECK(has(error_of_xml("<Kodama><Tree id='A'><SubTree id='B' name='x'/></Tree><Tree id='B'><S/></Tree></Kodama>"),
+            "tree 'B' has no key 'name'"));
 
   // ツリーごとの <Variable>: 非公開キーになれば名前を付け替えて初期値を引き継ぎ、呼び出し側につながれば使わない
   {

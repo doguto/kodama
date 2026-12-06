@@ -13,7 +13,7 @@ class IfElseAnalyzer {
  public:
   explicit IfElseAnalyzer(TreeContext& context) : context_(context) {}
 
-  std::unique_ptr<ir::Node> analyze(const xml::Element& element, const std::string& name);
+  std::unique_ptr<ir::Node> analyze(const xml::Element& element);
 
  private:
   TreeContext& context_;
