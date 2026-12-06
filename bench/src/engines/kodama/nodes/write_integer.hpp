@@ -7,7 +7,7 @@ using namespace kodama;
 
 namespace kodama_engine {
 
-struct WriteInteger : Leaf {
+struct WriteInteger : Action {
   Out<int64_t> out{this, "out"};
   int64_t count = 0;
 

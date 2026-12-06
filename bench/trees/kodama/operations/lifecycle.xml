@@ -6,9 +6,8 @@
   </Tree>
 
   <Tree id="Halt">
-    <ReactiveSequence>
-      <Alternate/>
+    <While if="Alternate()">
       <Running/>
-    </ReactiveSequence>
+    </While>
   </Tree>
 </Kodama>

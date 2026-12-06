@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- 典型的なロボットのツリー。センサ値（c*）はベンチマーク側が 10 tick に1回書き換え、緊急停止（e*）を 1000 tick に1回、50 tick の間立てる -->
+<!-- 典型的なロボットのツリー（BT.CPP 版の ReactiveFallback・ReactiveSequence を While で書いたもの）。センサ値（c*）はベンチマーク側が 10 tick に1回書き換え、緊急停止（e*）を 1000 tick に1回、50 tick の間立てる -->
 <Kodama>
   <Tree id="Robot">
     <Variable name="e0" type="int" initial_value="0"/>
@@ -33,78 +33,52 @@
     <Variable name="c18" type="int" initial_value="1"/>
     <Variable name="c19" type="int" initial_value="1"/>
 
-    <ReactiveFallback>
-      <!-- 緊急停止: e* が 0 の間は先頭の条件で失敗する。すべて立つと Running になり、メインの作業を中断する -->
-      <ReactiveSequence>
-        <IsPositive x="{e0}"/>
-        <IsPositive x="{e1}"/>
-        <IsPositive x="{e2}"/>
-        <IsPositive x="{e3}"/>
-        <IsPositive x="{e4}"/>
-        <IsPositive x="{e5}"/>
-        <IsPositive x="{e6}"/>
-        <IsPositive x="{e7}"/>
-        <IsPositive x="{e8}"/>
-        <IsPositive x="{e9}"/>
+    <Fallback>
+      <!-- メインの作業: 緊急停止が立っておらず、c* がすべて正の間だけ続ける。c* はすべて正なので、条件は通り続ける。30 ステップをそれぞれ 10 tick かけて終え、終わったら最初からやり直す -->
+      <While if="!(IsPositive(x: e0) &amp;&amp; IsPositive(x: e1) &amp;&amp; IsPositive(x: e2) &amp;&amp; IsPositive(x: e3) &amp;&amp; IsPositive(x: e4) &amp;&amp; IsPositive(x: e5) &amp;&amp; IsPositive(x: e6) &amp;&amp; IsPositive(x: e7) &amp;&amp; IsPositive(x: e8) &amp;&amp; IsPositive(x: e9))">
+        <While if="IsPositive(x: c0) &amp;&amp; IsPositive(x: c1) &amp;&amp; IsPositive(x: c2) &amp;&amp; IsPositive(x: c3) &amp;&amp; IsPositive(x: c4) &amp;&amp; IsPositive(x: c5) &amp;&amp; IsPositive(x: c6) &amp;&amp; IsPositive(x: c7) &amp;&amp; IsPositive(x: c8) &amp;&amp; IsPositive(x: c9) &amp;&amp; IsPositive(x: c10) &amp;&amp; IsPositive(x: c11) &amp;&amp; IsPositive(x: c12) &amp;&amp; IsPositive(x: c13) &amp;&amp; IsPositive(x: c14) &amp;&amp; IsPositive(x: c15) &amp;&amp; IsPositive(x: c16) &amp;&amp; IsPositive(x: c17) &amp;&amp; IsPositive(x: c18) &amp;&amp; IsPositive(x: c19)">
+          <Sequence>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+            <Counter limit="10"/>
+          </Sequence>
+        </While>
+      </While>
+      <!-- 緊急停止: e* がすべて立っている間は Running のまま。解除されると Failure で次へ進む -->
+      <While if="IsPositive(x: e0) &amp;&amp; IsPositive(x: e1) &amp;&amp; IsPositive(x: e2) &amp;&amp; IsPositive(x: e3) &amp;&amp; IsPositive(x: e4) &amp;&amp; IsPositive(x: e5) &amp;&amp; IsPositive(x: e6) &amp;&amp; IsPositive(x: e7) &amp;&amp; IsPositive(x: e8) &amp;&amp; IsPositive(x: e9)">
         <Running/>
-      </ReactiveSequence>
-      <!-- メインの作業: c* はすべて正なので、条件は通り続ける。30 ステップをそれぞれ 10 tick かけて終え、終わったら最初からやり直す -->
-      <ReactiveSequence>
-        <IsPositive x="{c0}"/>
-        <IsPositive x="{c1}"/>
-        <IsPositive x="{c2}"/>
-        <IsPositive x="{c3}"/>
-        <IsPositive x="{c4}"/>
-        <IsPositive x="{c5}"/>
-        <IsPositive x="{c6}"/>
-        <IsPositive x="{c7}"/>
-        <IsPositive x="{c8}"/>
-        <IsPositive x="{c9}"/>
-        <IsPositive x="{c10}"/>
-        <IsPositive x="{c11}"/>
-        <IsPositive x="{c12}"/>
-        <IsPositive x="{c13}"/>
-        <IsPositive x="{c14}"/>
-        <IsPositive x="{c15}"/>
-        <IsPositive x="{c16}"/>
-        <IsPositive x="{c17}"/>
-        <IsPositive x="{c18}"/>
-        <IsPositive x="{c19}"/>
-        <Sequence>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-          <Counter limit="10"/>
-        </Sequence>
-      </ReactiveSequence>
-      <!-- 待機 -->
-      <Running/>
-    </ReactiveFallback>
+      </While>
+      <!-- 待機: c* のどれかが正でない間 -->
+      <While if="!(IsPositive(x: c0) &amp;&amp; IsPositive(x: c1) &amp;&amp; IsPositive(x: c2) &amp;&amp; IsPositive(x: c3) &amp;&amp; IsPositive(x: c4) &amp;&amp; IsPositive(x: c5) &amp;&amp; IsPositive(x: c6) &amp;&amp; IsPositive(x: c7) &amp;&amp; IsPositive(x: c8) &amp;&amp; IsPositive(x: c9) &amp;&amp; IsPositive(x: c10) &amp;&amp; IsPositive(x: c11) &amp;&amp; IsPositive(x: c12) &amp;&amp; IsPositive(x: c13) &amp;&amp; IsPositive(x: c14) &amp;&amp; IsPositive(x: c15) &amp;&amp; IsPositive(x: c16) &amp;&amp; IsPositive(x: c17) &amp;&amp; IsPositive(x: c18) &amp;&amp; IsPositive(x: c19))" else="Success">
+        <Running/>
+      </While>
+    </Fallback>
   </Tree>
 </Kodama>

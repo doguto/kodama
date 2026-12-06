@@ -9,7 +9,7 @@ using namespace kodama;
 
 namespace kodama_engine {
 
-struct ReadInteger : Leaf {
+struct ReadInteger : Action {
   In<int64_t> in{this, "in"};
 
   Status tick(Context&) override {

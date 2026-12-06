@@ -7,7 +7,7 @@ using namespace kodama;
 
 namespace kodama_engine {
 
-struct Counter : Leaf {
+struct Counter : Action {
   In<int64_t> limit{this, "limit"};
   int64_t count = 0;
 

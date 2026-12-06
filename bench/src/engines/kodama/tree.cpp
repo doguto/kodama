@@ -31,9 +31,8 @@ const kodama::TreeBuilder& builder() {
     builder.register_node<Counter>("Counter");
     builder.register_node<ReadInteger>("ReadInteger");
     builder.register_node<WriteInteger>("WriteInteger");
-    builder.register_node<Alternate>("Alternate");
-    builder.register_node<IsPositive<true>>("IsPositive");
-    builder.register_node<IsPositive<false>>("IsPositiveImpure");
+    builder.register_condition<Alternate>("Alternate");
+    builder.register_condition<IsPositive>("IsPositive");
 
     return builder;
   }();
