@@ -1,13 +1,13 @@
 #pragma once
 #include "kodama/node/context.hpp"
-#include "kodama/node/port_owner.hpp"
+#include "kodama/node/component.hpp"
 
 namespace kodama {
 
 // 条件。TreeBuilder::register_condition<T>("Name") で登録し、If・While などの式の中で呼ぶ。
 //   <If if="IsBatteryLow(battery: battery, threshold: 0.3)"> ... </If>
 // XML の要素としては書けない。Running を返さず、start も halt もない
-class Condition : public PortOwner {
+class Condition : public Component {
  public:
   virtual bool evaluate(Context& context) = 0;
 };

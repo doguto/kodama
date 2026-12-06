@@ -11,7 +11,7 @@ struct WriteInteger : Action {
   Out<int64_t> out{this, "out"};
   int64_t count = 0;
 
-  Status tick(Context&) override {
+  Status on_tick(Context&) override {
     out.set(++count);
     return Status::Success;
   }

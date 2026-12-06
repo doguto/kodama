@@ -8,7 +8,7 @@ const NodeSchema::Port* NodeSchema::port(const std::string_view name) const {
   return nullptr;
 }
 
-void NodeCatalog::add(const std::string& id, std::function<std::unique_ptr<PortOwner>()> make, NodeCategory category) {
+void NodeCatalog::add(const std::string& id, ComponentFactory make, NodeCategory category) {
   NodeSchema schema;
   schema.category = category;
 

@@ -72,10 +72,10 @@ struct Collector {
   inline static Collector* current = nullptr;
 };
 
-// 振る舞いをテストごとに behavior / on_halt で設定する Action
+// 振る舞いをテストごとに behavior / halt_behavior で設定する Action
 struct Script : Action {
   std::function<Status()> behavior = [] { return Status::Success; };
-  std::function<void()> on_halt;
+  std::function<void()> halt_behavior;
 
   int starts = 0, ticks = 0, halts = 0;
 
@@ -86,19 +86,19 @@ struct Script : Action {
     if (Collector::current) Collector::current->scripts.push_back(this);
   }
 
-  void start(Context&) override {
+  void on_start(Context&) override {
     starts++;
     ticks_at_start = ticks;
   }
 
-  Status tick(Context&) override {
+  Status on_tick(Context&) override {
     ticks++;
     return behavior();
   }
 
-  void halt() override {
+  void on_halt() override {
     halts++;
-    if (on_halt) on_halt();
+    if (halt_behavior) halt_behavior();
   }
 };
 

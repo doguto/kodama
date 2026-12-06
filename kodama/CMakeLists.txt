@@ -56,13 +56,26 @@ add_library(kodama
   src/builder/type_name.cpp
   src/core/location.cpp
   src/helper/node_kind_helper.cpp
+  src/node/action.cpp
   src/node/builtin.cpp
+  src/node/component.cpp
   src/node/context.cpp
   src/node/decorator.cpp
-  src/node/port_owner.cpp
+  src/node/node.cpp
   src/runtime/inbox.cpp
-  src/runtime/node.cpp
-  src/runtime/nodes.cpp
+  src/runtime/node/builtin/constant_node.cpp
+  src/runtime/node/builtin/delay_node.cpp
+  src/runtime/node/builtin/if_else_node.cpp
+  src/runtime/node/builtin/if_node.cpp
+  src/runtime/node/builtin/keep_running_until_failure_node.cpp
+  src/runtime/node/builtin/parallel_node.cpp
+  src/runtime/node/builtin/repeat_node.cpp
+  src/runtime/node/builtin/script_node.cpp
+  src/runtime/node/builtin/sequence_node.cpp
+  src/runtime/node/builtin/status_map_node.cpp
+  src/runtime/node/builtin/switch_node.cpp
+  src/runtime/node/builtin/timeout_node.cpp
+  src/runtime/node/builtin/while_node.cpp
   src/runtime/strand.cpp
   src/runtime/tree.cpp
   src/runtime/waker.cpp

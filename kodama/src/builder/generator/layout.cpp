@@ -24,7 +24,7 @@ void compute_layout(TreeDefinition& definition) {
   definition.parallel_failure_threshold.assign(node_count, 0);
 
   for (uint32_t index = 0; index < node_count; index++) {
-    const Node& node = definition.nodes[index];
+    const NodeDefinition& node = definition.nodes[index];
 
     if (is_parallel(node.kind)) {
       const int32_t total = (int32_t)definition.child_count(index);

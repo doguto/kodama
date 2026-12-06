@@ -21,16 +21,16 @@ struct PortDeclaration {
   void (*bind)(void* port, SlotBase* slot) = nullptr;
 };
 
-// Action・Condition・Decorator の共通部分
-class PortOwner {
+// ユーザーが書いて登録するものと、実行器のノードの共通の基底。ポートの宣言を持つ
+class Component {
  public:
-  PortOwner() = default;
+  Component() = default;
 
   // ポートが自分の場所を登録しているので、コピーもムーブもできない
-  PortOwner(const PortOwner&) = delete;
-  PortOwner& operator=(const PortOwner&) = delete;
+  Component(const Component&) = delete;
+  Component& operator=(const Component&) = delete;
 
-  virtual ~PortOwner() = default;
+  virtual ~Component() = default;
 
   const std::vector<PortDeclaration>& ports() const { return ports_; }
 

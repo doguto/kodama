@@ -2,27 +2,23 @@
 #include <cstdint>
 
 #include "kodama/core/status.hpp"
+#include "kodama/node/component.hpp"
 #include "kodama/node/context.hpp"
 
-namespace kodama::runtime {
-
-inline constexpr uint32_t no_child = UINT32_MAX;
+namespace kodama {
 
 // next_child があれば、その子を積む。無ければ status が Running ならこの tick を終え、
 // Success / Failure なら自分が終わった
 struct NodeResult {
+  static constexpr uint32_t no_child = UINT32_MAX;
+
   Status status;
   uint32_t next_child = no_child;
 };
 
-constexpr NodeResult push_child(uint32_t child) { return {Status::Running, child}; }
-constexpr NodeResult done(Status status) { return {status, no_child}; }
-constexpr NodeResult stay() { return {Status::Running, no_child}; }
-
-class Node {
+// strand に積まれて実行されるもの。Action・Decorator・組み込みの制御ノードの基底
+class Node : public Component {
  public:
-  virtual ~Node() = default;
-
   // 積んだ直後と、先端として再開するときに呼ばれる。need_check なら strand に載っている間、毎 tick の検査でも呼ばれ、
   // そのときは stay() が「通過」
   virtual NodeResult tick(Context& context) = 0;
@@ -35,8 +31,13 @@ class Node {
 
   bool need_check = false;
 
-  // tick() するとこの tick の Action の枠を使う（Action・Parallel・独自デコレータ）
+  // tick() するとこの tick の Action の枠を使う（Action・Parallel・Decorator）
   bool used_action = false;
+
+ protected:
+  static constexpr NodeResult push_child(uint32_t child) { return {Status::Running, child}; }
+  static constexpr NodeResult done(Status status) { return {status, NodeResult::no_child}; }
+  static constexpr NodeResult stay() { return {Status::Running, NodeResult::no_child}; }
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama

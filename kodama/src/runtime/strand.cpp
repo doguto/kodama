@@ -1,12 +1,11 @@
 #include "kodama/detail/runtime/strand.hpp"
 
-#include "kodama/detail/runtime/node.hpp"
+#include "kodama/node/node.hpp"
 #include "kodama/tree.hpp"
 
 namespace kodama {
 
-using runtime::no_child;
-using runtime::NodeResult;
+constexpr uint32_t no_child = NodeResult::no_child;
 
 Strand::Strand(Tree& tree) : tree_(tree) {
   // 容量を根から葉までの最長チェーンにしておき、tick 中の確保をなくす
@@ -38,7 +37,7 @@ Status Strand::tick() {
   }
 
   if (!interrupted) {
-    runtime::Node& tip = *tree_.nodes_[path_.back()];
+    Node& tip = *tree_.nodes_[path_.back()];
     is_action_ticked = tip.used_action;
     result = tip.tick(tree_.context_);
   }
@@ -46,7 +45,7 @@ Status Strand::tick() {
   for (;;) {
     // 次に tick する Node の切り替え
     if (result.next_child != no_child) {
-      runtime::Node& node = *tree_.nodes_[result.next_child];
+      Node& node = *tree_.nodes_[result.next_child];
       push(result.next_child);
 
       if (node.used_action) {

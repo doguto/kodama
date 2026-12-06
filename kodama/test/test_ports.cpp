@@ -20,7 +20,7 @@ struct Add : Action {
   In<int> right{this, "b", 0};
   Out<int> out{this, "out"};
 
-  Status tick(Context&) override {
+  Status on_tick(Context&) override {
     out.set(*left + *right);
     return Status::Success;
   }
@@ -29,13 +29,13 @@ struct Add : Action {
 struct ReadPosition : Action {
   In<Position> position{this, "p"};
 
-  Status tick(Context&) override { return position->value == 1.5 && position->y == -2 ? Status::Success : Status::Failure; }
+  Status on_tick(Context&) override { return position->value == 1.5 && position->y == -2 ? Status::Success : Status::Failure; }
 };
 
 struct ReadString : Action {
   In<std::string> text{this, "s"};
 
-  Status tick(Context&) override { return *text == "hello world" ? Status::Success : Status::Failure; }
+  Status on_tick(Context&) override { return *text == "hello world" ? Status::Success : Status::Failure; }
 };
 
 // 文字列から読めない型
@@ -46,7 +46,7 @@ struct Pose {
 struct WritePose : Action {
   Out<Pose> pose{this, "pose"};
 
-  Status tick(Context&) override {
+  Status on_tick(Context&) override {
     pose.set({3});
     return Status::Success;
   }
@@ -55,7 +55,7 @@ struct WritePose : Action {
 struct ReadPose : Action {
   In<Pose> pose{this, "pose"};
 
-  Status tick(Context&) override { return pose->x == 3 ? Status::Success : Status::Failure; }
+  Status on_tick(Context&) override { return pose->x == 3 ? Status::Success : Status::Failure; }
 };
 
 int main() {

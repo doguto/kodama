@@ -10,7 +10,7 @@
 #include "kodama/blackboard/blackboard.hpp"
 #include "kodama/node/context.hpp"
 #include "kodama/detail/runtime/inbox.hpp"
-#include "kodama/detail/runtime/node.hpp"
+#include "kodama/node/node.hpp"
 #include "kodama/detail/runtime/strand.hpp"
 #include "kodama/detail/runtime/waker.hpp"
 #include "kodama/detail/tree/definition.hpp"
@@ -75,7 +75,7 @@ class Tree {
   Context context_;
 
   // 種類ごとのノード。Parallel などがこの Tree を参照するため、Generator が構築のあとで入れる
-  std::vector<std::unique_ptr<runtime::Node>> nodes_;
+  std::vector<std::unique_ptr<Node>> nodes_;
 
   Strand main_;
   Inbox inbox_;

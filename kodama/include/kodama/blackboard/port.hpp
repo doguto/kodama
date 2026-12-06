@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "kodama/blackboard/slot.hpp"
-#include "kodama/node/port_owner.hpp"
+#include "kodama/node/component.hpp"
 
 namespace kodama {
 
@@ -13,8 +13,8 @@ namespace kodama {
 template <typename T>
 class In {
  public:
-  In(PortOwner* owner, std::string name) { declare(owner, std::move(name), {}); }
-  In(PortOwner* owner, std::string name, T default_value) { declare(owner, std::move(name), std::any(std::move(default_value))); }
+  In(Component* owner, std::string name) { declare(owner, std::move(name), {}); }
+  In(Component* owner, std::string name, T default_value) { declare(owner, std::move(name), std::any(std::move(default_value))); }
 
   In(const In&) = delete;
   In& operator=(const In&) = delete;
@@ -25,7 +25,7 @@ class In {
   uint32_t version() const { return slot_->version; }
 
  private:
-  void declare(PortOwner* owner, std::string name, std::any default_value) {
+  void declare(Component* owner, std::string name, std::any default_value) {
     owner->declare_port(PortDeclaration{
         std::move(name),
         false,
@@ -43,7 +43,7 @@ class In {
 template <typename T>
 class Out {
  public:
-  Out(PortOwner* owner, std::string name) {
+  Out(Component* owner, std::string name) {
     owner->declare_port(PortDeclaration{
         std::move(name),
         true,

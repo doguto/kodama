@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "kodama/blackboard/slot.hpp"
-#include "kodama/node/port_owner.hpp"
+#include "kodama/node/component.hpp"
 #include "kodama/tree_builder.hpp"
 
 namespace kodama {
@@ -22,7 +22,7 @@ struct NodeSchema {
     bool has_default = false;
   };
 
-  std::function<std::unique_ptr<PortOwner>()> make;
+  ComponentFactory make;
   NodeCategory category = NodeCategory::Action;
   std::vector<Port> ports;
 
@@ -39,11 +39,11 @@ class NodeCatalog {
  public:
   template <typename T>
   void add(const std::string& id, NodeCategory category) {
-    add(id, [] { return std::unique_ptr<PortOwner>(new T()); }, category);
+    add(id, [] { return std::unique_ptr<Component>(new T()); }, category);
   }
 
   // make を1回呼んでポートの一覧を読み取る
-  void add(const std::string& id, std::function<std::unique_ptr<PortOwner>()> make, NodeCategory category);
+  void add(const std::string& id, ComponentFactory make, NodeCategory category);
 
   // 登録済みの id を、いつも status を返す副作用のない葉として扱う
   void mark_constant(const std::string& id, Status status);
