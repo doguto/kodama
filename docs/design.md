@@ -15,7 +15,7 @@ BT.CPP 4.11.1 を実測して分かったボトルネックと、それぞれの
 
 | BT.CPP の問題 | 実測 | kodama での対応 |
 | --- | --- | --- |
-| ノードごとの固定費（時刻取得4回・mutex 約5回・状態変化の通知） | 空ノードで約180ns/tick | ノードの tick は仮想関数1回。ノードごとの mutex・時刻取得はなく、状態変化の通知は Tracer を設定したときだけ |
+| ノードごとの固定費（時刻取得4回・mutex 約5回・状態変化の通知） | 空ノードで約180ns/tick | ノードの tick は仮想関数1回。ノードごとの mutex・時刻取得・状態変化の通知はない |
 | Reactive 系が毎 tick 全部の条件をノードとして評価し直す | 条件256個で約200倍 | Reactive 系はなくし、毎 tick 確かめる条件は `While` の式にまとめる。条件はノードとして出入りせず、コンパイルした式の木で評価する |
 | `getInput` が毎回ポートを解決し、リテラルを毎 tick パースする | リテラル読みで毎回ヒープ確保 | ポートは生成時に解決し、リテラルは生成時に1回だけ変換する |
 | `Timeout`・`Delay`・`Sleep` がノード1個ごとにスレッドを持つ | `Timeout` 約7.6μs/tick | スレッドを使わず、時刻の比較だけで動かす |
@@ -58,7 +58,6 @@ flowchart BT
   node["node<br/>PortOwner・Action・Condition・Decorator・Context"]
   tree["tree<br/>Kind・TreeDefinition"]
   runtime["runtime<br/>Strand・runtime::Node<br/>Inbox・Waker"]
-  trace["trace<br/>Tracer"]
   facade["Tree<br/>（tree.hpp）"]
   xml["xml<br/>XML パーサ"]
   file["TreeBuilder<br/>Analyzer・Optimizer・Generator"]
@@ -67,7 +66,6 @@ flowchart BT
   node --> blackboard
   tree --> node
   runtime --> tree
-  runtime --> trace
   facade --> runtime
   file --> facade
   file --> xml
@@ -110,7 +108,6 @@ flowchart BT
 | `src/runtime/nodes.hpp` | 種類ごとの実行時ノード（`ActionNode`・`SequenceNode`・`ParallelNode`・`WhileNode` など） |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
 | `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
-| `trace/tracer.hpp` | 状態変化の通知先 `Tracer` |
 | `tree.hpp` | `Tree`：`TreeDefinition` から作る実行インスタンス。上の部品を束ねる窓口 |
 
 ### 定義とインスタンス
@@ -256,7 +253,6 @@ struct Node {
 | `WhileNode`・`TimeoutNode` | 子に入っているか |
 | `ActionNode`・`CustomDecoratorNode` | 開始済みか（`start` を呼んだか） |
 | `Strand`（`Tree::main_`・`ParallelNode`・`CustomDecoratorNode`） | 実行中のノードの stack（後述） |
-| `Tree::status_` | 各ノードの直近の結果。Tracer と `Tree::status` 用で、実行の判断には使わない |
 
 構造側（`TreeDefinition`）の解析結果：
 
@@ -264,8 +260,6 @@ struct Node {
 | --- | --- |
 | `max_depth` | ルートから葉までの最長の段数。strand の容量に使う |
 | `parallel_success_threshold` / `parallel_failure_threshold` | Parallel の成功・失敗しきい値 |
-
-- ノード名（`TreeDefinition::names`）はデバッグ・可視化用で、要素名（SubTree の中は `id/` を付ける）から作る。実行時には使わない。最適化で木を書き換えるので、定義ファイルのノードと一対一にはならない（`TreeBuilder::set_optimization(false)` なら一対一）
 
 ### 構築 API
 
@@ -404,7 +398,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 
 1 tick を制御周期1回ぶんとして扱い、1本の strand で `tick()` する Action を1つまでにする。
 
-- `run` は、この tick に `uses_action` のノードを `tick()` したかを覚えておく。2つめの Action に進んだら、積むだけで（Tracer には Running に見える）この tick を終える。その Action は次の tick に先端として `start` → `tick` される
+- `run` は、この tick に `uses_action` のノードを `tick()` したかを覚えておく。2つめの Action に進んだら、積むだけでこの tick を終える。その Action は次の tick に先端として `start` → `tick` される
 - `Script` と、Optimizer が作った定数（`ConstantNode`）は Action に数えない。どちらも Blackboard のほかに作用せず、すぐ終わる
 - `AlwaysSuccess`・`AlwaysFailure`・`Sleep` は組み込みの Action なので数える。最適化すると `AlwaysSuccess`・`AlwaysFailure` は定数になり、数えなくなる。そのため最適化で、終わるまでの tick 数が減ることがある（Action の呼ばれる順序と Blackboard への書き込みは変わらない）
 - need_check のノードが終わって halt したときは、この tick に Action を `tick()` していないので、同じ tick に次の Action へ進める
@@ -491,10 +485,6 @@ while (rclcpp::ok()) {
 }
 ```
 
-## 可視化のフック
-
-`Tree::set_tracer(Tracer*)` を設定すると、状態が変わったノードについてだけ `on_status(node, previous, now, context)` が呼ばれる。未設定ならポインタの null チェック1回だけ。`Tree::names()` と `Tree::status(index)` で、ノード名と現在の状態を、`Tree::running_path()` でメインの strand を引ける。ノードは積まれた時点で Running になり、終わったら結果、halt されたら Idle になる。根は build（と `Tree::initialize()`）で積まれるので、その後に付けた Tracer には根が Running になる変化は届かない。
-
 ## 性能（2026-12-02、旧実行系）
 
 > 旧実行系での計測。Reactive 系と純粋な葉のメモは今はない。今の実行系の結果は [`bench/README.md`](../bench/README.md)。
@@ -519,12 +509,11 @@ while (rclcpp::ok()) {
 - Pre/Post 条件の属性（`_skipIf` など）。`If`・`While` で代用する
 - 制御ノードのパラメータ（`milliseconds` など）は整数リテラルのみ。Blackboard や SubTree の引数からは渡せない
 - ROS 2 連携（`kodama_ros`）
-- `Tracer` の実装と可視化 UI
+- 可視化（状態変化の通知と UI）
 
 ### 実装上の制約
 
 - Action の `tick()` や Condition の `evaluate()` が例外を投げると、そのまま `Tree::tick()` の外へ伝わる。どのノードで起きたかの情報は付かず、状態の整合性も保証しない
-- `status_` は strand 上のノードについては正しいが、strand から外れたノードは最後の結果のまま残る。Tracer で見ると古い値が見える
 - `post()` は送るたびにヒープ確保が1回起こる。解放は tick スレッドで行う
 - 1つの Blackboard を複数のツリーで共有できる
 - `Tree` はコピーもムーブもできない（部品同士が参照し合っているため）。持ち回したいときは `std::unique_ptr<Tree>` にする

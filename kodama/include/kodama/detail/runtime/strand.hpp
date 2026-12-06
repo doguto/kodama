@@ -26,7 +26,7 @@ class Strand {
 
  private:
   void push(uint32_t index);
-  void pop(Status status);
+  void pop();
 
   // 位置 length より上を、先端から halt して外す
   void truncate(size_t length);

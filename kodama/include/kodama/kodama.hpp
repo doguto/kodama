@@ -20,6 +20,5 @@
 #include "kodama/node/condition.hpp"
 #include "kodama/node/context.hpp"
 #include "kodama/node/decorator.hpp"
-#include "kodama/trace/tracer.hpp"
 #include "kodama/tree.hpp"
 #include "kodama/tree_builder.hpp"

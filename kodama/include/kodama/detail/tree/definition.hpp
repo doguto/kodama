@@ -23,9 +23,6 @@ struct TreeDefinition {
   // 前順
   std::vector<Node> nodes;
 
-  // ノードごと。デバッグ・トレース用
-  std::vector<std::string> names;
-
   // --- compute_layout() が設定する
 
   // 根から葉までの最長チェーン（stack の容量）

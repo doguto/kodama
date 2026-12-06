@@ -59,7 +59,7 @@ Status Strand::tick() {
 
     if (result.status == Status::Running) return Status::Running;
 
-    pop(result.status);
+    pop();
     if (path_.empty()) return result.status;
     result = tree_.nodes_[path_.back()]->next(result.status);
   }
@@ -68,22 +68,18 @@ Status Strand::tick() {
 void Strand::push(const uint32_t index) {
   if (tree_.nodes_[index]->need_check) checkpoints_.push_back(static_cast<uint32_t>(path_.size()));
   path_.push_back(index);
-  tree_.set_status(index, Status::Running);
 }
 
-void Strand::pop(const Status status) {
-  const uint32_t tip = path_.back();
+void Strand::pop() {
   path_.pop_back();
 
   if (!checkpoints_.empty() && checkpoints_.back() == path_.size()) checkpoints_.pop_back();
-
-  tree_.set_status(tip, status);
 }
 
 void Strand::truncate(const size_t length) {
   while (path_.size() > length) {
     tree_.nodes_[path_.back()]->halt();
-    pop(Status::Idle);
+    pop();
   }
 }
 

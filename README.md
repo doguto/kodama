@@ -215,5 +215,5 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 - [x] 独自デコレータの登録、`ParallelAll`・`Switch` など
 - [ ] `WhileDoElse`、独自の制御ノード（子が複数）
 - [ ] ROS 2 連携パッケージ（`kodama_ros`：アクション・サービス・トピック用ノード）
-- [ ] 可視化（`Tracer` → Web UI）
+- [ ] 可視化（状態変化の通知 → Web UI）
 - [ ] 1kHz ループでのジッタ計測

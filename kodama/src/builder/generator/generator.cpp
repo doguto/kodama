@@ -49,7 +49,6 @@ class Flattener final : public ir::Visitor {
   uint32_t begin(const ir::Node& node, Kind kind, int32_t parameter, int32_t second_parameter) {
     const uint32_t index = (uint32_t)definition.nodes.size();
     definition.nodes.push_back(Node{kind, 0, parameter, second_parameter});
-    definition.names.push_back(node.name);
     sources.push_back(&node);
     return index;
   }

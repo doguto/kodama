@@ -13,7 +13,6 @@
 #include "kodama/detail/runtime/node.hpp"
 #include "kodama/detail/runtime/strand.hpp"
 #include "kodama/detail/runtime/waker.hpp"
-#include "kodama/trace/tracer.hpp"
 #include "kodama/detail/tree/definition.hpp"
 
 namespace kodama {
@@ -59,10 +58,7 @@ class Tree {
   Blackboard& blackboard() const { return *blackboard_; }
   const TreeDefinition& definition() const { return *definition_; }
   size_t size() const;
-  const std::vector<std::string>& names() const { return definition_->names; }
-  Status status(const uint32_t index) const { return status_[index]; }
   const std::vector<uint32_t>& running_path() const;
-  void set_tracer(Tracer* tracer) { tracer_ = tracer; }
 
   // Delay・Timeout・葉の ctx.now() がこの時計を使う
   void set_clock(Context::ClockFunction function, void* argument);
@@ -73,8 +69,6 @@ class Tree {
 
   Tree(std::shared_ptr<const TreeDefinition> definition, std::shared_ptr<Blackboard> blackboard);
 
-  void set_status(uint32_t index, Status status);
-
   // 宣言順 = 構築順なので並べ替えないこと
   std::shared_ptr<const TreeDefinition> definition_;
   std::shared_ptr<Blackboard> blackboard_;
@@ -82,10 +76,6 @@ class Tree {
 
   // 種類ごとのノード。Parallel などがこの Tree を参照するため、Generator が構築のあとで入れる
   std::vector<std::unique_ptr<runtime::Node>> nodes_;
-
-  // 直近の結果（トレース・状態確認用）。実行の判断には使わない
-  std::vector<Status> status_;
-  Tracer* tracer_ = nullptr;
 
   Strand main_;
   Inbox inbox_;
