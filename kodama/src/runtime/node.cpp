@@ -1,4 +1,4 @@
-#include "runtime/node.hpp"
+#include "kodama/detail/runtime/node.hpp"
 
 namespace kodama::runtime {
 

@@ -89,7 +89,7 @@ int main() {
     CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 2);  // 子は続きから
     CHECK(retrigger_instance->ticks == 3);                                    // デコレータは毎 tick 呼ばれる
 
-    tree.post([](Blackboard& blackboard) { blackboard.set<int64_t>("trig", 1); });
+    tree.post<int64_t>("trig", 1);
     CHECK(tree.tick() == Status::Running);
     CHECK(fixture.scripts[1]->halts == 1 && fixture.scripts[0]->ticks == 2);  // 止めて最初から
 
@@ -116,7 +116,7 @@ int main() {
 
     // 条件が偽で子が動いていなければ Failure
     tree.halt();
-    tree.post([](Blackboard& blackboard) { blackboard.set<bool>("go", false); });
+    tree.post<bool>("go", false);
     tree.initialize();
     CHECK(tree.tick() == Status::Failure);
   }
@@ -248,7 +248,7 @@ int main() {
     CHECK(tree.tick() == Status::Running);
     CHECK(fixture.scripts[1]->ticks == 1);
 
-    tree.post([](Blackboard& blackboard) { blackboard.set<int64_t>("mode", 7); });
+    tree.post<int64_t>("mode", 7);
     CHECK(tree.tick() == Status::Running);
     CHECK(fixture.scripts[1]->ticks == 2 && fixture.scripts[1]->halts == 0 && fixture.scripts[3]->ticks == 0);
 

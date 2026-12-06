@@ -140,7 +140,7 @@ int main() {
     CHECK(tree->tick() == Status::Running);
     CHECK(tree->tick() == Status::Running);
 
-    tree->post([](Blackboard& blackboard) { blackboard.set<double>("speed", 2.0); });
+    tree->post<double>("speed", 2.0);
     CHECK(tree->tick() == Status::Failure);
     CHECK(other_fixture.scripts[0]->halts == 1);
   }

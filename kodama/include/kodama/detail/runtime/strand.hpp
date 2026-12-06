@@ -12,21 +12,16 @@ class Tree;
 // メインに1本、Parallel の子ごとに1本、独自デコレータごとに1本ある
 class Strand {
  public:
-  Strand(Tree& tree, uint32_t root);
+  explicit Strand(Tree& tree);
 
   // root を積む。tick() はしない
-  void start();
+  void start(uint32_t root);
 
-  // 積まれている先端から 1 tick 進める。running() でなければ呼ばない
-  //   1. need_check なノードを根に近い順に tick() して検査する
-  //   2. 検査が通れば先端を tick() する
-  //   3. 子を返されたら積んで tick() し、終わったら pop して親の next() に結果を渡す。Running が出るまで繰り返す
-  // Action は 1 tick に1つだけ tick() する。2つめは積むだけにして、次の tick に回す
   Status tick();
 
-  void halt() { truncate(0); }
+  void halt();
 
-  bool is_running() const { return !path_.empty(); }
+  bool is_running() const;
   const std::vector<uint32_t>& path() const { return path_; }
 
  private:
@@ -37,7 +32,6 @@ class Strand {
   void truncate(size_t length);
 
   Tree& tree_;
-  uint32_t root_;
   std::vector<uint32_t> path_;
 
   // need_check なノード（Timeout・While）の path_ 内の位置

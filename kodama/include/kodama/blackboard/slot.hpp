@@ -36,7 +36,7 @@ struct SlotBase {
   uint32_t version = 0;
   const SlotType* type = nullptr;
 
-  void bump() { ++version; }
+  void bump();
 
   virtual ~SlotBase() = default;
 };

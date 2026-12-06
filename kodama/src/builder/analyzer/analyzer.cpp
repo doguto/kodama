@@ -20,6 +20,10 @@ void Analyzer::check(const std::vector<const Element*>& documents) {
   analyze_trees(context, documents, {});
 }
 
+void Analyzer::check(const Element& document) { check({&document}); }
+
+ir::Tree Analyzer::analyze(const Element& document, const std::string_view entry_tree_id) { return analyze({&document}, entry_tree_id); }
+
 ir::Tree Analyzer::analyze(const std::vector<const Element*>& documents, std::string_view entry_tree_id) {
   if (entry_tree_id.empty()) throw Error("the id of the entry tree is required");
 

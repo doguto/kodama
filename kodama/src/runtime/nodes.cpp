@@ -2,6 +2,8 @@
 
 namespace kodama::runtime {
 
+ActionNode::ActionNode(std::unique_ptr<Action> action) : action_(std::move(action)) { uses_action = true; }
+
 NodeResult ActionNode::tick(Context& context) {
   if (!running_) {
     action_->start(context);
@@ -49,10 +51,14 @@ void SequenceNode::halt() { position_ = 0; }
 
 ParallelNode::ParallelNode(
     Tree& tree, const bool wait_for_all, const std::vector<uint32_t>& children, const int32_t success_threshold, const int32_t failure_threshold)
-    : wait_for_all_(wait_for_all), results_(children.size(), Status::Idle), success_threshold_(success_threshold), failure_threshold_(failure_threshold) {
+    : wait_for_all_(wait_for_all),
+      children_(children),
+      results_(children.size(), Status::Idle),
+      success_threshold_(success_threshold),
+      failure_threshold_(failure_threshold) {
   uses_action = true;
   strands_.reserve(children.size());
-  for (const uint32_t child : children) strands_.emplace_back(tree, child);
+  for (size_t child_index = 0; child_index < children.size(); child_index++) strands_.emplace_back(tree);
 }
 
 NodeResult ParallelNode::tick(Context&) {
@@ -61,7 +67,7 @@ NodeResult ParallelNode::tick(Context&) {
   for (size_t child_index = 0; child_index < strands_.size(); child_index++) {
     Status& result = results_[child_index];
     // しきい値で打ち切られて届かなかった子は積まない
-    if (result == Status::Idle) strands_[child_index].start();
+    if (result == Status::Idle) strands_[child_index].start(children_[child_index]);
     if (result == Status::Idle || result == Status::Running) result = strands_[child_index].tick();
 
     if (result == Status::Success) successes++;
@@ -126,6 +132,8 @@ NodeResult DelayNode::tick(Context& context) {
 
 void DelayNode::halt() { waiting_ = false; }
 
+TimeoutNode::TimeoutNode(const uint32_t child, const int32_t milliseconds) : child_(child), duration_(milliseconds) { need_check = true; }
+
 NodeResult TimeoutNode::tick(Context& context) {
   if (active_) {
     if (context.now() < deadline_) return stay();
@@ -148,6 +156,11 @@ NodeResult TimeoutNode::next(const Status child_status) {
 void TimeoutNode::halt() { active_ = false; }
 
 NodeResult IfNode::tick(Context&) { return condition_->evaluate() ? push_child(child_) : done(otherwise_); }
+
+WhileNode::WhileNode(std::unique_ptr<script::BooleanExpression> condition, const uint32_t child, const Status otherwise)
+    : condition_(std::move(condition)), child_(child), otherwise_(otherwise) {
+  need_check = true;
+}
 
 NodeResult WhileNode::tick(Context&) {
   const bool holds = condition_->evaluate();
@@ -180,13 +193,18 @@ NodeResult SwitchNode::tick(Context&) {
   return push_child(children_.back());
 }
 
+CustomDecoratorNode::CustomDecoratorNode(Tree& tree, const uint32_t child, std::unique_ptr<Decorator> decorator)
+    : strand_(tree), child_(child), decorator_(std::move(decorator)) {
+  uses_action = true;
+}
+
 NodeResult CustomDecoratorNode::tick(Context& context) {
   if (!running_) {
     decorator_->start(context);
     running_ = true;
   }
 
-  Child child(strand_);
+  Child child(strand_, child_);
   const Status status = decorator_->tick(context, child);
   if (status == Status::Running) return stay();
 

@@ -37,7 +37,7 @@ flowchart LR
     conditions["Condition::evaluate()<br/>If / While などの式の中"]
     blackboard[(Blackboard<br/>型付きスロット)]
   end
-  sensor_callback -- "post(function)" --> inbox
+  sensor_callback -- "post&lt;T&gt;(key, value)" --> inbox
   sensor_callback -- "wake()" --> tick
   inbox -- "tick の先頭で反映" --> blackboard
   tick --> strand --> nodes
@@ -106,7 +106,7 @@ flowchart BT
 | `src/script/compiler.hpp` | 型の決まった式の木へのコンパイル（`compile_condition`・`compile_script`）と評価 |
 | `src/script/slot_kind.hpp` | スクリプトから使えるスロットの C++ 型 `SlotKind` |
 | `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
-| `src/runtime/node.hpp` | 実行時ノードの基底 `runtime::Node`（`tick`・`next`・`halt`、`need_check`・`uses_action`） |
+| `detail/runtime/node.hpp` | 実行時ノードの基底 `runtime::Node`（`tick`・`next`・`halt`、`need_check`・`uses_action`） |
 | `src/runtime/nodes.hpp` | 種類ごとの実行時ノード（`ActionNode`・`SequenceNode`・`ParallelNode`・`WhileNode` など） |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
 | `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
@@ -473,12 +473,15 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 ## スレッドモデル
 
 - tick を回すのは1スレッドだけ。Blackboard もスロットも、tick スレッド以外から直接触ってはいけない
-- 他スレッドからは `Tree::post(function)` で「Blackboard への変更」を送る。次の tick の先頭で、tick スレッド上で実行される
+- 他スレッドからは `Tree::post<T>(key, value)` で「Blackboard への書き込み」を送る。次の tick の先頭で、tick スレッド上で `Blackboard::set` される
+- T は推論させず明示する（`post("x", 3)` が `int` になり、`int64_t` のスロットと合わずに tick の中で例外になるのを防ぐ）。型が合わないときは、tick の中で例外になり、その tick で残りの post は捨てられる
+- 別々の post は別の tick に分かれて反映されることがある。一緒に変わるべき値は1つの struct 型のスロットにまとめる
+- Inbox はロックを使わない。送る側は CAS で連結リストに積み（lock-free）、tick スレッドは `exchange` でまとめて取る（wait-free）
 - `Tree::wake()` で、`Tree::sleep(duration)` で待っているループを即座に起こす
 
 ```cpp
 // ROS コールバック（別スレッド）
-tree.post([visible](Blackboard& blackboard) { blackboard.set("target_visible", visible); });
+tree.post<bool>("target_visible", visible);
 tree.wake();
 
 // メインループ
@@ -522,6 +525,6 @@ while (rclcpp::ok()) {
 
 - Action の `tick()` や Condition の `evaluate()` が例外を投げると、そのまま `Tree::tick()` の外へ伝わる。どのノードで起きたかの情報は付かず、状態の整合性も保証しない
 - `status_` は strand 上のノードについては正しいが、strand から外れたノードは最後の結果のまま残る。Tracer で見ると古い値が見える
-- `post()` は `std::function` を使うので、送るたびにヒープ確保が起こりうる（tick スレッド側では起きない）
+- `post()` は送るたびにヒープ確保が1回起こる。解放は tick スレッドで行う
 - 1つの Blackboard を複数のツリーで共有できる
 - `Tree` はコピーもムーブもできない（部品同士が参照し合っているため）。持ち回したいときは `std::unique_ptr<Tree>` にする

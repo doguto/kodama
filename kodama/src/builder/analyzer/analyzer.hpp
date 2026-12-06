@@ -29,12 +29,12 @@ class Analyzer {
   // 入口以外のツリーも検査する
   ir::Tree analyze(const std::vector<const xml::Element*>& documents, std::string_view entry_tree_id);
 
-  ir::Tree analyze(const xml::Element& document, std::string_view entry_tree_id) { return analyze({&document}, entry_tree_id); }
+  ir::Tree analyze(const xml::Element& document, std::string_view entry_tree_id);
 
   // 入口を決めず、すべてのツリーを検査だけする（検査ツール用）
   void check(const std::vector<const xml::Element*>& documents);
 
-  void check(const xml::Element& document) { check({&document}); }
+  void check(const xml::Element& document);
 
  private:
   void analyze_trees(GlobalContext& context, const std::vector<const xml::Element*>& documents, std::string_view entry_tree_id) const;

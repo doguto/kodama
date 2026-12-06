@@ -29,10 +29,8 @@ void run_sensors(Tree& tree, World& world, const std::atomic<bool>& stop) {
     if (cycle % 10 == 0) world.item_present = true;
 
     bool item_visible = world.item_present;
-    tree.post([battery, item_visible](Blackboard& black_board) {
-      black_board.set("battery", battery);
-      black_board.set("item_visible", item_visible);
-    });
+    tree.post<double>("battery", battery);
+    tree.post<bool>("item_visible", item_visible);
     tree.wake();
   }
 }

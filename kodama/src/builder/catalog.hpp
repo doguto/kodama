@@ -46,7 +46,7 @@ class NodeCatalog {
   void add(const std::string& id, std::function<std::unique_ptr<PortOwner>()> make, NodeCategory category);
 
   // 登録済みの id を、いつも status を返す副作用のない葉として扱う
-  void mark_constant(const std::string& id, Status status) { schemas_.at(id).constant = status; }
+  void mark_constant(const std::string& id, Status status);
 
   const NodeSchema* find(std::string_view id) const;
 

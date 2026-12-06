@@ -33,6 +33,8 @@ SlotBase* Blackboard::slot(const std::string& key, const SlotType& type) {
 
 SlotBase* Blackboard::anonymous(const SlotType& type) { return create(type); }
 
+bool Blackboard::has(const std::string& key) const { return index_.count(key) != 0; }
+
 SlotBase* Blackboard::find(const std::string& key) const {
   auto found = index_.find(key);
   return found == index_.end() ? nullptr : found->second;

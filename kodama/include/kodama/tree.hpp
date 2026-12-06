@@ -3,11 +3,14 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "kodama/blackboard/blackboard.hpp"
 #include "kodama/node/context.hpp"
 #include "kodama/detail/runtime/inbox.hpp"
+#include "kodama/detail/runtime/node.hpp"
 #include "kodama/detail/runtime/strand.hpp"
 #include "kodama/detail/runtime/waker.hpp"
 #include "kodama/trace/tracer.hpp"
@@ -19,19 +22,15 @@ namespace builder {
 class Generator;
 }
 
-namespace runtime {
-class Node;
-}
-
 // 実行するツリー。TreeBuilder::build で作る。tick() は tick スレッドから、post() / wake() は他スレッドから呼ぶ。
 class Tree {
  public:
-  ~Tree();
+  ~Tree() = default;
   Tree(const Tree&) = delete;
   Tree& operator=(const Tree&) = delete;
 
-  // root を積み直す。build 時に一度呼ばれるので、終了後や halt() 後にもう一度実行するときに呼ぶ
-  void initialize() { main_.start(); }
+  // Strand に root の index を積む
+  void initialize();
 
   // hpp: 毎 tick 呼ばれる
   Status tick() {
@@ -40,30 +39,33 @@ class Tree {
     return main_.tick();
   }
 
-  void halt() { main_.halt(); }
+  void halt();
 
   // 起こされたら true
-  bool sleep(const std::chrono::microseconds duration) { return waker_.sleep(duration); }
+  bool sleep(std::chrono::microseconds duration);
 
   // --- 任意のスレッド
 
-  void wake() { waker_.wake(); }
+  void wake();
 
-  // 次の tick の開始時に適用される
-  void post(Inbox::Function function) { inbox_.post(std::move(function)); }
+  // 次の tick の開始時に適用される。T はスロットの型と一致させるため、推論させずに明示する
+  template <typename T>
+  void post(std::string key, std::type_identity_t<T> value) {
+    inbox_.post<T>(std::move(key), std::move(value));
+  }
 
   // --- 状態確認
 
   Blackboard& blackboard() const { return *blackboard_; }
   const TreeDefinition& definition() const { return *definition_; }
-  size_t size() const { return definition_->size(); }
+  size_t size() const;
   const std::vector<std::string>& names() const { return definition_->names; }
   Status status(const uint32_t index) const { return status_[index]; }
-  const std::vector<uint32_t>& running_path() const { return main_.path(); }
+  const std::vector<uint32_t>& running_path() const;
   void set_tracer(Tracer* tracer) { tracer_ = tracer; }
 
   // Delay・Timeout・葉の ctx.now() がこの時計を使う
-  void set_clock(const Context::ClockFunction function, void* argument) { context_.set_clock(function, argument); }
+  void set_clock(Context::ClockFunction function, void* argument);
 
  private:
   friend class builder::Generator;

@@ -8,7 +8,7 @@
 #include "kodama/detail/tree/kind.hpp"
 #include "kodama/node/action.hpp"
 #include "kodama/node/decorator.hpp"
-#include "runtime/node.hpp"
+#include "kodama/detail/runtime/node.hpp"
 #include "script/compiler.hpp"
 
 // 種類ごとのノード。Generator が平坦化した木から作る
@@ -16,7 +16,7 @@ namespace kodama::runtime {
 
 class ActionNode final : public Node {
  public:
-  explicit ActionNode(std::unique_ptr<Action> action) : action_(std::move(action)) { uses_action = true; }
+  explicit ActionNode(std::unique_ptr<Action> action);
 
   NodeResult tick(Context& context) override;
   void halt() override;
@@ -76,6 +76,7 @@ class ParallelNode final : public Node {
 
  private:
   bool wait_for_all_;
+  std::vector<uint32_t> children_;
   std::vector<Strand> strands_;
   std::vector<Status> results_;
   int32_t success_threshold_;
@@ -141,7 +142,7 @@ class DelayNode final : public Node {
 // 期限を過ぎたら子を halt して Failure
 class TimeoutNode final : public Node {
  public:
-  TimeoutNode(uint32_t child, int32_t milliseconds) : child_(child), duration_(milliseconds) { need_check = true; }
+  TimeoutNode(uint32_t child, int32_t milliseconds);
 
   NodeResult tick(Context& context) override;
   NodeResult next(Status child_status) override;
@@ -170,10 +171,7 @@ class IfNode final : public Node {
 // 子が Running の間も毎 tick 条件を評価し、偽になったら子を halt して otherwise を返す
 class WhileNode final : public Node {
  public:
-  WhileNode(std::unique_ptr<script::BooleanExpression> condition, uint32_t child, Status otherwise)
-      : condition_(std::move(condition)), child_(child), otherwise_(otherwise) {
-    need_check = true;
-  }
+  WhileNode(std::unique_ptr<script::BooleanExpression> condition, uint32_t child, Status otherwise);
 
   NodeResult tick(Context&) override;
   NodeResult next(Status child_status) override;
@@ -215,15 +213,14 @@ class SwitchNode final : public Node {
 // 子は自分の strand で、デコレータが Child::tick() を呼んだときに進む
 class CustomDecoratorNode final : public Node {
  public:
-  CustomDecoratorNode(Tree& tree, uint32_t child, std::unique_ptr<Decorator> decorator) : strand_(tree, child), decorator_(std::move(decorator)) {
-    uses_action = true;
-  }
+  CustomDecoratorNode(Tree& tree, uint32_t child, std::unique_ptr<Decorator> decorator);
 
   NodeResult tick(Context& context) override;
   void halt() override;
 
  private:
   Strand strand_;
+  uint32_t child_;
   std::unique_ptr<Decorator> decorator_;
   bool running_ = false;
 };

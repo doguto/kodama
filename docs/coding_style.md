@@ -10,9 +10,9 @@ hpp には宣言を書き、関数の本体は cpp に書く。hpp に本体を�
 - `constexpr` / `consteval` の関数
 - `= default` / `= delete`、空の本体（`virtual void halt() {}`）
 - メンバ初期化子だけで本体が空のコンストラクタ
-- 本体が1文で、メンバを返す・代入する・メンバの関数を呼ぶだけのもの（`size()`・`set_tracer()`・`halt() { main_.halt(); }` など）
+- メンバ変数をそのまま返す・代入するだけのアクセサ（`blackboard() { return *blackboard_; }`・`status(index) { return status_[index]; }`・`set_tracer()` など）。解参照と添字は含み、関数の呼び出しは含まない
 
-複数の文を持つ関数、自由関数（`inline` を付けたもの）、仮想関数の実装は、短くても cpp に書く。
+メンバの関数を呼ぶだけの転送（`halt() { main_.halt(); }`）、複数の文を持つ関数、自由関数（`inline` を付けたもの）、仮想関数の実装は、短くても cpp に書く。
 
 ### 例外
 

@@ -69,7 +69,7 @@ int main() {
   auto tree = builder.build(text, "Main", blackboard, "trees.xml");
 
   // センサのコールバック（別スレッド）から
-  //   tree->post([](Blackboard& blackboard) { blackboard.set("target_visible", true); });
+  //   tree->post<bool>("target_visible", true);
   //   tree->wake();
 
   // 根は build で積まれる。終わったツリーは止まったままなので、やり直すときは initialize() する

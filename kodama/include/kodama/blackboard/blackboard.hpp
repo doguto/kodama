@@ -50,7 +50,7 @@ class Blackboard {
     return slot<T>(key)->value;
   }
 
-  bool has(const std::string& key) const { return index_.count(key) != 0; }
+  bool has(const std::string& key) const;
 
   SlotBase* find(const std::string& key) const;
 

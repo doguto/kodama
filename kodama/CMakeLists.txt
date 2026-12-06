@@ -11,6 +11,7 @@ find_package(Threads REQUIRED)
 
 add_library(kodama
   src/blackboard/blackboard.cpp
+  src/blackboard/slot.cpp
   src/builder/analyzer/analyzer.cpp
   src/builder/analyzer/control_specification.cpp
   src/builder/analyzer/diagnostics.cpp
@@ -58,6 +59,7 @@ add_library(kodama
   src/node/builtin.cpp
   src/node/context.cpp
   src/node/decorator.cpp
+  src/node/port_owner.cpp
   src/runtime/inbox.cpp
   src/runtime/node.cpp
   src/runtime/nodes.cpp

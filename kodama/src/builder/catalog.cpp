@@ -28,6 +28,8 @@ void NodeCatalog::add(const std::string& id, std::function<std::unique_ptr<PortO
   schemas_[id] = std::move(schema);
 }
 
+void NodeCatalog::mark_constant(const std::string& id, const Status status) { schemas_.at(id).constant = status; }
+
 const NodeSchema* NodeCatalog::find(const std::string_view id) const {
   const auto found = schemas_.find(std::string(id));
   return found == schemas_.end() ? nullptr : &found->second;

@@ -35,8 +35,8 @@ struct TreeDefinition {
   std::vector<int32_t> parallel_success_threshold;
   std::vector<int32_t> parallel_failure_threshold;
 
-  size_t size() const { return nodes.size(); }
-  uint32_t first_child(uint32_t index) const { return index + 1; }
+  size_t size() const;
+  uint32_t first_child(uint32_t index) const;
   uint32_t next_sibling(uint32_t child) const { return nodes[child].end; }
 
   uint32_t child_count(uint32_t index) const;
