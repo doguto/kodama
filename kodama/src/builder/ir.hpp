@@ -68,10 +68,10 @@ class Decorator final : public Node {
   Kind kind = Kind::Inverter;
   int32_t parameter = 0;
 
-  // Precondition は条件が偽のときの Status
+  // If・While は条件が偽のときの Status
   int32_t second_parameter = 0;
 
-  // Precondition
+  // If・While
   std::shared_ptr<script::Code> condition;
 
   // 独自デコレータ（Kind::CustomDecorator）

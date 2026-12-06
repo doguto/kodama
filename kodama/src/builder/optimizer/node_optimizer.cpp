@@ -5,7 +5,7 @@
 #include "builder/optimizer/node/control_optimizer.hpp"
 #include "builder/optimizer/node/decorator_optimizer.hpp"
 #include "builder/optimizer/node/if_else_optimizer.hpp"
-#include "builder/optimizer/node/precondition_optimizer.hpp"
+#include "builder/optimizer/node/if_optimizer.hpp"
 #include "builder/optimizer/node/script_optimizer.hpp"
 #include "builder/optimizer/node/switch_optimizer.hpp"
 
@@ -16,7 +16,7 @@ std::unique_ptr<ir::Node> NodeOptimizer::optimize(std::unique_ptr<ir::Node> node
   if (ir::as<ir::Script>(*node)) return ScriptOptimizer().optimize(take<ir::Script>(node));
 
   if (const auto* decorator = ir::as<ir::Decorator>(*node)) {
-    if (decorator->kind == Kind::Precondition) return PreconditionOptimizer(catalog_).optimize(take<ir::Decorator>(node));
+    if (decorator->kind == Kind::If || decorator->kind == Kind::While) return IfOptimizer(catalog_).optimize(take<ir::Decorator>(node));
     return DecoratorOptimizer(catalog_).optimize(take<ir::Decorator>(node));
   }
 

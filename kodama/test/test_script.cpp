@@ -4,7 +4,7 @@
 
 using namespace test;
 
-struct TakeInteger : Leaf {
+struct TakeInteger : Action {
   In<int> value{this, "x"};
 
   Status tick(Context&) override { return *value > 0 ? Status::Success : Status::Failure; }
@@ -48,31 +48,32 @@ int main() {
     CHECK(blackboard->get<double>("y") == 0.5);
   }
 
-  // Condition と Precondition
+  // If の else
   {
     auto blackboard = std::make_shared<Blackboard>();
     auto tree = fixture.build(
         "<Sequence>"
         "<Script code='n := 2'/>"
         "<Fallback>"
-        "  <Precondition if='n == 1'><Script code='r := 10'/></Precondition>"
-        "  <Precondition if='n == 2 &amp;&amp; r == 0'><Script code='r := 20'/></Precondition>"
+        "  <If if='n == 1' else='Failure'><Script code='r := 10'/></If>"
+        "  <If if='n == 2 &amp;&amp; r == 0' else='Failure'><Script code='r := 20'/></If>"
         "</Fallback>"
-        "<Condition if='r == 20'/>"
-        "<Precondition if='false' else='SUCCESS'><Script code='r := 99'/></Precondition>"
+        "<If if='r == 20' else='Failure'><Script code='s := 1'/></If>"
+        "<If if='false' else='SUCCESS'><Script code='r := 99'/></If>"
         "</Sequence>",
         blackboard);
 
     CHECK(tree->tick() == Status::Success);
     CHECK(blackboard->get<int64_t>("r") == 20);
+    CHECK(blackboard->get<int64_t>("s") == 1);
   }
 
-  // Precondition は子が Running の間は評価し直さない
+  // If は子が Running の間は評価し直さない
   {
     auto blackboard = std::make_shared<Blackboard>();
     blackboard->set<bool>("go", true);
     Fixture other_fixture;
-    auto tree = other_fixture.build("<Precondition if='go'><S/></Precondition>", blackboard, "<Variable name='go' type='bool'/>");
+    auto tree = other_fixture.build("<If if='go' else='Failure'><S/></If>", blackboard, "<Variable name='go' type='bool'/>");
     other_fixture.scripts[0]->behavior = [] { return Status::Running; };
     CHECK(tree->tick() == Status::Running);
 
@@ -124,12 +125,12 @@ int main() {
     CHECK(other_fixture.scripts[1]->ticks == 1);
   }
 
-  // Condition は pure: Reactive のガードとして入力が変われば止まり、変わらなければ評価を飛ばす
+  // While は子が Running の間も毎 tick 評価し、偽になれば子を止める
   {
     auto blackboard = std::make_shared<Blackboard>();
     Fixture other_fixture;
     auto tree = other_fixture.build(
-        "<ReactiveSequence><Condition if='speed &lt; 1.0'/><S/></ReactiveSequence>",
+        "<While if='speed &lt; 1.0'><S/></While>",
         blackboard,
         "<Variable name='speed' type='float' initial_value='0.5'/>");
     other_fixture.scripts[0]->behavior = [] { return Status::Running; };
@@ -141,12 +142,12 @@ int main() {
     CHECK(other_fixture.scripts[0]->halts == 1);
   }
 
-  // Script の代入で Reactive のガードに印が付く
+  // 別の分岐の Script の代入を、次の tick の While が見る
   {
     auto blackboard = std::make_shared<Blackboard>();
     Fixture other_fixture;
     auto tree = other_fixture.build(
-        "<Parallel><ReactiveSequence><Condition if='!stop'/><S/></ReactiveSequence>"
+        "<Parallel><While if='!stop'><S/></While>"
         "<Sequence><S/><Script code='stop := true'/></Sequence></Parallel>",
         blackboard,
         "<Variable name='stop' type='bool' initial_value='false'/>");
@@ -182,7 +183,7 @@ int main() {
       <Tree id="Inc">
         <Variable name="c" type="int"/>
         <Variable name="step" type="int"/>
-        <Sequence><Script code="tmp := c; c += step"/><Condition if="tmp &gt;= 0"/></Sequence>
+        <If if="c &gt;= 0" else="Failure"><Script code="tmp := c; c += step"/></If>
       </Tree>
     </Kodama>)", "M", blackboard);
 
@@ -210,7 +211,7 @@ int main() {
 
     auto second_blackboard = std::make_shared<Blackboard>();
     second_blackboard->set<std::string>("ext", "x");
-    CHECK(has(error_of([&] { fixture.build("<Condition if='ext == 1'/>", second_blackboard, "<Variable name='ext' type='int'/>"); }),
+    CHECK(has(error_of([&] { fixture.build("<If if='ext == 1'><S/></If>", second_blackboard, "<Variable name='ext' type='int'/>"); }),
               "t.xml:1:22: 'ext' is int here, but string in the blackboard"));
   }
 
@@ -219,12 +220,12 @@ int main() {
     return error_of([&] { fixture.build(body, nullptr, variables); });
   };
 
-  CHECK(has(load_error("<Condition if='a == '/>"), "t.xml:1:42: unexpected end of expression"));
-  CHECK(has(load_error("<Condition if='a &amp;&amp; @'/>"), "t.xml:1:50: unexpected character '@'"));
+  CHECK(has(load_error("<If if='a == '><S/></If>"), "t.xml:1:35: unexpected end of expression"));
+  CHECK(has(load_error("<If if='a &amp;&amp; @'><S/></If>"), "t.xml:1:43: unexpected character '@'"));
   CHECK(has(load_error("<Script code='x := 1 y := 2'/>"), "t.xml:1:43: expected ';'"));
-  CHECK(has(load_error("<Sequence><Script code='n := 1'/><Condition if='n == true'/></Sequence>"),
-            "t.xml:1:72: cannot compare int with bool"));
-  CHECK(has(load_error("<Sequence><Script code='n := 1'/><Condition if='n + 1'/></Sequence>"),
+  CHECK(has(load_error("<Sequence><Script code='n := 1'/><If if='n == true'><S/></If></Sequence>"),
+            "t.xml:1:65: cannot compare int with bool"));
+  CHECK(has(load_error("<Sequence><Script code='n := 1'/><While if='n + 1'><S/></While></Sequence>"),
             "condition must be bool, got int"));
   CHECK(has(load_error("<Sequence><Script code='n := 1'/><Script code='n := \"a\"'/></Sequence>"),
             "cannot assign string to 'n' (int)"));
@@ -233,38 +234,72 @@ int main() {
   CHECK(has(load_error("<Script code='v := 1'/>", "<Variable name='v' type='bool'/>"), "cannot assign int to 'v' (bool)"));
   CHECK(has(load_error("<Script code='x := 1'/>", "<Variable name='x' type='int' initial_value='1.5'/>"),
             "initial_value '1.5' is not a int"));
-  CHECK(has(load_error("<Precondition if='true' else='RUNNING'><Script code='x := 1'/></Precondition>"),
-            "else must be Success or Failure"));
+  CHECK(has(load_error("<If if='true' else='RUNNING'><Script code='x := 1'/></If>"), "<If> else must be Success or Failure"));
+  CHECK(has(load_error("<While if='true' else='Running'><Script code='x := 1'/></While>"), "<While> else must be Success or Failure"));
   CHECK(has(load_error("<IfElse><Script code='x := 1'/><Script code='x := 2'/></IfElse>"), "<IfElse> requires 'if'"));
   CHECK(has(load_error("<IfElse if='true'><Script code='x := 1'/></IfElse>"), "<IfElse> must have exactly two children"));
   CHECK(has(load_error("<IfElse if='true'><Script code='x := 1'/><Script code='x := 2'/><Script code='x := 3'/></IfElse>"),
             "<IfElse> must have exactly two children"));
   CHECK(has(load_error("<If if='true'/>"), "<If> must have exactly one child"));
-  CHECK(has(load_error("<If if='true' else='Failure'><Script code='x := 1'/></If>"), "<If> has no attribute 'else'"));
+  CHECK(has(load_error("<If if='true' then='Failure'><Script code='x := 1'/></If>"), "<If> has no attribute 'then'"));
 
   // 何も定義しない変数は、解析時にエラー
-  CHECK(has(load_error("<Condition if='typo &gt; 0'/>"), "t.xml:1:37: nothing defines 'typo'"));
+  CHECK(has(load_error("<If if='typo &gt; 0'><S/></If>"), "t.xml:1:30: nothing defines 'typo'"));
 
   // 入口でないツリーも単体で検査する。引数で渡す変数も <Variable> で型を宣言する
   CHECK(has(error_of([&] {
               fixture.build_file(
                   "<Kodama><Tree id='M'><Variable name='n' type='int'/><SubTree id='P' v='{n}'/></Tree>"
-                  "<Tree id='P'><Condition if='v &gt; 0'/></Tree></Kodama>",
+                  "<Tree id='P'><If if='v &gt; 0'><S/></If></Tree></Kodama>",
                   "M");
             }),
             "nothing defines 'v'"));
   CHECK(fixture
             .build_file(
                 "<Kodama><Tree id='M'><Variable name='n' type='int'/><SubTree id='P' v='{n}'/></Tree>"
-                "<Tree id='P'><Variable name='v' type='int'/><Condition if='v &gt; 0'/></Tree></Kodama>",
+                "<Tree id='P'><Variable name='v' type='int'/><If if='v &gt; 0'><S/></If></Tree></Kodama>",
                 "M")
-            ->size() == 1);
+            ->size() == 2);
 
   // 葉のポートが定義していれば通る
   {
-    auto tree = fixture.build("<Sequence><TakeInteger x='{v}'/><Condition if='v &gt; 0'/></Sequence>");
-    CHECK(tree->size() == 3);
+    auto tree = fixture.build("<Sequence><TakeInteger x='{v}'/><If if='v &gt; 0'><S/></If></Sequence>");
+    CHECK(tree->size() == 4);
   }
+
+  // 式の中の Condition の呼び出し: 引数はキー（波括弧なし）かリテラル。&& と || は短絡する
+  {
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("n", 0);
+    Fixture other_fixture;
+    auto tree = other_fixture.build(
+        "<Sequence>"
+        "<Script code='a := IsPositive(x: n); b := !IsPositive(x: -3) &amp;&amp; IsPositive( x : 7 )'/>"
+        "<If if='a || IsPositive(x: n)' else='Success'><Script code='c := 1'/></If>"
+        "</Sequence>",
+        blackboard);
+
+    CHECK(tree->tick() == Status::Success);
+    CHECK(blackboard->get<bool>("a") == false && blackboard->get<bool>("b") == true);
+    CHECK(!blackboard->has("c") || blackboard->get<int64_t>("c") == 0);
+    CHECK(other_fixture.conditions.size() == 4);
+    for (auto* condition : other_fixture.conditions) CHECK(condition->evaluations == 1);
+
+    blackboard->set("n", 5);
+    CHECK(tree->tick() == Status::Success);
+    CHECK(blackboard->get<bool>("a") == true && blackboard->get<int64_t>("c") == 1);
+    CHECK(other_fixture.conditions[3]->evaluations == 1);  // a が真なので呼ばない
+  }
+
+  // 呼び出しの書き方の誤り
+  CHECK(has(load_error("<If if='IsPositive(x 1)'><S/></If>"), "t.xml:1:43: expected ':' after the argument name"));
+  CHECK(has(load_error("<If if='IsPositive(x: 1 y: 2)'><S/></If>"), "expected ',' or ')'"));
+  CHECK(has(load_error("<If if='IsPositive(x: n + 1)'><S/></If>", "<Variable name='n' type='int'/>"), "expected ',' or ')'"));
+  CHECK(has(load_error("<If if='IsPositive(1)'><S/></If>"), "expected an argument name (port: value)"));
+  CHECK(has(load_error("<If if='IsPositive(x: -n)'><S/></If>", "<Variable name='n' type='int'/>"), "cannot negate a key"));
+  CHECK(has(load_error("<If if='IsPositive(x: (1))'><S/></If>"), "an argument must be a key or a literal"));
+  CHECK(has(load_error("<If if='IsPositive(x: 1'><S/></If>"), "t.xml:1:"));
+  CHECK(has(load_error("<If if='IsPositive(x: 1) + 1 &gt; 0'><S/></If>"), "t.xml:1:"));
 
   return report();
 }

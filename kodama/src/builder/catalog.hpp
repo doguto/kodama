@@ -4,13 +4,12 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
 #include "kodama/blackboard/slot.hpp"
-#include "kodama/node/decorator.hpp"
-#include "kodama/node/leaf.hpp"
+#include "kodama/node/port_owner.hpp"
+#include "kodama/tree_builder.hpp"
 
 namespace kodama {
 
@@ -23,8 +22,8 @@ struct NodeSchema {
     bool has_default = false;
   };
 
-  std::function<std::unique_ptr<Leaf>()> make;
-  bool decorator = false;
+  std::function<std::unique_ptr<PortOwner>()> make;
+  NodeCategory category = NodeCategory::Action;
   std::vector<Port> ports;
 
   // 組み込みの AlwaysSuccess / AlwaysFailure。副作用がなく、いつもこの Status を返す。
@@ -43,12 +42,12 @@ struct NodeSchema {
 class NodeCatalog {
  public:
   template <typename T>
-  void add(const std::string& id) {
-    add(id, [] { return std::unique_ptr<Leaf>(new T()); }, std::is_base_of_v<Decorator, T>);
+  void add(const std::string& id, NodeCategory category) {
+    add(id, [] { return std::unique_ptr<PortOwner>(new T()); }, category);
   }
 
   // make を1回呼んでポートの一覧を読み取る
-  void add(const std::string& id, std::function<std::unique_ptr<Leaf>()> make, bool decorator);
+  void add(const std::string& id, std::function<std::unique_ptr<PortOwner>()> make, NodeCategory category);
 
   // 登録済みの id を、いつも status を返す副作用のない葉として扱う
   void mark_constant(const std::string& id, Status status) { schemas_.at(id).constant = status; }

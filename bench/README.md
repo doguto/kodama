@@ -17,7 +17,7 @@ kodama は構築時に木を最適化する（[`docs/optimazation.md`](../docs/o
 
 ### ロボット（`scenarios/robot.xml`）
 
-66ノード（Reactive の条件30個、30ステップの作業、待機）を20万 tick 回したときの、tick 時間のパーセンタイル。
+BT.CPP は66ノード（Reactive の条件30個、30ステップの作業、待機）、kodama は同じ動きを `While` と式の中の条件で書いた38ノードの木を、20万 tick 回したときの tick 時間のパーセンタイル。
 
 - 作業の各ステップは10 tick で終わり、30ステップ終えると最初からやり直す
 - センサ値（`c*`）が10 tick に1回変わる
@@ -32,7 +32,7 @@ kodama は構築時に木を最適化する（[`docs/optimazation.md`](../docs/o
 | id | 中身 |
 | --- | --- |
 | `Leaf` | 葉1個だけ |
-| `Wide<N>` | Sequence の下に Noop を N 個 |
+| `Wide<N>` | Sequence の下に Noop を N 個。kodama は 1 tick にアクションを1つしか tick しないので、1 tick で進むのは Noop 1個（BT.CPP は N 個すべて）。1 tick の時間は同じ仕事量の比較にならない |
 | `Deep<N>` | Sequence を N 段入れ子にし、先端が Noop |
 
 ![traverse](results/charts/traverse.svg)
@@ -51,13 +51,13 @@ kodama は実行中の経路の先端から再開するので、深さに関係�
 
 ### 条件の評価（`operations/guard.xml`）
 
-N 個の条件のあとに Running のアクションを置く。
+N 個の条件のあとに Running のアクションを置く。kodama では条件を木の葉にせず、`If`・`While` の式の中で `IsPositive(x: x) && ...` と呼ぶ。
 
-| id | 中身 |
-| --- | --- |
-| `Sequence<N>` | Sequence |
-| `ReactivePure<N>` | ReactiveSequence、純粋な条件（入力に変化なし）。kodama は、入力が変わっていないガードを丸ごと飛ばす |
-| `ReactiveImpure<N>` | ReactiveSequence、純粋でない条件（毎 tick 評価が必要） |
+| id | BT.CPP | kodama |
+| --- | --- | --- |
+| `Sequence<N>` | Sequence（入るときだけ評価） | `If` |
+| `ReactivePure<N>` | ReactiveSequence、純粋な条件（入力に変化なし） | `While`（毎 tick 評価する。kodama に純粋な条件の区別はない） |
+| `ReactiveImpure<N>` | ReactiveSequence、純粋でない条件（毎 tick 評価が必要） | `While`（`ReactivePure<N>` と同じ木） |
 
 ![guard sequence](results/charts/guard_sequence.svg)
 ![guard reactive pure](results/charts/guard_reactive_pure.svg)
@@ -78,7 +78,7 @@ N 個の条件のあとに Running のアクションを置く。
 | id | 中身 |
 | --- | --- |
 | `StartAndSucceed` | 毎 tick 葉に入り、1 tick で Success になる |
-| `Halt` | ReactiveSequence の条件が1 tick おきに失敗し、Running の作業がそのたびに中断される |
+| `Halt` | 条件が1 tick おきに偽になり、Running の作業がそのたびに中断される（BT.CPP は ReactiveSequence、kodama は `While`） |
 
 ![lifecycle](results/charts/lifecycle.svg)
 
@@ -92,20 +92,20 @@ N 個の条件のあとに Running のアクションを置く。
 
 ## ツリーの定義
 
-kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は書式が違うだけで、同じ id のツリーは同じ構造。BT.CPP の XML には変数の宣言がないので、初期値は kodama 側の `<Variable>` を読んで BT.CPP のブラックボードに入れる。
+kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動きをする。kodama は条件を `If`・`While` の式の中で呼ぶので、条件を使うツリー（`guard`・`lifecycle` の `Halt`・`robot`）は構造が違う。BT.CPP の XML には変数の宣言がないので、初期値は kodama 側の `<Variable>` を読んで BT.CPP のブラックボードに入れる。
 
 CSV の `group` はファイル名、`label` はツリーの id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）。グラフは、サイズのあるケースが `charts/<group>_<label>.svg`、サイズのないケースが `charts/<group>.svg` にまとまる。
 
-葉ノードは両エンジンに同じ名前で登録してある（1ファイル1ノードで `src/engines/*/nodes/`）。
+葉ノードは両エンジンに同じ名前で登録してある（1ファイル1ノードで `src/engines/*/nodes/`）。kodama では、条件（`Alternate`・`IsPositive`）は `Condition` として登録する。
 
 | ノード | 動き |
 | --- | --- |
 | `Noop` | 毎回 Success |
 | `Running` | 毎回 Running |
 | `Counter` | 入ってから `limit` 回目の tick で Success、それまでは Running |
-| `Alternate` | Success と Failure を交互に返す（kodama では非純粋） |
-| `IsPositive` | 入力 `x` > 0 なら Success（kodama では純粋） |
-| `IsPositiveImpure` | `IsPositive` と同じだが、kodama では非純粋 |
+| `Alternate` | Success と Failure を交互に返す（kodama では評価のたびに真と偽を交互に返す条件） |
+| `IsPositive` | 入力 `x` > 0 なら Success（kodama では真になる条件） |
+| `IsPositiveImpure` | BT.CPP のみ。`IsPositive` と同じ |
 | `ReadInteger` | 入力 `in` を読んで Success |
 | `WriteInteger` | 出力 `out` に毎回違う値を書いて Success |
 

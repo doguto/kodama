@@ -6,10 +6,9 @@ const char* kind_name(Kind kind) {
   switch (kind) {
     case Kind::Sequence: return "Sequence";
     case Kind::SequenceWithMemory: return "SequenceWithMemory";
-    case Kind::ReactiveSequence: return "ReactiveSequence";
     case Kind::Fallback: return "Fallback";
-    case Kind::ReactiveFallback: return "ReactiveFallback";
     case Kind::Parallel: return "Parallel";
+    case Kind::ParallelAll: return "ParallelAll";
     case Kind::Inverter: return "Inverter";
     case Kind::ForceSuccess: return "ForceSuccess";
     case Kind::ForceFailure: return "ForceFailure";
@@ -18,12 +17,13 @@ const char* kind_name(Kind kind) {
     case Kind::Timeout: return "Timeout";
     case Kind::Delay: return "Delay";
     case Kind::KeepRunningUntilFailure: return "KeepRunningUntilFailure";
-    case Kind::Precondition: return "Precondition";
-    case Kind::ParallelAll: return "ParallelAll";
+    case Kind::If: return "If";
+    case Kind::While: return "While";
     case Kind::Switch: return "Switch";
     case Kind::IfElse: return "IfElse";
     case Kind::CustomDecorator: return "CustomDecorator";
-    case Kind::Leaf: return "Leaf";
+    case Kind::Action: return "Action";
+    case Kind::Script: return "Script";
   }
   return "?";
 }

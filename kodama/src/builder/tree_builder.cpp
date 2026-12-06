@@ -15,8 +15,8 @@ TreeBuilder::~TreeBuilder() = default;
 TreeBuilder::TreeBuilder(TreeBuilder&&) noexcept = default;
 TreeBuilder& TreeBuilder::operator=(TreeBuilder&&) noexcept = default;
 
-void TreeBuilder::register_node(const std::string& id, std::function<std::unique_ptr<Leaf>()> make, bool decorator) const {
-  catalog_->add(id, std::move(make), decorator);
+void TreeBuilder::add(const std::string& id, std::function<std::unique_ptr<PortOwner>()> make, NodeCategory category) const {
+  catalog_->add(id, std::move(make), category);
 }
 
 std::unique_ptr<Tree> TreeBuilder::build(

@@ -6,16 +6,13 @@
 namespace kodama::builder {
 
 std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element) {
-  const bool is_condition = element.name == "Condition";
-  const char* key = is_condition ? "if" : "code";
-
-  allow_attributes(element, {key});
-  if (!element.children.empty()) fail(element, "<" + element.name + "> must not have children");
+  allow_attributes(element, {"code"});
+  if (!element.children.empty()) fail(element, "<Script> must not have children");
 
   auto out = std::make_unique<ir::Script>();
   out->name = element.name;
   out->location = element.location;
-  out->code = ScriptBuilder(context_).code(element, key, is_condition);
+  out->code = ScriptBuilder(context_).code(element, "code", false);
   return out;
 }
 

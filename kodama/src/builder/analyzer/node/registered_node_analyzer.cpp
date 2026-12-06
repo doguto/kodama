@@ -13,10 +13,13 @@ std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element
 
   const NodeSchema* schema = context_.global.catalog.find(element.name);
   if (!schema && context_.global.strict) fail(element, "unknown node type '" + element.name + "'");
+  if (schema && schema->category == NodeCategory::Condition) {
+    fail(element, "'" + element.name + "' is a condition: call it inside <If if=\"...\"> or <While if=\"...\">, e.g. if=\"" + element.name + "(...)\"");
+  }
 
   if (!element.children.empty()) {
     if (element.children.size() != 1) fail(element, "<" + element.name + "> (a custom decorator) must have exactly one child");
-    if (schema && !schema->decorator) fail(element, "'" + element.name + "' is a leaf and cannot have a child");
+    if (schema && schema->category != NodeCategory::Decorator) fail(element, "'" + element.name + "' is an action and cannot have a child");
 
     auto out = std::make_unique<ir::Decorator>();
     out->name = element.name;
@@ -28,7 +31,7 @@ std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element
     return out;
   }
 
-  if (schema && schema->decorator) fail(element, "'" + element.name + "' is a decorator and needs exactly one child");
+  if (schema && schema->category == NodeCategory::Decorator) fail(element, "'" + element.name + "' is a decorator and needs exactly one child");
 
   auto out = std::make_unique<ir::Action>();
   out->name = element.name;

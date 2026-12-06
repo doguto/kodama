@@ -167,6 +167,10 @@ struct Checker {
 
         return bad(expression.location, std::string("branches have different types: ") + type_name(left) + " and " + type_name(right));
       }
+
+      // 引数はポートなので、型は Analyzer がポートの型で検査する
+      case Operation::Call:
+        return Type::Boolean;
     }
 
     return Type::Unknown;

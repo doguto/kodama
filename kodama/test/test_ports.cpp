@@ -15,7 +15,7 @@ struct kodama::Parse<Position> {
   }
 };
 
-struct Add : Leaf {
+struct Add : Action {
   In<int> left{this, "a"};
   In<int> right{this, "b", 0};
   Out<int> out{this, "out"};
@@ -26,13 +26,13 @@ struct Add : Leaf {
   }
 };
 
-struct ReadPosition : Leaf {
+struct ReadPosition : Action {
   In<Position> position{this, "p"};
 
   Status tick(Context&) override { return position->value == 1.5 && position->y == -2 ? Status::Success : Status::Failure; }
 };
 
-struct ReadString : Leaf {
+struct ReadString : Action {
   In<std::string> text{this, "s"};
 
   Status tick(Context&) override { return *text == "hello world" ? Status::Success : Status::Failure; }
@@ -43,7 +43,7 @@ struct Pose {
   double x = 0;
 };
 
-struct WritePose : Leaf {
+struct WritePose : Action {
   Out<Pose> pose{this, "pose"};
 
   Status tick(Context&) override {
@@ -52,7 +52,7 @@ struct WritePose : Leaf {
   }
 };
 
-struct ReadPose : Leaf {
+struct ReadPose : Action {
   In<Pose> pose{this, "pose"};
 
   Status tick(Context&) override { return pose->x == 3 ? Status::Success : Status::Failure; }
@@ -101,6 +101,9 @@ int main() {
         "<Sequence><Add a='{a}' b='2' out='{r}'/><Add a='{r}' out='{r2}'/>"
         "<ReadPosition p='1.5;-2'/><ReadString s='hello world'/><WritePose pose='{p}'/><ReadPose pose='{p}'/></Sequence>",
         blackboard);
+
+    // Action は 1 tick に1つずつ進む
+    for (int index = 0; index < 5; index++) CHECK(tree->tick() == Status::Running);
     CHECK(tree->tick() == Status::Success);
     CHECK(blackboard->get<int>("r") == 42);
     CHECK(blackboard->get<int>("r2") == 42);
@@ -128,7 +131,7 @@ int main() {
               "t.xml:1:22: <Variable v> is declared float, but it is int in t.xml:1:55"));
 
     // スクリプトで扱えない型
-    CHECK(has(error_of([&] { fixture.build("<Sequence><WritePose pose='{p}'/><Condition if='p == 1'/></Sequence>"); }),
+    CHECK(has(error_of([&] { fixture.build("<Sequence><WritePose pose='{p}'/><If if='p == 1'><S/></If></Sequence>"); }),
               "'p' is Pose, which scripts cannot use"));
   }
 
@@ -162,22 +165,32 @@ int main() {
     auto* s = reinterpret_cast<std::byte*>(blackboard->find("s"));
     CHECK(s - r == (std::ptrdiff_t)sizeof(Slot<int>));
 
+    CHECK(tree->tick() == Status::Running);
     CHECK(tree->tick() == Status::Success && blackboard->get<int>("s") == 5);
   }
 
-  // ツリーを破棄すると、共有ブラックボードから watcher の登録が解除される
+  // Condition のポートも、呼び出しの引数で同じように結びつく。独自型のリテラルも読める
   {
+    struct Near : Condition {
+      In<Position> position{this, "p"};
+      In<double> range{this, "range", 2.0};
+
+      bool evaluate(Context&) override { return position->value * position->value + position->y * position->y <= *range * *range; }
+    };
+    fixture.builder.register_condition<Near>("Near");
+
     auto blackboard = std::make_shared<Blackboard>();
-    blackboard->set("x", 1);
+    blackboard->set("target", Position{1, 1});
+    auto tree = fixture.build("<If if='Near(p: target) &amp;&amp; !Near(p: \"1.5;-2\", range: 1)' else='Failure'><S/></If>", blackboard);
+    CHECK(tree->tick() == Status::Success);
 
-    {
-      auto tree = fixture.build("<ReactiveSequence><IsPositive x='{x}'/><IsPositive x='1'/><S/></ReactiveSequence>", blackboard);
-      CHECK(blackboard->slot<int>("x")->watchers.size() == 1);
-    }
-    CHECK(blackboard->slot<int>("x")->watchers.empty());
+    blackboard->set("target", Position{3, 0});
+    CHECK(tree->tick() == Status::Failure);
 
-    // 解放済みメモリに触れてはならない (ASan)
-    blackboard->set("x", 2);
+    CHECK(has(error_of([&] { fixture.build("<If if='Near(p: {target})'><S/></If>", blackboard); }), "t.xml:1:"));
+    CHECK(has(error_of([&] { fixture.build("<If if='Near(range: 1)'><S/></If>", blackboard); }), "Near requires argument 'p'"));
+    CHECK(has(error_of([&] { fixture.build("<If if='Near(p: pose)'><S/></If>", nullptr, "<Variable name='pose' type='int'/>"); }),
+              "<Variable pose> is declared int, but it is Position"));
   }
 
   return report();

@@ -5,7 +5,6 @@
 #include <optional>
 #include <vector>
 
-#include "builder/optimizer/condition_helper.hpp"
 #include "builder/optimizer/node_optimizer.hpp"
 #include "builder/optimizer/replace_node_helper.hpp"
 
@@ -20,9 +19,7 @@ bool is_sequential(Kind kind) {
   switch (kind) {
     case Kind::Sequence:
     case Kind::SequenceWithMemory:
-    case Kind::ReactiveSequence:
-    case Kind::Fallback:
-    case Kind::ReactiveFallback: return true;
+    case Kind::Fallback: return true;
     default: return false;
   }
 }
@@ -70,36 +67,6 @@ void remove_constants(Kind kind, Children& children) {
   }
 }
 
-void merge_conditions(Kind kind, Children& children) {
-  if (kind == Kind::SequenceWithMemory) return;
-
-  const script::Operation operation = continue_status_of(kind) == Status::Success ? script::Operation::And : script::Operation::Or;
-
-  for (size_t index = 0; index + 1 < children.size();) {
-    const ir::Script* left = as_condition(*children[index]);
-    const ir::Script* right = as_condition(*children[index + 1]);
-
-    if (!left || !right) {
-      index++;
-      continue;
-    }
-
-    script::Expression merged;
-    merged.operation = operation;
-    merged.location = left->code->condition.location;
-    merged.children.push_back(left->code->condition);
-    merged.children.push_back(right->code->condition);
-
-    children[index] = replace_with_condition_node(std::move(merged), *left);
-    children.erase(children.begin() + (long)index + 1);
-  }
-
-  // 止める定数の前の <Condition> は、どちらの結果でも止める定数と同じ Status になる
-  while (children.size() >= 2 && constant_status(*children.back()) && as_condition(*children[children.size() - 2])) {
-    children.erase(children.end() - 2);
-  }
-}
-
 bool returns_only_child(const ir::Control& control) {
   if (control.children.size() != 1) return false;
   if (is_sequential(control.kind)) return true;
@@ -117,7 +84,6 @@ std::unique_ptr<ir::Node> ControlOptimizer::optimize(std::unique_ptr<ir::Control
   if (is_sequential(node->kind)) {
     flatten_same_kind(node->kind, node->children);
     remove_constants(node->kind, node->children);
-    merge_conditions(node->kind, node->children);
 
     if (node->children.empty()) return replace_with_constant_node(continue_status_of(node->kind), *node);
   }

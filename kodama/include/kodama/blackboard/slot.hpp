@@ -36,13 +36,7 @@ struct SlotBase {
   uint32_t version = 0;
   const SlotType* type = nullptr;
 
-  // このスロットに依存する reactive ノードの dirty フラグ
-  std::vector<uint8_t*> watchers;
-
-  void bump() {
-    ++version;
-    for (auto* watcher : watchers) *watcher = 1;
-  }
+  void bump() { ++version; }
 
   virtual ~SlotBase() = default;
 };

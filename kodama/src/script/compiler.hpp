@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -38,16 +39,13 @@ struct Assignment {
   virtual void execute() const = 0;
 };
 
-struct CompiledCondition {
-  std::unique_ptr<BooleanExpression> expression;
-
-  // 読むスロット。ConditionLeaf の依存になる
-  std::vector<SlotBase*> reads;
-};
+// Operation::Call を、登録した Condition を呼ぶ式にする（Generator が渡す）
+using CallCompiler = std::function<std::unique_ptr<BooleanExpression>(const Expression& call)>;
 
 // environment は infer(final = true) 済み、変数のスロットは blackboard に作成済みであること
-CompiledCondition compile_condition(const Expression& condition, const Environment& environment, Blackboard& blackboard);
+std::unique_ptr<BooleanExpression> compile_condition(const Expression& condition, const Environment& environment, Blackboard& blackboard,
+                                                     const CallCompiler& call);
 std::vector<std::unique_ptr<Assignment>> compile_script(const std::vector<Statement>& statements, const Environment& environment,
-                                                        Blackboard& blackboard);
+                                                        Blackboard& blackboard, const CallCompiler& call);
 
 }  // namespace kodama::script

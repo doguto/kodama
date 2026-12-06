@@ -141,7 +141,7 @@ class Parser {
     static const char* operators[] = {
         ":=", "+=", "-=", "*=", "/=", "==", "!=", "<=", ">=", "&&", "||",
         "=", "+", "-", "*", "/", "%", "<", ">", "!", "?", ":",
-        "(", ")", ";"};
+        "(", ")", ";", ","};
 
     for (const char* candidate : operators) {
       std::string_view operator_text(candidate);
@@ -353,7 +353,9 @@ class Parser {
       case TokenKind::Identifier:
         result.operation = Operation::Variable;
         result.text = token_.text;
-        break;
+        next();
+        if (is("(")) call(result);
+        return result;
 
       case TokenKind::Punctuation:
         if (is("(")) {
@@ -371,6 +373,60 @@ class Parser {
 
     next();
     return result;
+  }
+
+  // Name(port: value, ...)。値はポートの属性と同じく、キーかリテラル
+  void call(Expression& result) {
+    result.operation = Operation::Call;
+    next();
+
+    while (!is(")")) {
+      if (!result.arguments.empty()) {
+        if (!is(",")) fail(token_.at, "expected ',' or ')'");
+        next();
+      }
+
+      if (token_.kind != TokenKind::Identifier) fail(token_.at, "expected an argument name (port: value)");
+      CallArgument argument;
+      argument.port = token_.text;
+      argument.location = location(token_.at);
+      next();
+
+      if (!is(":")) fail(token_.at, "expected ':' after the argument name");
+      next();
+
+      const size_t at = token_.at;
+      bool negative = false;
+      if (is("-")) {
+        negative = true;
+        next();
+      }
+
+      switch (token_.kind) {
+        case TokenKind::Identifier:
+          if (negative) fail(at, "cannot negate a key");
+          argument.is_key = true;
+          argument.text = token_.text;
+          break;
+        case TokenKind::Integer:
+        case TokenKind::Float:
+          argument.text = (negative ? "-" : "") + token_.text;
+          break;
+        case TokenKind::String:
+        case TokenKind::True:
+        case TokenKind::False:
+          if (negative) fail(at, "cannot negate '" + token_.text + "'");
+          argument.text = token_.text;
+          break;
+        default:
+          fail(token_.at, "an argument must be a key or a literal");
+      }
+
+      next();
+      result.arguments.push_back(std::move(argument));
+    }
+
+    next();
   }
 
   std::string_view text_;

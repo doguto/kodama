@@ -1,134 +1,95 @@
 #include "builder/generator/generator.hpp"
 
-#include <optional>
 #include <utility>
 
 #include "builder/generator/layout.hpp"
+#include "kodama/node/action.hpp"
+#include "kodama/node/condition.hpp"
 #include "kodama/node/decorator.hpp"
+#include "runtime/nodes.hpp"
 #include "script/compiler.hpp"
 
 namespace kodama::builder {
 
 namespace {
 
-struct ScriptLeaf final : Leaf {
-  std::vector<std::unique_ptr<script::Assignment>> assignments_;
+// 式の中の Condition の呼び出し
+struct ConditionCall final : script::BooleanExpression {
+  std::unique_ptr<Condition> condition;
+  Context& context;
 
-  explicit ScriptLeaf(std::vector<std::unique_ptr<script::Assignment>> assignments) : assignments_(std::move(assignments)) {}
+  ConditionCall(std::unique_ptr<Condition> condition, Context& context) : condition(std::move(condition)), context(context) {}
 
-  Status tick(Context&) override {
-    for (auto& assignment : assignments_) assignment->execute();
-    return Status::Success;
-  }
+  bool evaluate() const override { return condition->evaluate(context); }
 };
 
-struct ConditionLeaf final : Leaf {
-  std::unique_ptr<script::BooleanExpression> condition_;
-
-  explicit ConditionLeaf(script::CompiledCondition compiled) : condition_(std::move(compiled.expression)) {
-    pure = true;
-    dependencies = std::move(compiled.reads);
-  }
-
-  Status tick(Context&) override { return condition_->evaluate() ? Status::Success : Status::Failure; }
-};
-
-template <Status S>
-struct ConstantLeaf final : Leaf {
-  ConstantLeaf() { pure = true; }
-
-  Status tick(Context&) override { return S; }
-};
-
-// 葉1つぶんの生成情報。平坦化した順に並ぶ
-struct LeafPlan {
-  // エラーに名前と位置を出すためのノード
-  const ir::Node* owner;
-
-  // 登録された種別
-  std::string type;
-  const ir::Ports* ports = nullptr;
-
-  // スクリプト
-  const script::Code* code = nullptr;
-
-  // 定数
-  std::optional<Status> constant;
-};
-
-// IR を行きがけ順の配列にする
+// IR を前順の配列にし、配列の各ノードの元になった IR を覚える
 class Flattener final : public ir::Visitor {
  public:
   TreeDefinition definition;
-  std::vector<LeafPlan> plans;
+  std::vector<const ir::Node*> sources;
 
-  void visit(ir::Action& node) override { leaf(node, {&node, node.type, &node.ports}); }
-
-  void visit(ir::Script& node) override { leaf(node, {&node, {}, nullptr, node.code.get()}); }
-
-  void visit(ir::Constant& node) override { leaf(node, {&node, {}, nullptr, nullptr, node.status}); }
+  void visit(ir::Action& node) override { end(begin(node, Kind::Action, 0, 0)); }
+  void visit(ir::Script& node) override { end(begin(node, Kind::Script, 0, 0)); }
+  void visit(ir::Constant& node) override { end(begin(node, Kind::Script, 0, 0)); }
 
   void visit(ir::Decorator& node) override {
     const uint32_t index = begin(node, node.kind, node.parameter, node.second_parameter);
-
-    if (node.kind == Kind::Precondition) {
-      definition.nodes[index].leaf = (uint32_t)plans.size();
-      plans.push_back({&node, {}, nullptr, node.condition.get()});
-    } else if (node.kind == Kind::CustomDecorator) {
-      definition.nodes[index].leaf = (uint32_t)plans.size();
-      plans.push_back({&node, node.type, &node.ports});
-    }
-
     node.child->accept(*this);
     end(index);
   }
 
   void visit(ir::Control& node) override {
     const uint32_t index = begin(node, node.kind, node.parameter, node.second_parameter);
-
-    if (!node.cases.empty()) {
-      definition.nodes[index].leaf = (uint32_t)plans.size();
-      for (auto& code : node.cases) plans.push_back({&node, {}, nullptr, code.get()});
-    }
-
     for (auto& child : node.children) child->accept(*this);
     end(index);
   }
 
  private:
-  void leaf(const ir::Node& node, LeafPlan plan) {
-    const uint32_t index = (uint32_t)definition.nodes.size();
-    definition.nodes.push_back(Node{Kind::Leaf, index + 1, (uint32_t)plans.size()});
-    definition.names.push_back(node.name);
-    plans.push_back(std::move(plan));
-  }
-
   uint32_t begin(const ir::Node& node, Kind kind, int32_t parameter, int32_t second_parameter) {
     const uint32_t index = (uint32_t)definition.nodes.size();
-    definition.nodes.push_back(Node{kind, 0, 0, parameter, second_parameter});
+    definition.nodes.push_back(Node{kind, 0, parameter, second_parameter});
     definition.names.push_back(node.name);
+    sources.push_back(&node);
     return index;
   }
 
   void end(uint32_t index) { definition.nodes[index].end = (uint32_t)definition.nodes.size(); }
 };
 
-const ir::Argument* argument_of(const ir::Ports& ports, const std::string& name) {
-  for (auto& [port_name, argument] : ports)
-    if (port_name == name) return &argument;
-  return nullptr;
+std::string where(const ir::Node& node) { return to_string(node.location) + ": " + node.name + ": "; }
+
+// ports の引数でポートをスロットへ結びつける。引数の無いポートはデフォルト値
+void bind_ports(PortOwner& owner, const ir::Ports& ports, Blackboard& blackboard, const std::string& head) {
+  for (auto& port : owner.ports()) {
+    const ir::Argument* argument = nullptr;
+    for (auto& [port_name, given] : ports) {
+      if (port_name == port.name) argument = &given;
+    }
+
+    SlotBase* slot;
+    if (!argument) {
+      if (!port.default_value.has_value()) throw Error(head + "missing port '" + port.name + "'");
+      slot = blackboard.anonymous(*port.type);
+      port.type->assign(*slot, port.default_value);
+    } else if (argument->form == ir::Argument::Form::Key) {
+      slot = blackboard.slot(argument->text, *port.type);
+    } else {
+      slot = blackboard.anonymous(*port.type);
+      if (!port.type->parse || !port.type->parse(*slot, argument->text)) {
+        throw Error(head + "port '" + port.name + "': cannot read '" + argument->text + "'");
+      }
+    }
+
+    port.bind(port.port, slot);
+  }
 }
 
 }  // namespace
 
 std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<Blackboard> blackboard) const {
-  auto where = [&](const ir::Node& node) {
-    return to_string(node.location) + ": " + node.name + ": ";
-  };
-
   Flattener flattener;
   tree.root->accept(flattener);
-  flattener.definition.leaf_count = (uint32_t)flattener.plans.size();
   compute_layout(flattener.definition);
 
   // 型は Analyzer で確定・検査済み
@@ -147,63 +108,126 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     }
   }
 
-  std::vector<std::unique_ptr<Leaf>> leaves(flattener.plans.size());
+  auto definition = std::make_shared<const TreeDefinition>(std::move(flattener.definition));
+  std::unique_ptr<Tree> out(new Tree(definition, blackboard));
+  Executor& executor = out->executor_;
+  Context& context = out->context_;
 
-  for (size_t leaf_index = 0; leaf_index < flattener.plans.size(); leaf_index++) {
-    const LeafPlan& plan = flattener.plans[leaf_index];
+  auto make = [&](const std::string& type, const ir::Ports& ports, const std::string& head) {
+    const NodeSchema* schema = catalog_.find(type);
+    if (!schema) throw Error(head + "unknown node type '" + type + "'");
 
-    if (plan.constant) {
-      if (*plan.constant == Status::Success) leaves[leaf_index] = std::make_unique<ConstantLeaf<Status::Success>>();
-      else leaves[leaf_index] = std::make_unique<ConstantLeaf<Status::Failure>>();
-      continue;
-    }
-
-    if (plan.code) {
-      if (plan.code->is_condition) {
-        leaves[leaf_index] = std::make_unique<ConditionLeaf>(script::compile_condition(plan.code->condition, tree.environment, *blackboard));
-      } else {
-        leaves[leaf_index] = std::make_unique<ScriptLeaf>(script::compile_script(plan.code->statements, tree.environment, *blackboard));
-      }
-      continue;
-    }
-
-    const NodeSchema* schema = catalog_.find(plan.type);
-    if (!schema) throw Error(where(*plan.owner) + "unknown node type '" + plan.type + "'");
-
-    std::unique_ptr<Leaf> leaf;
+    std::unique_ptr<PortOwner> object;
     try {
-      leaf = schema->make();
+      object = schema->make();
     } catch (const std::exception& error) {
-      throw Error(where(*plan.owner) + error.what());
+      throw Error(head + error.what());
     }
 
-    for (auto& port : leaf->ports()) {
-      const ir::Argument* argument = argument_of(*plan.ports, port.name);
-      SlotBase* slot;
+    bind_ports(*object, ports, *blackboard, head);
+    return object;
+  };
 
-      if (!argument) {
-        if (!port.default_value.has_value()) throw Error(where(*plan.owner) + "missing port '" + port.name + "'");
-        slot = blackboard->anonymous(*port.type);
-        port.type->assign(*slot, port.default_value);
-      } else if (argument->form == ir::Argument::Form::Key) {
-        slot = blackboard->slot(argument->text, *port.type);
-      } else {
-        slot = blackboard->anonymous(*port.type);
-        if (!port.type->parse || !port.type->parse(*slot, argument->text)) {
-          throw Error(where(*plan.owner) + "port '" + port.name + "': cannot read '" + argument->text + "'");
-        }
+  script::CallCompiler call = [&](const script::Expression& expression) -> std::unique_ptr<script::BooleanExpression> {
+    ir::Ports ports;
+    for (auto& argument : expression.arguments) {
+      ports.emplace_back(argument.port, ir::Argument{argument.is_key ? ir::Argument::Form::Key : ir::Argument::Form::Literal, argument.text});
+    }
+
+    const std::string head = to_string(expression.location) + ": " + expression.text + ": ";
+    auto object = make(expression.text, ports, head);
+    return std::make_unique<ConditionCall>(std::unique_ptr<Condition>(static_cast<Condition*>(object.release())), context);
+  };
+
+  auto condition = [&](const script::Code& code) { return script::compile_condition(code.condition, tree.environment, *blackboard, call); };
+
+  std::vector<std::unique_ptr<runtime::Node>> nodes(definition->size());
+
+  for (uint32_t index = 0; index < definition->size(); index++) {
+    const Node& node = definition->nodes[index];
+    const ir::Node& source = *flattener.sources[index];
+
+    std::vector<uint32_t> children;
+    for (uint32_t child = definition->first_child(index); child < node.end; child = definition->next_sibling(child)) children.push_back(child);
+
+    const uint32_t first = definition->first_child(index);
+    const Status otherwise = static_cast<Status>(node.second_parameter);
+    std::unique_ptr<runtime::Node> created;
+
+    switch (node.kind) {
+      case Kind::Action: {
+        auto& action = static_cast<const ir::Action&>(source);
+        auto object = make(action.type, action.ports, where(source));
+        created = std::make_unique<runtime::ActionNode>(std::unique_ptr<Action>(static_cast<Action*>(object.release())));
+        break;
       }
 
-      port.bind(port.port, slot);
-      if (!port.output) leaf->dependencies.push_back(slot);
+      case Kind::Script:
+        if (auto* constant = ir::as<ir::Constant>(source)) {
+          created = std::make_unique<runtime::ConstantNode>(constant->status);
+        } else {
+          auto& script = static_cast<const ir::Script&>(source);
+          created = std::make_unique<runtime::ScriptNode>(script::compile_script(script.code->statements, tree.environment, *blackboard, call));
+        }
+        break;
+
+      case Kind::Sequence:
+      case Kind::SequenceWithMemory:
+      case Kind::Fallback:
+        created = std::make_unique<runtime::SequenceNode>(node.kind, std::move(children));
+        break;
+
+      case Kind::Parallel:
+      case Kind::ParallelAll:
+        created = std::make_unique<runtime::ParallelNode>(executor, index, node.kind == Kind::ParallelAll, std::move(children),
+                                                          definition->parallel_success_threshold[index],
+                                                          definition->parallel_failure_threshold[index]);
+        break;
+
+      case Kind::Inverter: created = std::make_unique<runtime::StatusMapNode>(first, Status::Failure, Status::Success); break;
+      case Kind::ForceSuccess: created = std::make_unique<runtime::StatusMapNode>(first, Status::Success, Status::Success); break;
+      case Kind::ForceFailure: created = std::make_unique<runtime::StatusMapNode>(first, Status::Failure, Status::Failure); break;
+      case Kind::Repeat: created = std::make_unique<runtime::RepeatNode>(first, true, node.parameter); break;
+      case Kind::Retry: created = std::make_unique<runtime::RepeatNode>(first, false, node.parameter); break;
+      case Kind::Timeout: created = std::make_unique<runtime::TimeoutNode>(first, node.parameter); break;
+      case Kind::Delay: created = std::make_unique<runtime::DelayNode>(first, node.parameter); break;
+      case Kind::KeepRunningUntilFailure: created = std::make_unique<runtime::KeepRunningUntilFailureNode>(first); break;
+
+      case Kind::If:
+        created = std::make_unique<runtime::IfNode>(condition(*static_cast<const ir::Decorator&>(source).condition), first, otherwise);
+        break;
+
+      case Kind::While:
+        created = std::make_unique<runtime::WhileNode>(condition(*static_cast<const ir::Decorator&>(source).condition), first, otherwise);
+        break;
+
+      case Kind::IfElse: {
+        auto& control = static_cast<const ir::Control&>(source);
+        created = std::make_unique<runtime::IfElseNode>(condition(*control.cases.front()), children[0], children[1]);
+        break;
+      }
+
+      case Kind::Switch: {
+        auto& control = static_cast<const ir::Control&>(source);
+        std::vector<std::unique_ptr<script::BooleanExpression>> cases;
+        for (auto& code : control.cases) cases.push_back(condition(*code));
+        created = std::make_unique<runtime::SwitchNode>(std::move(cases), std::move(children));
+        break;
+      }
+
+      case Kind::CustomDecorator: {
+        auto& decorator = static_cast<const ir::Decorator&>(source);
+        auto object = make(decorator.type, decorator.ports, where(source));
+        created = std::make_unique<runtime::CustomDecoratorNode>(executor, index, std::unique_ptr<Decorator>(static_cast<Decorator*>(object.release())));
+        break;
+      }
     }
 
-    if (dynamic_cast<Decorator*>(leaf.get())) leaf->pure = false;
-    leaves[leaf_index] = std::move(leaf);
+    nodes[index] = std::move(created);
   }
 
-  auto definition = std::make_shared<const TreeDefinition>(std::move(flattener.definition));
-  return std::unique_ptr<Tree>(new Tree(std::move(definition), std::move(leaves), std::move(blackboard)));
+  executor.set_nodes(std::move(nodes));
+  return out;
 }
 
 }  // namespace kodama::builder

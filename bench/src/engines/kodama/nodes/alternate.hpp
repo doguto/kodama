@@ -5,12 +5,13 @@ using namespace kodama;
 
 namespace kodama_engine {
 
-struct Alternate : Leaf {
-  bool succeeded = false;
+// 評価のたびに真と偽を交互に返す
+struct Alternate : Condition {
+  bool holds = false;
 
-  Status tick(Context&) override {
-    succeeded = !succeeded;
-    return succeeded ? Status::Success : Status::Failure;
+  bool evaluate(Context&) override {
+    holds = !holds;
+    return holds;
   }
 };
 

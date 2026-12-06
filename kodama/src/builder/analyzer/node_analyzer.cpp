@@ -7,7 +7,7 @@
 #include "builder/analyzer/node/control_analyzer.hpp"
 #include "builder/analyzer/node/decorator_analyzer.hpp"
 #include "builder/analyzer/node/if_else_analyzer.hpp"
-#include "builder/analyzer/node/precondition_analyzer.hpp"
+#include "builder/analyzer/node/if_analyzer.hpp"
 #include "builder/analyzer/node/registered_node_analyzer.hpp"
 #include "builder/analyzer/node/script_analyzer.hpp"
 #include "builder/analyzer/node/subtree_analyzer.hpp"
@@ -28,9 +28,15 @@ std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
   // Switch と SwitchN（N は数字）。SwitchLight など、Switch で始まる登録ノードは含めない
   static const std::regex switch_pattern("Switch[0-9]*");
   if (std::regex_match(element.name, switch_pattern)) return SwitchAnalyzer(context_).analyze(element);
-  if (element.name == "Script" || element.name == "Condition") return ScriptAnalyzer(context_).analyze(element);
-  if (element.name == "Precondition" || element.name == "If") return PreconditionAnalyzer(context_).analyze(element);
+  if (element.name == "Script") return ScriptAnalyzer(context_).analyze(element);
+  if (element.name == "If" || element.name == "While") return IfAnalyzer(context_).analyze(element);
   if (element.name == "IfElse") return IfElseAnalyzer(context_).analyze(element);
+
+  if (element.name == "ReactiveSequence" || element.name == "ReactiveFallback") {
+    fail(element, "<" + element.name + "> was removed: guard the work with <While if=\"...\"> (conditions are called inside the expression)");
+  }
+  if (element.name == "Condition") fail(element, "<Condition> was removed: use <If if=\"...\" else=\"Failure\"> around the work instead");
+  if (element.name == "Precondition") fail(element, "<Precondition> was removed: use <If if=\"...\" else=\"Failure\">");
 
   if (element.name == "Tree" || element.name == "Kodama" || element.name == "Variable") {
     fail(element, "<" + element.name + "> is not allowed here");

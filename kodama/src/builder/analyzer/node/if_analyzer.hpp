@@ -8,10 +8,10 @@
 
 namespace kodama::builder {
 
-// <Precondition if else>。<If if> は else="Success" の Precondition にする
-class PreconditionAnalyzer {
+// <If if else> と <While if else>。else の既定は If が Success、While が Failure
+class IfAnalyzer {
  public:
-  explicit PreconditionAnalyzer(TreeContext& context) : context_(context) {}
+  explicit IfAnalyzer(TreeContext& context) : context_(context) {}
 
   std::unique_ptr<ir::Node> analyze(const xml::Element& element);
 

@@ -5,7 +5,7 @@ using namespace kodama;
 
 namespace kodama_engine {
 
-struct Running : Leaf {
+struct Running : Action {
   Status tick(Context&) override { return Status::Running; }
 };
 

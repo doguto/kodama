@@ -14,9 +14,6 @@ struct Node {
   // このサブツリーの最後のノードの次（前順）
   uint32_t end;
 
-  // Tree が持つ葉の配列のインデックス (Kind::Leaf など)
-  uint32_t leaf;
-
   int32_t parameter = 0;
   int32_t second_parameter = 0;
 };
@@ -29,23 +26,17 @@ struct TreeDefinition {
   // ノードごと。デバッグ・トレース用
   std::vector<std::string> names;
 
-  // 葉の数（Tree が持つ葉の配列の長さ）
-  uint32_t leaf_count = 0;
-
   // --- compute_layout() が設定する
 
-  // 根からリーフまでの最長チェーン（strand の容量）
+  // 根から葉までの最長チェーン（stack の容量）
   uint32_t max_depth = 0;
 
   // ノードごと: Parallel の成功・失敗の閾値
   std::vector<int32_t> parallel_success_threshold;
   std::vector<int32_t> parallel_failure_threshold;
 
-  // ノードごと: Reactive* の作業用 strand
-  std::vector<uint32_t> reactive_scratch;
-
-  // ノードごと: Parallel の最初の子の strand
-  std::vector<uint32_t> parallel_strands;
+  // ノードごと: Parallel・独自デコレータの最初の子の strand
+  std::vector<uint32_t> child_strands;
 
   // [0] はメインの strand
   uint32_t strand_count = 0;

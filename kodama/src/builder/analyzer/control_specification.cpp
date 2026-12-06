@@ -30,9 +30,7 @@ const ControlSpecification* control_specification(std::string_view tag) {
   static const std::pair<std::string_view, ControlSpecification> table[] = {
       {"Sequence", {Kind::Sequence, nullptr, nullptr, false, 0, 0}},
       {"SequenceWithMemory", {Kind::SequenceWithMemory, nullptr, nullptr, false, 0, 0}},
-      {"ReactiveSequence", {Kind::ReactiveSequence, nullptr, nullptr, false, 0, 0}},
       {"Fallback", {Kind::Fallback, nullptr, nullptr, false, 0, 0}},
-      {"ReactiveFallback", {Kind::ReactiveFallback, nullptr, nullptr, false, 0, 0}},
       {"Parallel", {Kind::Parallel, "success_count", "failure_count", false, 0, 0}},
       {"ParallelAll", {Kind::ParallelAll, "max_failures", nullptr, false, 1, 0}},
       {"Inverter", {Kind::Inverter, nullptr, nullptr, false, 0, 0}},

@@ -33,6 +33,14 @@ std::string describe(const script::Expression& expression) {
         default: return "'" + expression.text + "'";
       }
     case Operation::Variable: return expression.text;
+    case Operation::Call: {
+      std::string out = expression.text + "(";
+      for (size_t index = 0; index < expression.arguments.size(); index++) {
+        const script::CallArgument& argument = expression.arguments[index];
+        out += (index ? ", " : "") + argument.port + ": " + (argument.is_key ? argument.text : "'" + argument.text + "'");
+      }
+      return out + ")";
+    }
     case Operation::Negate:
     case Operation::Not: return symbols[(int)expression.operation] + describe(children[0]);
     case Operation::Conditional: return "(" + describe(children[0]) + " ? " + describe(children[1]) + " : " + describe(children[2]) + ")";
@@ -40,14 +48,12 @@ std::string describe(const script::Expression& expression) {
   }
 }
 
-// 木を "Sequence(S, [x > 0])" のような文字列にする。<Condition> は [条件]、<Script> は {代入}、定数は Success / Failure
+// 木を "Sequence(S, If[(x > 0)|Success](S))" のような文字列にする。If・While は [条件|else]、<Script> は {代入}、定数は Success / Failure
 std::string describe(const ir::Node& node) {
   if (auto* action = dynamic_cast<const ir::Action*>(&node)) return action->type;
   if (auto* constant = dynamic_cast<const ir::Constant*>(&node)) return constant->status == Status::Success ? "Success" : "Failure";
 
   if (auto* script = dynamic_cast<const ir::Script*>(&node)) {
-    if (script->code->is_condition) return "[" + describe(script->code->condition) + "]";
-
     std::string out;
     for (auto& statement : script->code->statements) out += (out.empty() ? "" : "; ") + statement.variable + " = " + describe(statement.value);
     return "{" + out + "}";
@@ -55,7 +61,9 @@ std::string describe(const ir::Node& node) {
 
   if (auto* decorator = dynamic_cast<const ir::Decorator*>(&node)) {
     std::string head = kind_name(decorator->kind);
-    if (decorator->kind == Kind::Precondition) head += "[" + describe(decorator->condition->condition) + "]";
+    if (decorator->kind == Kind::If || decorator->kind == Kind::While) {
+      head += "[" + describe(decorator->condition->condition) + "|" + (decorator->second_parameter == (int32_t)Status::Success ? "Success" : "Failure") + "]";
+    }
     if (decorator->kind == Kind::CustomDecorator) head = decorator->type;
     return head + "(" + describe(*decorator->child) + ")";
   }
@@ -85,8 +93,8 @@ std::string folded(const std::string& condition) {
 int main() {
   NodeCatalog catalog;
   add_builtin_nodes(catalog);
-  catalog.add<Script>("S");
-  catalog.add<IsPositive>("IsPositive");
+  catalog.add<Script>("S", NodeCategory::Action);
+  catalog.add<IsPositive>("IsPositive", NodeCategory::Condition);
   Blackboard blackboard;
 
   // body を入口のツリー T にして解析し、最適化した木を返す。trees はほかのツリー
@@ -111,13 +119,11 @@ int main() {
   {
     check("<Sequence><S/><Sequence><S/><Sequence><S/><S/></Sequence></Sequence></Sequence>", "Sequence(S, S, S, S)");
     check("<Fallback><S/><Fallback><S/><S/></Fallback></Fallback>", "Fallback(S, S, S)");
-    check("<ReactiveSequence><S/><ReactiveSequence><S/><S/></ReactiveSequence></ReactiveSequence>", "ReactiveSequence(S, S, S)");
     check("<SequenceWithMemory><S/><SequenceWithMemory><S/><S/></SequenceWithMemory></SequenceWithMemory>", "SequenceWithMemory(S, S, S)");
 
     // 失敗したときの再開位置の扱いが違う
     check("<Sequence><S/><SequenceWithMemory><S/><S/></SequenceWithMemory></Sequence>", "Sequence(S, SequenceWithMemory(S, S))");
     check("<SequenceWithMemory><S/><Sequence><S/><S/></Sequence></SequenceWithMemory>", "SequenceWithMemory(S, Sequence(S, S))");
-    check("<Sequence><S/><ReactiveSequence><S/><S/></ReactiveSequence></Sequence>", "Sequence(S, ReactiveSequence(S, S))");
     check("<Sequence><S/><Fallback><S/><S/></Fallback></Sequence>", "Sequence(S, Fallback(S, S))");
   }
 
@@ -131,7 +137,6 @@ int main() {
   // 子が1つの制御ノード
   {
     check("<Sequence><Sequence><Fallback><S/></Fallback></Sequence></Sequence>", "S");
-    check("<ReactiveFallback><S/></ReactiveFallback>", "S");
     check("<Parallel success_count='1' failure_count='1'><S/></Parallel>", "S");
     check("<ParallelAll><S/></ParallelAll>", "S");
     check("<Parallel success_count='-1' failure_count='-1'><S/></Parallel>", "S");
@@ -158,40 +163,34 @@ int main() {
     check("<Timeout milliseconds='0'><S/></Timeout>", "Failure");
   }
 
-  // 隣り合う条件をまとめる
+  // If・While: 条件を畳み、リテラルになれば外す
   {
-    check("<Sequence><Condition if='a &gt; 0'/><Condition if='b &gt; 0'/><S/></Sequence>", "Sequence([((a > 0) && (b > 0))], S)", ab);
-    check("<Fallback><Condition if='a &gt; 0'/><Condition if='b &gt; 0'/><S/></Fallback>", "Fallback([((a > 0) || (b > 0))], S)", ab);
-    check(
-        "<ReactiveSequence><Condition if='a &gt; 0'/><Condition if='b &gt; 0'/><S/></ReactiveSequence>",
-        "ReactiveSequence([((a > 0) && (b > 0))], S)",
-        ab);
+    check("<If if='true'><S/></If>", "S");
+    check("<If if='1 &gt; 2'><S/></If>", "Success");
+    check("<If if='!(1 &lt; 2)' else='Failure'><S/></If>", "Failure");
+    check("<While if='2 * 3 == 6'><S/></While>", "S");
+    check("<While if='false'><S/></While>", "Failure");
+    check("<While if='false' else='Success'><S/></While>", "Success");
+    check("<Sequence><While if='false' else='Success'><S/></While><S/></Sequence>", "S");
+    check("<Fallback><If if='false' else='Failure'><S/></If><S/></Fallback>", "S");
 
-    // 間に葉があればまとめない
-    check(
-        "<Sequence><Condition if='a &gt; 0'/><S/><Condition if='b &gt; 0'/></Sequence>",
-        "Sequence([(a > 0)], S, [(b > 0)])",
-        ab);
+    // 条件の中の定数も畳む。Condition の呼び出しは実行時に評価するので残す
+    check("<If if='a &gt; 0 &amp;&amp; true'><S/></If>", "If[(a > 0)|Success](S)", ab);
+    check("<While if='IsPositive(x: a) &amp;&amp; 1 &lt; 2'><S/></While>", "While[IsPositive(x: a)|Failure](S)", ab);
+    check("<While if='IsPositive(x: -1) || 2 &gt; 1'><S/></While>", "S");
+    check("<If if='false &amp;&amp; IsPositive(x: a)' else='Failure'><S/></If>", "Failure", ab);
 
-    // SequenceWithMemory は失敗した条件から再開する
+    // 条件を持つノードはまとめない（隣り合っても、Inverter で包んでも）
     check(
-        "<SequenceWithMemory><Condition if='a &gt; 0'/><Condition if='b &gt; 0'/></SequenceWithMemory>",
-        "SequenceWithMemory([(a > 0)], [(b > 0)])",
+        "<Sequence><If if='a &gt; 0' else='Failure'><S/></If><If if='b &gt; 0' else='Failure'><S/></If></Sequence>",
+        "Sequence(If[(a > 0)|Failure](S), If[(b > 0)|Failure](S))",
         ab);
+    check("<Inverter><While if='a &gt; 0'><S/></While></Inverter>", "Inverter(While[(a > 0)|Failure](S))", ab);
+    check("<Inverter><Inverter><If if='a &gt; 0'><S/></If></Inverter></Inverter>", "If[(a > 0)|Success](S)", ab);
 
-    // 平坦化してから隣り合う
-    check(
-        "<Sequence><Condition if='a &gt; 0'/><Sequence><Condition if='b &gt; 0'/><S/></Sequence></Sequence>",
-        "Sequence([((a > 0) && (b > 0))], S)",
-        ab);
-  }
-
-  // デコレータを条件に含める
-  {
-    check("<Inverter><Condition if='a &gt; 0'/></Inverter>", "[!(a > 0)]", ab);
-    check("<Inverter><Inverter><Condition if='a &gt; 0'/></Inverter></Inverter>", "[(a > 0)]", ab);
-    check("<ForceSuccess><Condition if='a &gt; 0'/></ForceSuccess>", "Success", ab);
-    check("<Sequence><ForceFailure><Condition if='a &gt; 0'/></ForceFailure><S/></Sequence>", "Failure", ab);
+    // 子も最適化する
+    check("<While if='a &gt; 0'><Sequence><Inverter><Inverter><S/></Inverter></Inverter></Sequence></While>", "While[(a > 0)|Failure](S)", ab);
+    check("<If if='a &gt; 0'><AlwaysFailure/></If>", "If[(a > 0)|Success](Failure)", ab);
   }
 
   // 定数の子
@@ -200,16 +199,12 @@ int main() {
     check("<Sequence><S/><AlwaysFailure/><S/></Sequence>", "Sequence(S, Failure)");
     check("<Fallback><S/><AlwaysSuccess/><S/></Fallback>", "Fallback(S, Success)");
     check("<Fallback><AlwaysFailure/><S/></Fallback>", "S");
-    check("<Sequence><AlwaysSuccess/><Condition if='true'/></Sequence>", "Success");
+    check("<Sequence><AlwaysSuccess/><If if='true'><AlwaysSuccess/></If></Sequence>", "Success");
     check("<Inverter><AlwaysSuccess/></Inverter>", "Failure");
-    check("<ReactiveSequence><Condition if='1 &lt; 2'/><S/></ReactiveSequence>", "S");
-    check("<Condition if='1 &lt; 2'/>", "Success");
     check("<ForceFailure><Inverter><AlwaysFailure/></Inverter></ForceFailure>", "Failure");
 
-    // 止める定数の前の条件は結果を変えない
-    check("<Sequence><S/><Condition if='a &gt; 0'/><AlwaysFailure/></Sequence>", "Sequence(S, Failure)", ab);
-    check("<Fallback><Condition if='a &gt; 0'/><Condition if='b &gt; 0'/><AlwaysSuccess/></Fallback>", "Success", ab);
-    check("<SequenceWithMemory><Condition if='a &gt; 0'/><AlwaysFailure/></SequenceWithMemory>", "SequenceWithMemory([(a > 0)], Failure)", ab);
+    // 止める定数の前でも、子を持つ If は残す
+    check("<Sequence><S/><If if='a &gt; 0'><S/></If><AlwaysFailure/></Sequence>", "Sequence(S, If[(a > 0)|Success](S), Failure)", ab);
 
     // SequenceWithMemory は止める定数を再開位置として残す
     check("<SequenceWithMemory><S/><AlwaysFailure/><S/></SequenceWithMemory>", "SequenceWithMemory(S, Failure)");
@@ -222,7 +217,7 @@ int main() {
   {
     NodeCatalog overridden;
     add_builtin_nodes(overridden);
-    overridden.add<Script>("AlwaysSuccess");
+    overridden.add<Script>("AlwaysSuccess", NodeCategory::Action);
 
     std::string xml = "<Kodama><Tree id='T'><Sequence><AlwaysSuccess/><AlwaysFailure/></Sequence></Tree></Kodama>";
     ir::Tree tree = Analyzer(overridden, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
@@ -234,22 +229,28 @@ int main() {
   {
     const std::string step =
         "<Tree id='Step'><Variable name='enabled' type='bool'/>"
-        "<Precondition if='enabled'><S/></Precondition></Tree>";
+        "<If if='enabled' else='Failure'><S/></If></Tree>";
 
     check("<SubTree id='Step' enabled='true'/>", "S", "", step);
     check("<SubTree id='Step' enabled='false'/>", "Failure", "", step);
     check("<Sequence><SubTree id='Step' enabled='false'/><S/></Sequence>", "Failure", "", step);
-    check("<SubTree id='Step' enabled='{on}'/>", "Precondition[on](S)", "<Variable name='on' type='bool'/>", step);
+    check("<SubTree id='Step' enabled='{on}'/>", "If[on|Failure](S)", "<Variable name='on' type='bool'/>", step);
 
     const std::string otherwise =
         "<Tree id='Step'><Variable name='enabled' type='bool'/>"
-        "<Precondition if='enabled' else='Success'><S/></Precondition></Tree>";
+        "<While if='enabled' else='Success'><S/></While></Tree>";
     check("<SubTree id='Step' enabled='false'/>", "Success", "", otherwise);
 
     const std::string limit =
         "<Tree id='Step'><Variable name='x' type='int'/><Variable name='limit' type='int'/>"
-        "<Sequence><Condition if='x &lt; limit * 2'/><S/></Sequence></Tree>";
-    check("<SubTree id='Step' x='{x}' limit='3'/>", "Sequence([(x < 6)], S)", "<Variable name='x' type='int'/>", limit);
+        "<While if='x &lt; limit * 2'><S/></While></Tree>";
+    check("<SubTree id='Step' x='{x}' limit='3'/>", "While[(x < 6)|Failure](S)", "<Variable name='x' type='int'/>", limit);
+
+    // Condition の呼び出しの引数にも、リテラルとキーがそのまま渡る
+    const std::string guard = "<Tree id='Guard'><If if='IsPositive(x: level)'><S/></If></Tree>";
+    check("<SubTree id='Guard' level='3'/>", "If[IsPositive(x: '3')|Success](S)", "", guard);
+    check("<SubTree id='Guard' level='{k}'/>", "If[IsPositive(x: k)|Success](S)", "", guard);
+    check("<SubTree id='Guard'/>", "If[IsPositive(x: Guard#1/level)|Success](S)", "", guard);
   }
 
   // IfElse: 条件がリテラルになれば、選ばれる子だけを残す
@@ -263,9 +264,9 @@ int main() {
 
     check("<IfElse if='true'><Sequence><S/></Sequence><S/></IfElse>", "S");
 
-    // If は偽なら子を飛ばす（else='Success' の Precondition）
+    // If は偽なら子を飛ばす（else の既定は Success）
     check("<Sequence><If if='1 &gt; 2'><S/></If><S/></Sequence>", "S");
-    check("<If if='on'><S/></If>", "Precondition[on](S)", "<Variable name='on' type='bool'/>");
+    check("<If if='on'><S/></If>", "If[on|Success](S)", "<Variable name='on' type='bool'/>");
   }
 
   // Switch: 定数の case を畳む
@@ -290,15 +291,15 @@ int main() {
         ab);
   }
 
-  // docs/optimazation.md の例
+  // いくつもの書き換えが重なる例
   check(
-      "<Sequence><Condition if='battery &gt; 0.2'/>"
-      "<Sequence><Condition if='!docked'/><SubTree id='Move' enabled='true'/><SubTree id='Move' enabled='false'/></Sequence>"
-      "</Sequence>",
-      "Sequence([((battery > 0.2f) && !docked)], S, Failure)",
+      "<While if='battery &gt; 0.2 &amp;&amp; true'>"
+      "<Sequence><If if='!docked' else='Failure'><Sequence><SubTree id='Move' enabled='true'/><SubTree id='Move' enabled='false'/></Sequence></If></Sequence>"
+      "</While>",
+      "While[(battery > 0.2f)|Failure](If[!docked|Failure](Sequence(S, Failure)))",
       "<Variable name='battery' type='float'/><Variable name='docked' type='bool'/>",
       "<Tree id='Move'><Variable name='enabled' type='bool'/>"
-      "<Sequence><Precondition if='enabled'><Inverter><Inverter><S/></Inverter></Inverter></Precondition></Sequence></Tree>");
+      "<Sequence><If if='enabled' else='Failure'><Inverter><Inverter><S/></Inverter></Inverter></If></Sequence></Tree>");
 
   // <Script> の右辺も畳む
   check("<Script code='a := 2 * 3 + 1; b := a + (4 / 0)'/>", "{a = 7; b = (a + 0)}", ab);
@@ -342,17 +343,18 @@ int main() {
   {
     const std::string xml =
         "<Kodama><Tree id='T'><Variable name='a' type='int' initial_value='1'/>"
-        "<Sequence><Inverter><Inverter><IsPositive x='{a}'/></Inverter></Inverter>"
+        "<Sequence><Inverter><Inverter><While if='IsPositive(x: a) &amp;&amp; true' else='Success'><S/></While></Inverter></Inverter>"
         "<Script code='a += 2 * 3'/><IfElse if='a &gt; 0'><S/><AlwaysFailure/></IfElse></Sequence></Tree></Kodama>";
 
     TreeBuilder builder;
     builder.register_node<Script>("S");
-    builder.register_node<IsPositive>("IsPositive");
+    builder.register_condition<IsPositive>("IsPositive");
 
     const std::string optimized = builder.dump_ir(xml, "T", nullptr, "t.xml");
     CHECK(has(optimized, "a: int = \"1\""));
     CHECK(has(optimized, "Sequence  \"Sequence\"  (t.xml:1:"));
-    CHECK(has(optimized, "    Action IsPositive x={a}"));
+    CHECK(has(optimized, "    While [IsPositive(x: a)] else=Success"));
+    CHECK(has(optimized, "\n      Action S  \"S\""));
     CHECK(has(optimized, "Script { a += 6 }"));
     CHECK(has(optimized, "then [a > 0]: Action S"));
     CHECK(has(optimized, "else: Constant Failure"));
@@ -362,6 +364,7 @@ int main() {
     builder.set_optimization(false);
     const std::string original = builder.dump_ir(xml, "T", nullptr, "t.xml");
     CHECK(has(original, "      Inverter"));
+    CHECK(has(original, "[IsPositive(x: a) && true] else=Success"));
     CHECK(has(original, "Script { a += 2 * 3 }"));
     CHECK(has(original, "else: Action AlwaysFailure"));
   }

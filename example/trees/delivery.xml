@@ -6,24 +6,20 @@
     <Variable name="holding" type="bool" initial_value="false"/>
     <Variable name="delivered" type="int" initial_value="0"/>
 
-    <ReactiveFallback>
-      <!-- 充電が済んだら Failure にして、続けて配達へ進む -->
-      <ForceFailure>
+    <Fallback>
+      <!-- 電池が減ったら配達を止めて充電に向かう。充電は終わるまで続ける -->
+      <While if="!IsBatteryLow(battery: battery, threshold: 0.3)">
         <Sequence>
-          <IsBatteryLow battery="{battery}" threshold="0.3"/>
-          <SubTree id="Recharge" battery="{battery}"/>
+          <!-- 運んでいる途中で充電に割り込まれたら、拾い直さない -->
+          <If if="!holding">
+            <SubTree id="PickUp" item_visible="{item_visible}" holding="{holding}"/>
+          </If>
+          <MoveTo goal="shelf" duration_milliseconds="400"/>
+          <Script code="holding := false; delivered += 1"/>
         </Sequence>
-      </ForceFailure>
-      <Sequence>
-        <!-- 運んでいる途中で充電に割り込まれたら、拾い直さない -->
-        <Fallback>
-          <Condition if="holding"/>
-          <SubTree id="PickUp" item_visible="{item_visible}" holding="{holding}"/>
-        </Fallback>
-        <MoveTo goal="shelf" duration_milliseconds="400"/>
-        <Script code="holding := false; delivered += 1"/>
-      </Sequence>
-    </ReactiveFallback>
+      </While>
+      <SubTree id="Recharge" battery="{battery}"/>
+    </Fallback>
   </Tree>
 
   <Tree id="PickUp">

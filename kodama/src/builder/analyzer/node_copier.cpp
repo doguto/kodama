@@ -81,6 +81,16 @@ std::shared_ptr<script::Code> NodeCopier::copy_code(const std::shared_ptr<script
 
 void NodeCopier::rename(script::Expression& expression) const {
   for (auto& child : expression.children) rename(child);
+
+  // Condition の呼び出しの引数は、ポートと同じく付け替える
+  for (auto& argument : expression.arguments) {
+    if (!argument.is_key) continue;
+
+    std::string resolved = resolve_(argument.text);
+    argument.is_key = is_key(resolved);
+    argument.text = argument.is_key ? strip_braces(resolved) : resolved;
+  }
+
   if (expression.operation != script::Operation::Variable) return;
 
   std::string resolved = resolve_(expression.text);

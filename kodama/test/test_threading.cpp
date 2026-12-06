@@ -11,7 +11,9 @@ int main() {
     Fixture fixture;
     TestTree tree(fixture);
     tree.blackboard().set("x", 0);
-    tree.leaf("IsPositive", { { "x", "{x}" } });
+    tree.begin("If", { { "if", "IsPositive(x: x)" }, { "else", "Failure" } });
+      tree.leaf("AlwaysSuccess");
+    tree.end();
     tree.finalize();
 
     CHECK(tree.tick() == Status::Failure);

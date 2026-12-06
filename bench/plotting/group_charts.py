@@ -78,16 +78,16 @@ def panels(title: str, subtitle: str, cases, destination: str) -> None:
 
 # サイズのあるケース: (group, label) -> (タイトル, サブタイトル)。charts/<group>_<label>.svg にサイズごとのパネルを並べる
 SIZED_TITLES = {
-    ("traverse", "Wide"): ("Sequence with N Noop leaves", "1 tick, per N"),
+    ("traverse", "Wide"): ("Sequence with N Noop leaves", "1 tick, per N (kodama ticks one action per tick; BT.CPP ticks all N)"),
     ("traverse", "Deep"): ("Nested Sequences of depth N, Noop leaf", "1 tick, per depth"),
     ("resume", "Deep"): ("Nested Sequences of depth N, leaf keeps Running", "1 tick in steady state, per depth"),
-    ("guard", "Sequence"): ("Sequence: N conditions, then a Running action", "1 tick in steady state, per N"),
+    ("guard", "Sequence"): ("Sequence (BT.CPP) / If (kodama): N conditions, then a Running action", "1 tick in steady state, per N"),
     ("guard", "ReactivePure"): (
-        "ReactiveSequence: N pure conditions, then a Running action",
+        "ReactiveSequence (BT.CPP) / While (kodama): N conditions, then a Running action",
         "inputs unchanged; 1 tick, per N",
     ),
     ("guard", "ReactiveImpure"): (
-        "ReactiveSequence: N impure conditions, then a Running action",
+        "ReactiveSequence (BT.CPP) / While (kodama): N conditions, then a Running action",
         "re-evaluated every tick; 1 tick, per N",
     ),
 }
@@ -97,7 +97,7 @@ UNSIZED_TITLES = {
     "traverse": ("Single leaf", "1 tick of a one-node tree"),
     "port": ("Ports", "1 tick of a one-node tree"),
     "lifecycle": (
-        "Leaf lifecycle",
+        "Action lifecycle",
         "StartAndSucceed: enter and finish every tick / Halt: interrupted every other tick",
     ),
     "decorator": ("Decorators", "1 tick, around Noop"),

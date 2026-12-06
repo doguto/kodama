@@ -45,7 +45,7 @@ int main() {
   World robot_world;
 
   TreeBuilder builder;
-  builder.register_node<IsBatteryLow>("IsBatteryLow");
+  builder.register_condition<IsBatteryLow>("IsBatteryLow");
   builder.register_node<MoveTo>("MoveTo");
   builder.register_node<WaitForItem>("WaitForItem");
   builder.register_node<Grasp>("Grasp", std::ref(robot_world));

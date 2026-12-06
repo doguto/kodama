@@ -3,19 +3,18 @@
 #include <chrono>
 
 #include "kodama/blackboard/port.hpp"
+#include "kodama/node/action.hpp"
 
 namespace kodama {
 
 namespace {
 
 template <Status S>
-struct Always final : Leaf {
-  Always() { pure = true; }
-
+struct Always final : Action {
   Status tick(Context&) override { return S; }
 };
 
-struct Sleep final : Leaf {
+struct Sleep final : Action {
   In<int> milliseconds{this, "milliseconds"};
   Clock::time_point until{};
 
@@ -27,12 +26,12 @@ struct Sleep final : Leaf {
 }  // namespace
 
 void add_builtin_nodes(NodeCatalog& catalog) {
-  catalog.add<Always<Status::Success>>("AlwaysSuccess");
-  catalog.add<Always<Status::Failure>>("AlwaysFailure");
+  catalog.add<Always<Status::Success>>("AlwaysSuccess", NodeCategory::Action);
+  catalog.add<Always<Status::Failure>>("AlwaysFailure", NodeCategory::Action);
   catalog.mark_constant("AlwaysSuccess", Status::Success);
   catalog.mark_constant("AlwaysFailure", Status::Failure);
-  catalog.add<Sleep>("Sleep");
-  catalog.add<Sleep>("Wait");
+  catalog.add<Sleep>("Sleep", NodeCategory::Action);
+  catalog.add<Sleep>("Wait", NodeCategory::Action);
 }
 
 }  // namespace kodama

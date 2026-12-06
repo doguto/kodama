@@ -72,8 +72,8 @@ struct Collector {
   inline static Collector* current = nullptr;
 };
 
-// 振る舞いをテストごとに behavior / on_halt で設定するリーフ
-struct Script : Leaf {
+// 振る舞いをテストごとに behavior / on_halt で設定する Action
+struct Script : Action {
   std::function<Status()> behavior = [] { return Status::Success; };
   std::function<void()> on_halt;
 
@@ -102,19 +102,18 @@ struct Script : Leaf {
   }
 };
 
-// pure な条件: x > 0
-struct IsPositive : Leaf {
+// 条件: x > 0。式の中で IsPositive(x: key) と呼ぶ
+struct IsPositive : Condition {
   In<int> value{this, "x"};
   int evaluations = 0;
 
   IsPositive() {
-    pure = true;
     if (Collector::current) Collector::current->conditions.push_back(this);
   }
 
-  Status tick(Context&) override {
+  bool evaluate(Context&) override {
     evaluations++;
-    return *value > 0 ? Status::Success : Status::Failure;
+    return *value > 0;
   }
 };
 
@@ -127,7 +126,7 @@ struct Fixture : Collector {
   Fixture() {
     builder.set_optimization(optimization);
     builder.register_node<Script>("S");
-    builder.register_node<IsPositive>("IsPositive");
+    builder.register_condition<IsPositive>("IsPositive");
   }
 
   // <Kodama><Tree> で包んで作る
@@ -187,6 +186,14 @@ struct TestTree {
     }
 
     xml_ += "<" + tag + attributes + ">";
+    open_.push_back(tag);
+  }
+
+  // If・While など、属性を文字列で書く要素
+  void begin(const std::string& tag, Attributes attributes) {
+    xml_ += "<" + tag;
+    for (auto& [name, value] : attributes) xml_ += " " + name + "=\"" + escape(value) + "\"";
+    xml_ += ">";
     open_.push_back(tag);
   }
 
