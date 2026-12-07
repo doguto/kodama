@@ -8,7 +8,6 @@
 
 namespace kodama::builder {
 
-using script::Code;
 using script::Expression;
 using script::Operation;
 using script::Type;
@@ -261,13 +260,9 @@ bool ScriptFoldOptimizer::optimize(Expression& expression) const {
   return changed;
 }
 
-bool ScriptFoldOptimizer::optimize(std::shared_ptr<Code>& code) const {
-  // ほかのノードと共有していれば、書き換える前に複製する
-  if (code.use_count() != 1) code = std::make_shared<Code>(*code);
-
+bool ScriptFoldOptimizer::optimize(std::vector<script::Statement>& statements) const {
   bool changed = false;
-  if (code->is_condition) changed |= optimize(code->condition);
-  for (auto& statement : code->statements) {
+  for (auto& statement : statements) {
     changed |= optimize(statement.value);
   }
 

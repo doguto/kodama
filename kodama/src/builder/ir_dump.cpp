@@ -143,8 +143,8 @@ class Dumper {
 
     if (auto* script = as<Script>(node)) {
       std::string out = "Script {";
-      for (size_t index = 0; index < script->code->statements.size(); index++) {
-        auto& statement = script->code->statements[index];
+      for (size_t index = 0; index < script->statements.size(); index++) {
+        auto& statement = script->statements[index];
         out += (index ? "; " : " ") + statement.variable + " " + assign_symbol(statement.operation) + " " +
                expression_text(statement.value, true);
       }
@@ -159,10 +159,10 @@ class Dumper {
         case Kind::Timeout:
         case Kind::Delay: return out + " milliseconds=" + std::to_string(decorator->parameter);
         case Kind::If:
-          return out + " [" + expression_text(decorator->condition->condition, true) + "] else=" +
+          return out + " [" + expression_text(*decorator->condition, true) + "] else=" +
                  status_name(static_cast<Status>(decorator->second_parameter));
         case Kind::While:
-          return out + " [" + expression_text(decorator->condition->condition, true) + "] loop_count=" + std::to_string(decorator->parameter) +
+          return out + " [" + expression_text(*decorator->condition, true) + "] loop_count=" + std::to_string(decorator->parameter) +
                  " else=" + status_name(static_cast<Status>(decorator->second_parameter));
         case Kind::CustomDecorator: return out + " " + decorator->type + ports_text(decorator->ports);
         default: return out;
@@ -181,10 +181,10 @@ class Dumper {
 
   static std::string child_label(const Control& control, size_t index) {
     if (control.kind == Kind::IfElse) {
-      return index == 0 ? "then [" + expression_text(control.cases[0]->condition, true) + "]" : "else";
+      return index == 0 ? "then [" + expression_text(*control.cases[0], true) + "]" : "else";
     }
     if (control.kind == Kind::Switch) {
-      return index < control.cases.size() ? "case [" + expression_text(control.cases[index]->condition, true) + "]" : "default";
+      return index < control.cases.size() ? "case [" + expression_text(*control.cases[index], true) + "]" : "default";
     }
     return "";
   }

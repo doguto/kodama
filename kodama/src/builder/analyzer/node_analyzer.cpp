@@ -17,7 +17,7 @@ namespace kodama::builder {
 
 using xml::Element;
 
-std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) {
+std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const Element& element) const {
   if (element.name == "SubTree") return SubTreeAnalyzer(context_).analyze(element);
 
   if (const ControlSpecification* specification = control_specification(element.name)) {

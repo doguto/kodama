@@ -12,8 +12,8 @@ class ScriptFoldOptimizer {
  public:
   bool optimize(script::Expression& expression) const;
 
-  // 条件と、代入の右辺を畳む。ほかのノードと共有していれば複製してから畳む
-  bool optimize(std::shared_ptr<script::Code>& code) const;
+  // 代入の右辺を畳む
+  bool optimize(std::vector<script::Statement>& statements) const;
 };
 
 // リテラルの bool なら、その値を指す

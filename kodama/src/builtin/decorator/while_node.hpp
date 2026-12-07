@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "kodama/detail/runtime/checkpoint_node.hpp"
-#include "script/compiler.hpp"
+#include "script/evaluation.hpp"
 
 namespace kodama::builtin {
 

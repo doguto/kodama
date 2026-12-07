@@ -14,11 +14,10 @@ classDiagram
   Node <|-- Control
   Decorator *-- Node : child
   Control *-- "1..*" Node : children
-  Script *-- Code : code
-  Decorator *-- "0..1" Code : condition
-  Control *-- "*" Code : cases
-  Code *-- "*" Statement
-  Code *-- Expression
+  Script *-- "1..*" Statement : statements
+  Decorator *-- "0..1" Expression : condition
+  Control *-- "*" Expression : cases
+  Statement *-- Expression : value
 ```
 
 ## ir::Tree
@@ -37,7 +36,7 @@ classDiagram
 
 ### SubTree の展開
 
-`<SubTree>` に当たるノードはない。Analyzer が呼び出し先の `root` を複製し、名前を付け替えて埋め込む（`SubTreeAnalyzer`・`NodeCopier`）。
+`<SubTree>` に当たるノードはない。Analyzer が呼び出し先の `root` を複製し、名前を付け替えて埋め込む（`SubTreeAnalyzer`・`NodeRemapper`）。
 
 ```xml
 <Tree id="Main">
@@ -106,21 +105,21 @@ Condition（`register_condition` で登録した種別）は IR のノードに�
 - ポートは `Argument` の並び。`{key}` は `Form::Key`、それ以外は `Form::Literal`。Analyzer が分解するので、後の段階では文字列を調べない
 - ノードのクラスはどれも `final`。種類ごとの処理は `Visitor`（Generator の平坦化）か `ir::as<T>(node)`（Optimizer）で書く
 
-## script::Code
+## スクリプト（script::Statement・script::Expression）
 
-属性値に書いたスクリプトを構文解析した結果。属性値 1 つに `Code` が 1 つ。
+属性値に書いたスクリプトを構文解析した結果。条件は式 1 つ、`<Script>` は代入文の列として持つ。
 
-| 持つノード | 元の属性 | `is_condition` | 中身 |
+| 持つノード | 元の属性 | メンバ | 中身 |
 | --- | --- | --- | --- |
-| `Script` | `code` | false | `statements`：代入文の列（`a := 1; b += a`） |
-| `Decorator`（If・While） | `if` | true | `condition`：条件式 |
-| `Control`（IfElse） | `if` | true | `cases[0]`：条件式 |
-| `Control`（Switch） | `variable`・`case_N` | true | `condition`：`variable == case_N`。Analyzer が組み立てる |
+| `Script` | `code` | `statements` | 代入文の列（`a := 1; b += a`） |
+| `Decorator`（If・While） | `if` | `condition` | 条件式。ほかの種類では `nullptr` |
+| `Control`（IfElse） | `if` | `cases[0]` | 条件式 |
+| `Control`（Switch） | `variable`・`case_N` | `cases[N - 1]` | `variable == case_N`。Analyzer が組み立てる |
 
 - `Statement` は `variable`（書き込むキー）・`operation`（`:=`・`+=` など）・`value`（式）
 - `Expression` は `operation`（`Literal`・`Variable`・演算子・`Call`）と `children` の木。`Variable` の `text` は Blackboard のキー
 - `Call` は登録された Condition の呼び出しで、`text` が種別名、`arguments` が引数の並び（`CallArgument`：`port`・キーか `is_key`・キー名かリテラルの `text`）。型は bool
-- Generator は `Code` を 1 つずつコンパイルする（条件は `script::compile_condition`、スクリプトは `script::compile_script`）。`Call` は、そのたびに Condition を生成してポートをスロットにつなぎ、式の木の葉にする
+- Generator は条件式と代入文の列を 1 つずつコンパイルする（条件は `script::compile_condition`、スクリプトは `script::compile_script`）。`Call` は、そのたびに Condition を生成してポートをスロットにつなぎ、式の木の葉にする
 
 ## Generator での対応
 

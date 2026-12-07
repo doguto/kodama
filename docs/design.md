@@ -108,9 +108,11 @@ flowchart BT
 | `src/builder/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み）と、スロットの配置。詳細は [optimization.md](optimization.md) |
 | `src/builder/generator/` | 平坦化（`flat_tree.hpp`）、スロットの確保、種類ごとの実行時ノードの生成とポートの接続、スクリプトのコンパイル |
 | `src/script/ast.hpp` | 式言語の AST（位置付き）と型 |
-| `src/script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
+| `src/script/lexer.hpp` | 字句解析。XML 属性の中の位置までエラーに出す |
+| `src/script/parser.hpp` | 構文解析 |
 | `src/script/check.hpp` | 意味解析：代入からの型推論と型検査 |
-| `src/script/compiler.hpp` | 型の決まった式の木へのコンパイル（`compile_condition`・`compile_script`）と評価 |
+| `src/script/evaluation.hpp` | 型の決まった式の木（評価）のインターフェース。実行時のノードはこれだけを使う |
+| `src/script/compiler.hpp` | 型の決まった式の木へのコンパイル（`compile_condition`・`compile_script`） |
 | `src/script/slot_kind.hpp` | スクリプトから使えるスロットの C++ 型 `SlotKind` |
 
 ### 定義とインスタンス

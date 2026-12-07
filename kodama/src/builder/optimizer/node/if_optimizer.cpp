@@ -8,9 +8,9 @@ namespace kodama::builder {
 
 std::unique_ptr<ir::Node> IfOptimizer::optimize(std::unique_ptr<ir::Decorator> node) const {
   node->child = NodeOptimizer(catalog_).optimize(std::move(node->child));
-  ScriptFoldOptimizer().optimize(node->condition);
+  ScriptFoldOptimizer().optimize(*node->condition);
 
-  const bool* value = literal_boolean(node->condition->condition);
+  const bool* value = literal_boolean(*node->condition);
   if (!value) return node;
   if (!*value) return replace_with_constant_node(static_cast<Status>(node->second_parameter), *node);
   if (node->kind == Kind::If || node->parameter == 1) return std::move(node->child);

@@ -10,9 +10,8 @@
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element) {
-
-  // SwitchN の N（case の数）。Switch なら決めない
+std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element) const {
+  // SwitchN の case 数. Switch なら決めない
   static const std::regex switch_pattern("Switch([0-9]*)");
   std::smatch match;
   if (!std::regex_match(element.name, match, switch_pattern)) fail(element, "unknown element <" + element.name + ">");
@@ -24,8 +23,7 @@ std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element) {
     if (error_code != std::errc() || expect < 1) fail(element, "unknown element <" + element.name + ">");
   }
 
-  const std::string* variable = element.get_attribute_value("variable");
-  if (!variable) fail(element, "<" + element.name + "> requires 'variable'");
+  const std::string& variable = require_attribute(element, "variable");
 
   std::vector<const std::string*> cases;
   for (int case_number = 1;; case_number++) {
@@ -56,7 +54,7 @@ std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element) {
   out->kind = Kind::Switch;
   out->parameter = (int32_t)cases.size();
 
-  for (auto* case_value : cases) out->cases.push_back(ScriptBuilder(context_).case_condition(*variable, *case_value, element.location));
+  for (auto* case_value : cases) out->cases.push_back(ScriptBuilder(context_).build_case_condition(variable, *case_value, element.location));
   for (auto& child : element.children) out->children.push_back(NodeAnalyzer(context_).analyze(child));
   return out;
 }

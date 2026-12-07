@@ -50,7 +50,7 @@ class Script final : public Node {
  public:
   void accept(Visitor& visitor) override;
 
-  std::shared_ptr<script::Code> code;
+  std::vector<script::Statement> statements;
 };
 
 // いつも status を返す、副作用のない葉。Optimizer だけが作り、定数はこの形だけで表す
@@ -71,8 +71,8 @@ class Decorator final : public Node {
   // If・While は条件が偽のときの Status
   int32_t second_parameter = 0;
 
-  // If・While
-  std::shared_ptr<script::Code> condition;
+  // If・While の条件。ほかの種類では nullptr
+  std::unique_ptr<script::Expression> condition;
 
   // 独自デコレータ（Kind::CustomDecorator）
   std::string type;
@@ -93,7 +93,7 @@ class Control final : public Node {
 
   // Switch は case ごとの条件で、children は case ごと + default。
   // IfElse は if の条件 1 つで、children は真のとき + 偽のとき
-  std::vector<std::shared_ptr<script::Code>> cases;
+  std::vector<std::unique_ptr<script::Expression>> cases;
 
   std::vector<std::unique_ptr<Node>> children;
 };

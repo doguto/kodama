@@ -13,11 +13,14 @@ class ScriptBuilder {
  public:
   explicit ScriptBuilder(TreeContext& context) : context_(context) {}
 
-  // <Script code> / <If if> / <While if> / <IfElse if> の属性 key を読む
-  std::shared_ptr<script::Code> code(const xml::Element& element, const char* key, bool condition);
+  // <If> / <While> / <IfElse> の属性 if を、条件式 1 つとして読む
+  std::unique_ptr<script::Expression> build_condition(const xml::Element& element);
+
+  // <Script> の属性 code を、文の並びとして読む。置き場所が決まってから呼び出し元が usage.scripts に登録する
+  std::vector<script::Statement> build_script(const xml::Element& element);
 
   // Switch の1つの case の条件 `variable == case_value`
-  std::shared_ptr<script::Code> case_condition(const std::string& variable, const std::string& case_value, const Location& location);
+  std::unique_ptr<script::Expression> build_case_condition(const std::string& variable, const std::string& case_value, const Location& location) const;
 
  private:
   // ツリーの中身では '@' を使えない。Condition の呼び出しは、引数をポートとして検査する

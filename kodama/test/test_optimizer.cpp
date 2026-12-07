@@ -55,14 +55,14 @@ std::string describe(const ir::Node& node) {
 
   if (auto* script = dynamic_cast<const ir::Script*>(&node)) {
     std::string out;
-    for (auto& statement : script->code->statements) out += (out.empty() ? "" : "; ") + statement.variable + " = " + describe(statement.value);
+    for (auto& statement : script->statements) out += (out.empty() ? "" : "; ") + statement.variable + " = " + describe(statement.value);
     return "{" + out + "}";
   }
 
   if (auto* decorator = dynamic_cast<const ir::Decorator*>(&node)) {
     std::string head = kind_name(decorator->kind);
     if (decorator->kind == Kind::If || decorator->kind == Kind::While) {
-      head += "[" + describe(decorator->condition->condition) + "|" + (decorator->second_parameter == (int32_t)Status::Success ? "Success" : "Failure") + "]";
+      head += "[" + describe(*decorator->condition) + "|" + (decorator->second_parameter == (int32_t)Status::Success ? "Success" : "Failure") + "]";
     }
     if (decorator->kind == Kind::CustomDecorator) head = decorator->type;
     return head + "(" + describe(*decorator->child) + ")";
@@ -73,7 +73,7 @@ std::string describe(const ir::Node& node) {
 
   if (!control.cases.empty()) {
     head += "[";
-    for (size_t index = 0; index < control.cases.size(); index++) head += (index ? ", " : "") + describe(control.cases[index]->condition);
+    for (size_t index = 0; index < control.cases.size(); index++) head += (index ? ", " : "") + describe(*control.cases[index]);
     head += "]";
   }
 
@@ -83,9 +83,9 @@ std::string describe(const ir::Node& node) {
 }
 
 std::string folded(const std::string& condition) {
-  auto code = script::parse_condition(condition, "t");
-  builder::ScriptFoldOptimizer().optimize(code);
-  return describe(code->condition);
+  auto expression = script::parse_condition(condition, "t");
+  builder::ScriptFoldOptimizer().optimize(expression);
+  return describe(expression);
 }
 
 }  // namespace

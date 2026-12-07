@@ -26,7 +26,7 @@ add_library(kodama
   src/builder/analyzer/node/subtree_analyzer.cpp
   src/builder/analyzer/node/switch_analyzer.cpp
   src/builder/analyzer/node_analyzer.cpp
-  src/builder/analyzer/node_copier.cpp
+  src/builder/analyzer/node_remapper.cpp
   src/builder/analyzer/scope.cpp
   src/builder/analyzer/script_builder.cpp
   src/builder/analyzer/script_literal.cpp
@@ -37,6 +37,7 @@ add_library(kodama
   src/builder/generator/flat_tree.cpp
   src/builder/generator/generator.cpp
   src/builder/helper/key_notation_helper.cpp
+  src/builder/helper/location_helper.cpp
   src/builder/ir.cpp
   src/builder/ir_dump.cpp
   src/builder/kind.cpp
@@ -84,8 +85,10 @@ add_library(kodama
   src/runtime/strand.cpp
   src/runtime/tree.cpp
   src/runtime/waker.cpp
+  src/script/ast.cpp
   src/script/check.cpp
   src/script/compiler.cpp
+  src/script/lexer.cpp
   src/script/parser.cpp
   src/script/slot_kind.cpp
 )

@@ -3,6 +3,7 @@
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/script_literal.hpp"
 #include "builder/helper/key_notation_helper.hpp"
+#include "builder/helper/location_helper.hpp"
 #include "builder/type_name.hpp"
 #include "script/parser.hpp"
 
@@ -10,44 +11,40 @@ namespace kodama::builder {
 
 using xml::Element;
 
-namespace {
+std::unique_ptr<script::Expression> ScriptBuilder::build_condition(const Element& element) {
+  auto condition = std::make_unique<script::Expression>(
+    script::parse_condition(require_attribute(element, "if"),
+      file_name_of(element.location),
+      attribute_positions(element, "if"))
+  );
+  check_expression(*condition);
 
-std::string file_of(const Location& location) { return location.file ? *location.file : std::string(); }
-
-std::vector<Location> locations(const Element& element, std::string_view key) {
-  if (auto* positions = element.positions_of(key)) return *positions;
-  return {};
+  context_.usage.conditions.push_back(condition.get());
+  return condition;
 }
 
-}  // namespace
+std::vector<script::Statement> ScriptBuilder::build_script(const Element& element) {
+  auto statements = script::parse_statements(
+    require_attribute(element, "code"),
+    file_name_of(element.location),
+    attribute_positions(element, "code")
+  );
 
-std::shared_ptr<script::Code> ScriptBuilder::code(const Element& element, const char* key, bool condition) {
-  const std::string* source = element.get_attribute_value(key);
-  if (!source) fail(element, "<" + element.name + "> requires '" + key + "'");
-
-  auto code = condition ? script::parse_condition(*source, file_of(element.location), locations(element, key))
-                        : script::parse_script(*source, file_of(element.location), locations(element, key));
-
-  if (condition) check_expression(code->condition);
-
-  for (auto& statement : code->statements) {
+  for (auto& statement : statements) {
     if (is_root_key(statement.variable)) fail(statement.location, at_message);
 
     check_expression(statement.value);
     context_.usage.written.insert(statement.variable);
   }
 
-  context_.usage.codes.push_back(code.get());
-  return code;
+  return statements;
 }
 
-std::shared_ptr<script::Code> ScriptBuilder::case_condition(const std::string& variable, const std::string& case_value, const Location& location) {
-  auto code = std::make_shared<script::Code>();
-  code->file = file_of(location);
-  code->is_condition = true;
-  code->condition.operation = script::Operation::Equal;
-  code->condition.location = location;
-  code->condition.children.push_back(operand(variable, location));
+std::unique_ptr<script::Expression> ScriptBuilder::build_case_condition(const std::string& variable, const std::string& case_value, const Location& location) const {
+  auto condition = std::make_unique<script::Expression>();
+  condition->operation = script::Operation::Equal;
+  condition->location = location;
+  condition->children.push_back(operand(variable, location));
 
   // BT.CPP と同じく "1" を string とも int とも比べられるよう、変数の型に合わせて読む
   script::Expression case_expression = operand(case_value, location);
@@ -57,9 +54,9 @@ std::shared_ptr<script::Code> ScriptBuilder::case_condition(const std::string& v
     case_expression.text = case_value;
   }
 
-  code->condition.children.push_back(std::move(case_expression));
-  context_.usage.codes.push_back(code.get());
-  return code;
+  condition->children.push_back(std::move(case_expression));
+  context_.usage.conditions.push_back(condition.get());
+  return condition;
 }
 
 void ScriptBuilder::check_expression(const script::Expression& expression) {

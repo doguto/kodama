@@ -12,9 +12,9 @@ std::unique_ptr<ir::Node> SwitchOptimizer::optimize(std::unique_ptr<ir::Control>
   auto& children = node->children;
 
   for (size_t index = 0; index < cases.size();) {
-    ScriptFoldOptimizer().optimize(cases[index]);
+    ScriptFoldOptimizer().optimize(*cases[index]);
 
-    const bool* value = literal_boolean(cases[index]->condition);
+    const bool* value = literal_boolean(*cases[index]);
     if (!value) {
       index++;
       continue;

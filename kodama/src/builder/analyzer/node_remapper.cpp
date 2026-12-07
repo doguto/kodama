@@ -1,4 +1,4 @@
-#include "builder/analyzer/node_copier.hpp"
+#include "builder/analyzer/node_remapper.hpp"
 
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/key_type.hpp"
@@ -7,7 +7,7 @@
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> NodeCopier::copy(const ir::Node& node) const {
+std::unique_ptr<ir::Node> NodeRemapper::remap(const ir::Node& node) const {
   if (auto* action = dynamic_cast<const ir::Action*>(&node)) {
     auto out = std::make_unique<ir::Action>();
     copy_base(node, *out);
@@ -19,7 +19,7 @@ std::unique_ptr<ir::Node> NodeCopier::copy(const ir::Node& node) const {
   if (auto* script = dynamic_cast<const ir::Script*>(&node)) {
     auto out = std::make_unique<ir::Script>();
     copy_base(node, *out);
-    out->code = copy_code(script->code);
+    out->statements = copy_statements(script->statements);
     return out;
   }
 
@@ -29,10 +29,10 @@ std::unique_ptr<ir::Node> NodeCopier::copy(const ir::Node& node) const {
     out->kind = decorator->kind;
     out->parameter = decorator->parameter;
     out->second_parameter = decorator->second_parameter;
-    if (decorator->condition) out->condition = copy_code(decorator->condition);
+    if (decorator->condition) out->condition = copy_condition(*decorator->condition);
     out->type = decorator->type;
     out->ports = copy_ports(decorator->ports);
-    out->child = copy(*decorator->child);
+    out->child = remap(*decorator->child);
     return out;
   }
 
@@ -42,17 +42,17 @@ std::unique_ptr<ir::Node> NodeCopier::copy(const ir::Node& node) const {
   out->kind = control.kind;
   out->parameter = control.parameter;
   out->second_parameter = control.second_parameter;
-  for (auto& code : control.cases) out->cases.push_back(copy_code(code));
-  for (auto& child : control.children) out->children.push_back(copy(*child));
+  for (auto& condition : control.cases) out->cases.push_back(copy_condition(*condition));
+  for (auto& child : control.children) out->children.push_back(remap(*child));
   return out;
 }
 
-void NodeCopier::copy_base(const ir::Node& from, ir::Node& to) const {
+void NodeRemapper::copy_base(const ir::Node& from, ir::Node& to) const {
   to.name = name_prefix_ + from.name;
   to.location = from.location;
 }
 
-ir::Ports NodeCopier::copy_ports(const ir::Ports& ports) const {
+ir::Ports NodeRemapper::copy_ports(const ir::Ports& ports) const {
   ir::Ports out;
   for (auto& [name, argument] : ports) {
     if (argument.form == ir::Argument::Form::Key) out.emplace_back(name, argument_of(resolve_(argument.text)));
@@ -61,12 +61,16 @@ ir::Ports NodeCopier::copy_ports(const ir::Ports& ports) const {
   return out;
 }
 
-std::shared_ptr<script::Code> NodeCopier::copy_code(const std::shared_ptr<script::Code>& code) const {
-  auto out = std::make_shared<script::Code>(*code);
+std::unique_ptr<script::Expression> NodeRemapper::copy_condition(const script::Expression& condition) const {
+  auto out = std::make_unique<script::Expression>(condition);
+  rename(*out);
+  return out;
+}
 
-  if (out->is_condition) rename(out->condition);
+std::vector<script::Statement> NodeRemapper::copy_statements(const std::vector<script::Statement>& statements) const {
+  std::vector<script::Statement> out = statements;
 
-  for (auto& statement : out->statements) {
+  for (auto& statement : out) {
     rename(statement.value);
 
     std::string resolved = resolve_(statement.variable);
@@ -79,7 +83,7 @@ std::shared_ptr<script::Code> NodeCopier::copy_code(const std::shared_ptr<script
   return out;
 }
 
-void NodeCopier::rename(script::Expression& expression) const {
+void NodeRemapper::rename(script::Expression& expression) const {
   for (auto& child : expression.children) rename(child);
 
   // Condition の呼び出しの引数は、ポートと同じく付け替える

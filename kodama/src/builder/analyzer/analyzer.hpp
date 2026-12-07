@@ -37,7 +37,7 @@ class Analyzer {
   void check(const xml::Element& document);
 
  private:
-  void analyze_trees(GlobalContext& context, const std::vector<const xml::Element*>& documents, std::string_view entry_tree_id) const;
+  void analyze_trees(GlobalContext& context, const std::vector<const xml::Element*>& elements, std::string_view entry_tree_id) const;
 
   const NodeCatalog& catalog_;
   ir::KeyTypeTable existing_keys_;
