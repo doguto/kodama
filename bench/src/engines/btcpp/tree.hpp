@@ -17,6 +17,7 @@ class Tree {
 
   void tick() { tree_.tickExactlyOnce(); }
   void set(const std::string& key, int64_t value) { blackboard_->set(key, value); }
+  int64_t get(const std::string& key) const { return blackboard_->get<int64_t>(key); }
 
  private:
   BT::BehaviorTreeFactory factory_;

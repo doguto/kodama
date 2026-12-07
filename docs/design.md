@@ -497,14 +497,16 @@ WSL2（Intel Core i7-13700H、GCC 15.2）で、BT.CPP 4.11.1 と同じバイナ�
 
 | ケース | BT.CPP | kodama |
 | --- | --- | --- |
-| 葉1個 | 103 ns | 4.5 ns |
-| 葉が Running のまま、深さ200 | 14.9 μs | 4.0 ns |
-| 条件×256（BT.CPP は ReactiveSequence、kodama は `While`） | 38.3 μs | 399 ns |
-| `Timeout` + 葉1個 | 2.3 μs | 25 ns |
-| ポートの読み出し（Blackboard のキー） | 150 ns | 4.5 ns |
-| 典型的なロボットのツリー p50 / p99 / p99.9 | 5.4 / 8.4 / 18.4 μs | 44 / 58 / 115 ns |
+| 葉1個 | 102 ns | 4.3 ns |
+| 葉が Running のまま、深さ200 | 14.6 μs | 3.9 ns |
+| 条件×256（BT.CPP は ReactiveSequence、kodama は `While`） | 37.5 μs | 394 ns |
+| `Timeout` + 葉1個 | 2.3 μs | 24 ns |
+| ポートの読み出し（Blackboard のキー） | 146 ns | 4.7 ns |
+| 配達ロボットのツリー p50 / p99 / p99.9 | 1.1 / 3.4 / 6.5 μs | 25 / 61 / 88 ns |
+| 条件30個の Reactive なツリー p50 / p99 / p99.9 | 5.4 / 8.3 / 19.3 μs | 44 / 56 / 119 ns |
 
-- ロボットのツリーは、BT.CPP が Reactive の条件30個を含む66ノード、kodama が同じ動きを `While` と式の中の条件で書いた38ノード
+- 配達ロボットのツリーは [`example/trees/delivery.xml`](../example/trees/delivery.xml) と同じ形（SubTree・`Timeout`・`Retry`・`Script`、条件1つの `While`）
+- 条件30個の Reactive なツリーは、BT.CPP が Reactive の条件30個を含む66ノード、kodama が同じ動きを `While` と式の中の条件で書いた38ノード。BT.CPP の苦手な所に寄せたストレステスト
 - kodama は 1 tick に Action を1つしか進めないので、Sequence の下に葉を並べたケース（`Wide<N>`）は同じ仕事量の比較にならず、表には入れていない
 
 ## 既知の制約・未実装

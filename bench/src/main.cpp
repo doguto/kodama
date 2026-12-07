@@ -5,6 +5,7 @@
 int main() {
   print_header();
   bench_operations();
+  bench_delivery();
   bench_robot();
   return 0;
 }

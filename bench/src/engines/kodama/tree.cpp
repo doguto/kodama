@@ -12,11 +12,16 @@
 #include <typeinfo>
 
 #include "engines/kodama/nodes/alternate.hpp"
+#include "engines/kodama/nodes/charge.hpp"
 #include "engines/kodama/nodes/counter.hpp"
+#include "engines/kodama/nodes/grasp.hpp"
+#include "engines/kodama/nodes/is_battery_low.hpp"
 #include "engines/kodama/nodes/is_positive.hpp"
+#include "engines/kodama/nodes/move_to.hpp"
 #include "engines/kodama/nodes/noop.hpp"
 #include "engines/kodama/nodes/read_integer.hpp"
 #include "engines/kodama/nodes/running.hpp"
+#include "engines/kodama/nodes/wait_for_item.hpp"
 #include "engines/kodama/nodes/write_integer.hpp"
 
 namespace kodama_engine {
@@ -33,6 +38,11 @@ const kodama::TreeBuilder& builder() {
     builder.register_node<WriteInteger>("WriteInteger");
     builder.register_condition<Alternate>("Alternate");
     builder.register_condition<IsPositive>("IsPositive");
+    builder.register_condition<IsBatteryLow>("IsBatteryLow");
+    builder.register_node<MoveTo>("MoveTo");
+    builder.register_node<WaitForItem>("WaitForItem");
+    builder.register_node<Grasp>("Grasp");
+    builder.register_node<Charge>("Charge");
 
     return builder;
   }();

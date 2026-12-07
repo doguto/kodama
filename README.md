@@ -4,9 +4,18 @@
 
 ## BehaviorTree.CPP との比較
 
-![Tick latency on a typical robot tree](bench/results/tick_latency.svg)
+![Tick latency on a delivery robot tree](bench/results/tick_latency.svg)
 
-典型的なロボットのツリー（BT.CPP は Reactive の条件30個を含む66ノード、kodama は同じ動きを `While` と式の中の条件で書いた木。センサ値が10 tick に1回変わり、ときどき緊急停止で作業が中断される）を20万 tick 回したときの1 tick あたりの時間。WSL2（Intel Core i7-13700H）で、同じバイナリ内で両方を計測した。ほかのケースのグラフは [`bench/README.md`](bench/README.md)、数値は [`bench/results/latest.csv`](bench/results/latest.csv)。
+[`example/`](example/) と同じ形の配達ロボットのツリー（SubTree・`Timeout`・`Retry`・`Script`、毎 tick 確かめる条件は電池の1つ。電池が減ると作業を中断して充電に向かう）を、20万 tick 回したときの1 tick あたりの時間。
+
+| ケース | BT.CPP | kodama | |
+| --- | ---: | ---: | ---: |
+| 配達ロボットのツリー（p50） | 1.1 μs | 25 ns | 44× |
+| 条件30個の Reactive なツリー（p50。BT.CPP の苦手な所に寄せたストレステスト） | 5.4 μs | 44 ns | 122× |
+| 深さ64の木で、Running の葉から再開 | 4.7 μs | 3.9 ns | 1215× |
+| 葉1個 | 102 ns | 4.3 ns | 24× |
+
+葉の処理は軽くして、エンジン自体のコストを比べている。実機では葉の処理（アクションの呼び出しなど）のほうが重いことが多い。WSL2（Intel Core i7-13700H）で、CPU を P コアに固定し、同じバイナリ内で両方を10回計測した中央値。ほかのケースのグラフと計測の条件は [`bench/README.md`](bench/README.md)、数値は [`bench/results/latest.csv`](bench/results/latest.csv)。
 
 ## 特徴
 
