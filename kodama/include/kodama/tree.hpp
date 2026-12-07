@@ -14,7 +14,6 @@
 #include "kodama/detail/runtime/node.hpp"
 #include "kodama/detail/runtime/strand.hpp"
 #include "kodama/detail/runtime/waker.hpp"
-#include "kodama/detail/tree/definition.hpp"
 
 namespace kodama {
 
@@ -57,7 +56,8 @@ class Tree {
   // --- 状態確認
 
   Blackboard& blackboard() const { return *blackboard_; }
-  const TreeDefinition& definition() const { return *definition_; }
+
+  // ノードの数
   size_t size() const;
   const std::vector<uint32_t>& running_path() const;
 
@@ -68,10 +68,9 @@ class Tree {
   friend class builder::Generator;
   friend class Strand;
 
-  Tree(std::shared_ptr<const TreeDefinition> definition, std::shared_ptr<Blackboard> blackboard);
+  Tree(size_t node_count, uint32_t max_depth, std::shared_ptr<Blackboard> blackboard);
 
   // 宣言順 = 構築順なので並べ替えないこと
-  std::shared_ptr<const TreeDefinition> definition_;
   std::shared_ptr<Blackboard> blackboard_;
   Context context_;
 
@@ -82,6 +81,9 @@ class Tree {
   // 種類ごとのノード。Parallel などがこの Tree を参照するため、Generator が構築のあとで入れる。
   // node_memory_ より後に宣言して、領域より先に破棄する
   std::vector<NodePointer> nodes_;
+
+  // 根から葉までの最長チェーン。Strand が容量を確保するのに使うので main_ より前に置く
+  uint32_t max_depth_;
 
   Strand main_;
   Inbox inbox_;

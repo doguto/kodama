@@ -1,5 +1,6 @@
 #pragma once
 #include <kodama/kodama.hpp>
+#include <kodama/detail/tree/kind.hpp>
 
 #include <cstdio>
 #include <functional>

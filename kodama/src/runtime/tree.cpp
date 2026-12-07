@@ -9,10 +9,10 @@ constexpr size_t expected_node_size = 64;
 
 }  // namespace
 
-Tree::Tree(std::shared_ptr<const TreeDefinition> definition, std::shared_ptr<Blackboard> blackboard)
-    : definition_(std::move(definition)),
-      blackboard_(std::move(blackboard)),
-      node_memory_(definition_->size() * expected_node_size),
+Tree::Tree(const size_t node_count, const uint32_t max_depth, std::shared_ptr<Blackboard> blackboard)
+    : blackboard_(std::move(blackboard)),
+      node_memory_(node_count * expected_node_size),
+      max_depth_(max_depth),
       main_(*this) {}
 
 void Tree::initialize() { main_.set_root_node(0); }
@@ -23,7 +23,7 @@ bool Tree::sleep(const std::chrono::microseconds duration) { return waker_.sleep
 
 void Tree::wake() { waker_.wake(); }
 
-size_t Tree::size() const { return definition_->size(); }
+size_t Tree::size() const { return nodes_.size(); }
 
 const std::vector<uint32_t>& Tree::running_path() const { return main_.path(); }
 

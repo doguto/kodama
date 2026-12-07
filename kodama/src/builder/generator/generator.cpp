@@ -4,7 +4,7 @@
 #include <new>
 #include <utility>
 
-#include "builder/generator/layout.hpp"
+#include "builder/generator/flat_tree.hpp"
 #include "kodama/runtime/action.hpp"
 #include "kodama/component/condition.hpp"
 #include "kodama/runtime/decorator.hpp"
@@ -44,39 +44,6 @@ NodePointer place(std::pmr::memory_resource& memory, Arguments&&... arguments) {
   return NodePointer(new (memory.allocate(sizeof(T), alignof(T))) T(std::forward<Arguments>(arguments)...));
 }
 
-// IR を前順の配列にし、配列の各ノードの元になった IR を覚える
-class Flattener final : public ir::Visitor {
- public:
-  TreeDefinition definition;
-  std::vector<const ir::Node*> sources;
-
-  void visit(ir::Action& node) override { end(begin(node, Kind::Action, 0, 0)); }
-  void visit(ir::Script& node) override { end(begin(node, Kind::Script, 0, 0)); }
-  void visit(ir::Constant& node) override { end(begin(node, Kind::Script, 0, 0)); }
-
-  void visit(ir::Decorator& node) override {
-    const uint32_t index = begin(node, node.kind, node.parameter, node.second_parameter);
-    node.child->accept(*this);
-    end(index);
-  }
-
-  void visit(ir::Control& node) override {
-    const uint32_t index = begin(node, node.kind, node.parameter, node.second_parameter);
-    for (auto& child : node.children) child->accept(*this);
-    end(index);
-  }
-
- private:
-  uint32_t begin(const ir::Node& node, Kind kind, int32_t parameter, int32_t second_parameter) {
-    const uint32_t index = (uint32_t)definition.nodes.size();
-    definition.nodes.push_back(NodeDefinition{kind, 0, parameter, second_parameter});
-    sources.push_back(&node);
-    return index;
-  }
-
-  void end(uint32_t index) { definition.nodes[index].end = (uint32_t)definition.nodes.size(); }
-};
-
 std::string where(const ir::Node& node) { return to_string(node.location) + ": " + node.name + ": "; }
 
 // ports の引数でポートをスロットへ結びつける。引数の無いポートはデフォルト値
@@ -108,9 +75,7 @@ void bind_ports(const std::vector<PortDeclaration>& declarations, const ir::Port
 }  // namespace
 
 std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<Blackboard> blackboard) const {
-  Flattener flattener;
-  tree.root->accept(flattener);
-  compute_layout(flattener.definition);
+  const FlatTree flat = flatten(*tree.root);
 
   // 型は Analyzer で確定・検査済み
   if (!tree.slot_layout.empty()) blackboard->allocate(tree.slot_layout);
@@ -128,8 +93,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     }
   }
 
-  auto definition = std::make_shared<const TreeDefinition>(std::move(flattener.definition));
-  std::unique_ptr<Tree> out(new Tree(definition, blackboard));
+  std::unique_ptr<Tree> out(new Tree(flat.nodes.size(), flat.max_depth, blackboard));
   Context& context = out->context_;
   std::pmr::memory_resource& node_memory = out->node_memory_;
 
@@ -164,18 +128,21 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
   auto condition = [&](const script::Code& code) { return script::compile_condition(code.condition, tree.environment, *blackboard, call); };
 
-  std::vector<NodePointer> nodes(definition->size());
+  std::vector<NodePointer> nodes(flat.nodes.size());
 
-  for (uint32_t index = 0; index < definition->size(); index++) {
-    const NodeDefinition& node = definition->nodes[index];
-    const ir::Node& source = *flattener.sources[index];
+  for (uint32_t index = 0; index < flat.nodes.size(); index++) {
+    const FlatNode& node = flat.nodes[index];
+    const ir::Node& source = *node.source;
 
     std::vector<uint32_t> children;
-    for (uint32_t child = definition->first_child(index); child < node.end; child = definition->next_sibling(child)) children.push_back(child);
+    for (uint32_t child = flat.first_child(index); child < node.end; child = flat.next_sibling(child)) children.push_back(child);
 
-    const uint32_t first = definition->first_child(index);
-    const Status otherwise = static_cast<Status>(node.second_parameter);
+    const uint32_t first = flat.first_child(index);
     NodePointer created;
+
+    // デコレータ・制御ノードなら、パラメータ・条件・ポートを持つ
+    const ir::Decorator* decorator = ir::as<ir::Decorator>(source);
+    const ir::Control* control = ir::as<ir::Control>(source);
 
     switch (node.kind) {
       case Kind::Action: {
@@ -202,43 +169,39 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Parallel:
       case Kind::ParallelAll:
-        created = place<runtime::ParallelNode>(node_memory, *out, node.kind == Kind::ParallelAll, children, node.parameter, node.second_parameter);
+        created = place<runtime::ParallelNode>(node_memory, *out, node.kind == Kind::ParallelAll, children, control->parameter, control->second_parameter);
         break;
 
       case Kind::Inverter: created = place<runtime::StatusMapNode>(node_memory, first, Status::Failure, Status::Success); break;
       case Kind::ForceSuccess: created = place<runtime::StatusMapNode>(node_memory, first, Status::Success, Status::Success); break;
       case Kind::ForceFailure: created = place<runtime::StatusMapNode>(node_memory, first, Status::Failure, Status::Failure); break;
-      case Kind::Repeat: created = place<runtime::RepeatNode>(node_memory, first, true, node.parameter); break;
-      case Kind::Retry: created = place<runtime::RepeatNode>(node_memory, first, false, node.parameter); break;
-      case Kind::Timeout: created = place<runtime::TimeoutNode>(node_memory, first, node.parameter); break;
-      case Kind::Delay: created = place<runtime::DelayNode>(node_memory, first, node.parameter); break;
+      case Kind::Repeat: created = place<runtime::RepeatNode>(node_memory, first, true, decorator->parameter); break;
+      case Kind::Retry: created = place<runtime::RepeatNode>(node_memory, first, false, decorator->parameter); break;
+      case Kind::Timeout: created = place<runtime::TimeoutNode>(node_memory, first, decorator->parameter); break;
+      case Kind::Delay: created = place<runtime::DelayNode>(node_memory, first, decorator->parameter); break;
       case Kind::KeepRunningUntilFailure: created = place<runtime::KeepRunningUntilFailureNode>(node_memory, first); break;
 
       case Kind::If:
-        created = place<runtime::IfNode>(node_memory, condition(*static_cast<const ir::Decorator&>(source).condition), first, otherwise);
+        created = place<runtime::IfNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
         break;
 
       case Kind::While:
-        created = place<runtime::WhileNode>(node_memory, condition(*static_cast<const ir::Decorator&>(source).condition), first, otherwise);
+        created = place<runtime::WhileNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
         break;
 
-      case Kind::IfElse: {
-        auto& control = static_cast<const ir::Control&>(source);
-        created = place<runtime::IfElseNode>(node_memory, condition(*control.cases.front()), children[0], children[1]);
+      case Kind::IfElse:
+        created = place<runtime::IfElseNode>(node_memory, condition(*control->cases.front()), children[0], children[1]);
         break;
-      }
 
       case Kind::Switch: {
-        auto& control = static_cast<const ir::Control&>(source);
         std::vector<std::unique_ptr<script::BooleanExpression>> cases;
-        for (auto& code : control.cases) cases.push_back(condition(*code));
+        for (auto& code : control->cases) cases.push_back(condition(*code));
         created = place<runtime::SwitchNode>(node_memory, std::move(cases), std::move(children));
         break;
       }
 
       case Kind::CustomDecorator: {
-        auto& decorator = static_cast<const ir::Decorator&>(source);
-        auto object = make(decorator.type, decorator.ports, where(source));
+        auto object = make(decorator->type, decorator->ports, where(source));
         auto* created_decorator = static_cast<Decorator*>(object.release());
         created.reset(created_decorator);
         created_decorator->attach(*out, first);

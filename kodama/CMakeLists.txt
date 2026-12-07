@@ -35,7 +35,7 @@ add_library(kodama
   src/builder/analyzer/variable_analyzer.cpp
   src/builder/catalog.cpp
   src/builder/generator/generator.cpp
-  src/builder/generator/layout.cpp
+  src/builder/generator/flat_tree.cpp
   src/builder/helper/key_notation_helper.cpp
   src/builder/ir.cpp
   src/builder/ir_dump.cpp
@@ -83,7 +83,6 @@ add_library(kodama
   src/script/compiler.cpp
   src/script/parser.cpp
   src/script/slot_kind.cpp
-  src/tree/definition.cpp
 )
 add_library(kodama::kodama ALIAS kodama)
 target_include_directories(kodama PUBLIC

@@ -1,63 +1,73 @@
-// Generator が作る平坦化したツリー（前順レイアウトと構造の解析結果）を確かめる
+// Generator が作る平坦化したツリー（前順の配列と最長チェーン）と、ノードの配置を確かめる
+#include "builder/analyzer/analyzer.hpp"
+#include "builder/generator/flat_tree.hpp"
 #include "helpers.hpp"
 
 using namespace test;
 
+struct Pass : Decorator {
+  Status on_tick(Context&, Child& child) override { return child.tick(); }
+};
+
 int main() {
   // 定義ファイルどおりの木で平坦化を確かめる。最適化は test_optimizer で確かめる
-  Fixture::optimization = false;
+  NodeCatalog catalog;
+  catalog.add<Script>("S", NodeCategory::Action);
+  catalog.add<IsPositive>("IsPositive", NodeCategory::Condition);
+  catalog.add<Pass>("Pass", NodeCategory::Decorator);
 
-  Fixture fixture;
+  auto analyze = [&](const std::string& body, const std::string& variables = "") {
+    const std::string xml = "<Kodama><Tree id='T'>" + variables + body + "</Tree></Kodama>";
+    return Analyzer(catalog, {}, {}).analyze(xml::parse(xml, "t.xml"), "T");
+  };
 
   // 前順レイアウト: 最初の子 = i + 1, 次の兄弟 = end
   {
-    auto tree = fixture.build(
-        "<While if='IsPositive(x: 1)'>"                       // 0
-        "<Sequence><S/>"                                  // 1, 2
-        "<Timeout milliseconds='3000'><S/></Timeout>"       // 3, 4
-        "<Script code='done := true'/>"                                   // 5
+    auto tree = analyze(
+        "<While if='IsPositive(x: 1)'>"                  // 0
+        "<Sequence><S/>"                                 // 1, 2
+        "<Timeout milliseconds='3000'><S/></Timeout>"    // 3, 4
+        "<Script code='done := true'/>"                  // 5
         "</Sequence></While>",
-        nullptr,
         "<Variable name='done' type='bool'/>");
-    const TreeDefinition& definition = tree->definition();
+    const FlatTree flat = flatten(*tree.root);
 
-    CHECK(definition.size() == 6);
-    CHECK(definition.nodes[0].end == 6 && definition.nodes[1].end == 6 && definition.nodes[2].end == 3);
-    CHECK(definition.nodes[3].end == 5 && definition.nodes[5].end == 6);
-    CHECK(definition.next_sibling(2) == 3 && definition.next_sibling(3) == 5);
-    CHECK(definition.child_count(0) == 1 && definition.child_count(1) == 3);
-    CHECK(definition.nodes[3].parameter == 3000);
+    CHECK(flat.nodes.size() == 6);
+    CHECK(flat.nodes[0].end == 6 && flat.nodes[1].end == 6 && flat.nodes[2].end == 3);
+    CHECK(flat.nodes[3].end == 5 && flat.nodes[5].end == 6);
+    CHECK(flat.next_sibling(2) == 3 && flat.next_sibling(3) == 5);
+    CHECK(flat.child_count(0) == 1 && flat.child_count(1) == 3);
 
-    CHECK(definition.nodes[0].kind == Kind::While && definition.nodes[0].second_parameter == (int32_t)Status::Failure);
-    CHECK(definition.nodes[2].kind == Kind::Action && definition.nodes[5].kind == Kind::Script);
+    CHECK(flat.nodes[0].kind == Kind::While && flat.nodes[3].kind == Kind::Timeout);
+    CHECK(flat.nodes[2].kind == Kind::Action && flat.nodes[5].kind == Kind::Script);
 
-    CHECK(definition.max_depth == 4);
+    // 元になった IR を指す
+    CHECK(flat.nodes[0].source == tree.root.get());
+    CHECK(ir::as<ir::Decorator>(*flat.nodes[3].source)->parameter == 3000);
+
+    CHECK(flat.max_depth == 4);
   }
 
-  // If・While の else と、独自デコレータ
+  // If・While・IfElse と、独自デコレータ
   {
-    struct Pass : Decorator {
-      Status on_tick(Context&, Child& child) override { return child.tick(); }
-    };
-    fixture.builder.register_node<Pass>("Pass");
-
-    auto tree = fixture.build(
+    auto tree = analyze(
         "<Sequence>"
         "<If if='m == 1'><S/></If>"
         "<If if='m == 2' else='Failure'><S/></If>"
         "<While if='m == 3' else='Success'><Pass><S/></Pass></While>"
         "<IfElse if='m == 1'><S/><S/></IfElse>"
         "</Sequence>",
-        nullptr,
         "<Variable name='m' type='int' initial_value='1'/>");
-    const TreeDefinition& definition = tree->definition();
+    const FlatTree flat = flatten(*tree.root);
 
-    CHECK(definition.nodes[1].kind == Kind::If && definition.nodes[1].second_parameter == (int32_t)Status::Success);
-    CHECK(definition.nodes[3].kind == Kind::If && definition.nodes[3].second_parameter == (int32_t)Status::Failure);
-    CHECK(definition.nodes[5].kind == Kind::While && definition.nodes[5].second_parameter == (int32_t)Status::Success);
-    CHECK(definition.nodes[6].kind == Kind::CustomDecorator);
-    CHECK(definition.nodes[8].kind == Kind::IfElse && definition.child_count(8) == 2);
+    CHECK(flat.nodes[1].kind == Kind::If && flat.nodes[3].kind == Kind::If && flat.nodes[5].kind == Kind::While);
+    CHECK(flat.nodes[6].kind == Kind::CustomDecorator);
+    CHECK(flat.nodes[8].kind == Kind::IfElse && flat.child_count(8) == 2);
+    CHECK(flat.max_depth == 4);
   }
+
+  Fixture::optimization = false;
+  Fixture fixture;
 
   // ノードは Tree の領域にまとめて置くが、登録した型のアラインメントは守る
   {
