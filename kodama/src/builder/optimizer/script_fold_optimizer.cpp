@@ -6,6 +6,8 @@
 #include <memory>
 #include <utility>
 
+#include "builder/helper/expression_helper.hpp"
+
 namespace kodama::builder {
 
 using script::Expression;
@@ -14,8 +16,6 @@ using script::Type;
 using script::is_numeric;
 
 namespace {
-
-bool is_literal(const Expression& expression) { return expression.operation == Operation::Literal && !expression.flexible; }
 
 void become_literal(Expression& expression, Type type) {
   expression.operation = Operation::Literal;
@@ -191,15 +191,10 @@ bool fold_conditional(Expression& expression) {
 
 }  // namespace
 
-const bool* literal_boolean(const Expression& expression) {
-  if (!is_literal(expression) || expression.literal_type != Type::Boolean) return nullptr;
-  return &expression.boolean;
-}
-
-bool ScriptFoldOptimizer::optimize(Expression& expression) const {
+bool ScriptFoldOptimizer::fold(Expression& expression) const {
   bool changed = false;
   for (auto& child : expression.children) {
-    changed |= optimize(child);
+    changed |= fold(child);
   }
 
   switch (expression.operation) {
@@ -260,10 +255,19 @@ bool ScriptFoldOptimizer::optimize(Expression& expression) const {
   return changed;
 }
 
-bool ScriptFoldOptimizer::optimize(std::vector<script::Statement>& statements) const {
+bool ScriptFoldOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
   bool changed = false;
-  for (auto& statement : statements) {
-    changed |= optimize(statement.value);
+
+  if (auto* script = ir::as<ir::Script>(*node)) {
+    for (auto& statement : script->statements) changed |= fold(statement.value);
+  }
+
+  if (auto* decorator = ir::as<ir::Decorator>(*node)) {
+    if (decorator->condition) changed |= fold(*decorator->condition);
+  }
+
+  if (auto* control = ir::as<ir::Control>(*node)) {
+    for (auto& condition : control->cases) changed |= fold(*condition);
   }
 
   return changed;

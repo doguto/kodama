@@ -36,23 +36,27 @@ add_library(kodama
   src/builder/catalog.cpp
   src/builder/generator/flat_tree.cpp
   src/builder/generator/generator.cpp
+  src/builder/helper/expression_helper.cpp
   src/builder/helper/key_notation_helper.cpp
   src/builder/helper/location_helper.cpp
+  src/builder/helper/replace_node_helper.cpp
   src/builder/ir.cpp
   src/builder/ir_dump.cpp
   src/builder/kind.cpp
-  src/builder/optimizer/node/action_optimizer.cpp
-  src/builder/optimizer/node/control_optimizer.cpp
-  src/builder/optimizer/node/decorator_optimizer.cpp
-  src/builder/optimizer/node/if_else_optimizer.cpp
-  src/builder/optimizer/node/if_optimizer.cpp
-  src/builder/optimizer/node/script_optimizer.cpp
-  src/builder/optimizer/node/switch_optimizer.cpp
-  src/builder/optimizer/node_optimizer.cpp
+  src/builder/optimizer/constant_child_optimizer.cpp
+  src/builder/optimizer/constant_leaf_optimizer.cpp
+  src/builder/optimizer/expired_timeout_optimizer.cpp
+  src/builder/optimizer/flatten_optimizer.cpp
+  src/builder/optimizer/literal_branch_optimizer.cpp
+  src/builder/optimizer/literal_case_optimizer.cpp
+  src/builder/optimizer/literal_condition_optimizer.cpp
   src/builder/optimizer/optimizer.cpp
-  src/builder/optimizer/replace_node_helper.cpp
   src/builder/optimizer/script_fold_optimizer.cpp
+  src/builder/optimizer/script_merge_optimizer.cpp
+  src/builder/optimizer/single_child_optimizer.cpp
   src/builder/optimizer/slot_layout_optimizer.cpp
+  src/builder/optimizer/status_map_optimizer.cpp
+  src/builder/optimizer/transparent_decorator_optimizer.cpp
   src/builder/parser/xml.cpp
   src/builder/tree_builder.cpp
   src/builder/type_name.cpp

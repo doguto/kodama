@@ -1,4 +1,4 @@
-#include "builder/optimizer/replace_node_helper.hpp"
+#include "builder/helper/replace_node_helper.hpp"
 
 namespace kodama::builder {
 

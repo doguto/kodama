@@ -3,6 +3,7 @@
 #include <memory>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "kodama/blackboard/slot.hpp"
 #include "script/evaluation.hpp"
@@ -146,16 +147,27 @@ struct LogicalNot final : BooleanExpression {
   bool evaluate() const override { return !operand->evaluate(); }
 };
 
+// a && b && c ... を1つのノードにし、左から順に短絡評価する。2項ずつの入れ子にすると、項ごとに仮想呼び出しが1段増える
 struct LogicalAnd final : BooleanExpression {
-  std::unique_ptr<BooleanExpression> left, right;
-  LogicalAnd(std::unique_ptr<BooleanExpression> left, std::unique_ptr<BooleanExpression> right) : left(std::move(left)), right(std::move(right)) {}
-  bool evaluate() const override { return left->evaluate() && right->evaluate(); }
+  std::vector<std::unique_ptr<BooleanExpression>> operands;
+  explicit LogicalAnd(std::vector<std::unique_ptr<BooleanExpression>> operands) : operands(std::move(operands)) {}
+  bool evaluate() const override {
+    for (const auto& operand : operands) {
+      if (!operand->evaluate()) return false;
+    }
+    return true;
+  }
 };
 
 struct LogicalOr final : BooleanExpression {
-  std::unique_ptr<BooleanExpression> left, right;
-  LogicalOr(std::unique_ptr<BooleanExpression> left, std::unique_ptr<BooleanExpression> right) : left(std::move(left)), right(std::move(right)) {}
-  bool evaluate() const override { return left->evaluate() || right->evaluate(); }
+  std::vector<std::unique_ptr<BooleanExpression>> operands;
+  explicit LogicalOr(std::vector<std::unique_ptr<BooleanExpression>> operands) : operands(std::move(operands)) {}
+  bool evaluate() const override {
+    for (const auto& operand : operands) {
+      if (operand->evaluate()) return true;
+    }
+    return false;
+  }
 };
 
 template <class Base, class Value>

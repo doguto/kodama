@@ -1,6 +1,7 @@
 // 最適化（ノードの組み立て直しとスクリプトの定数の畳み込み）が作る木を確かめる。
 // 最適化しても実行結果が変わらないことは test_reference_fuzz が確かめる
 #include <cstdio>
+#include <memory>
 #include <string>
 
 #include "builder/analyzer/analyzer.hpp"
@@ -82,10 +83,15 @@ std::string describe(const ir::Node& node) {
   return out + ")";
 }
 
+// If の条件にして畳む
 std::string folded(const std::string& condition) {
-  auto expression = script::parse_condition(condition, "t");
-  builder::ScriptFoldOptimizer().optimize(expression);
-  return describe(expression);
+  auto decorator = std::make_unique<ir::Decorator>();
+  decorator->kind = Kind::If;
+  decorator->condition = std::make_unique<script::Expression>(script::parse_condition(condition, "t"));
+
+  std::unique_ptr<ir::Node> node = std::move(decorator);
+  builder::ScriptFoldOptimizer().optimize(node);
+  return describe(*ir::as<ir::Decorator>(*node)->condition);
 }
 
 }  // namespace
@@ -302,6 +308,25 @@ int main() {
       "<Variable name='battery' type='float'/><Variable name='docked' type='bool'/>",
       "<Tree id='Move'><Variable name='enabled' type='bool'/>"
       "<Sequence><If if='enabled' else='Failure'><Inverter><Inverter><S/></Inverter></Inverter></If></Sequence></Tree>");
+
+  // Sequence 系の中で隣り合う Script をまとめる
+  {
+    check("<Sequence><Script code='a := 1'/><Script code='b := 2'/><S/></Sequence>", "Sequence({a = 1; b = 2}, S)", ab);
+    check("<SequenceWithMemory><S/><Script code='a := 1'/><Script code='b := a'/></SequenceWithMemory>",
+          "SequenceWithMemory(S, {a = 1; b = a})", ab);
+
+    // 全部が Script なら、まとめた1つになる
+    check("<Sequence><Script code='a := 1'/><Script code='b := 2'/></Sequence>", "{a = 1; b = 2}", ab);
+
+    // 間に別のノードがあればまとめない
+    check("<Sequence><Script code='a := 1'/><S/><Script code='b := 2'/></Sequence>", "Sequence({a = 1}, S, {b = 2})", ab);
+
+    // SubTree の展開と入れ子の平坦化のあとで隣り合ったものもまとめる
+    check("<Sequence><Script code='a := 1'/><Sequence><Script code='b := 2'/><S/></Sequence></Sequence>", "Sequence({a = 1; b = 2}, S)", ab);
+
+    // Fallback は最初の Script で止まるのでまとめない
+    check("<Fallback><Script code='a := 1'/><Script code='b := 2'/></Fallback>", "Fallback({a = 1}, {b = 2})", ab);
+  }
 
   // <Script> の右辺も畳む
   check("<Script code='a := 2 * 3 + 1; b := a + (4 / 0)'/>", "{a = 7; b = (a + 0)}", ab);

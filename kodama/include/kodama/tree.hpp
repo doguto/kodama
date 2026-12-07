@@ -59,7 +59,7 @@ class Tree {
 
   // ノードの数
   size_t size() const;
-  const std::vector<uint32_t>& running_path() const;
+  std::vector<uint32_t> running_path() const;
 
   // Delay・Timeout・葉の ctx.now() がこの時計を使う
   void set_clock(Context::ClockFunction function, void* argument);
