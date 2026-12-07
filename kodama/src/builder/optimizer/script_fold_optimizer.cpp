@@ -269,4 +269,15 @@ bool ScriptFoldOptimizer::optimize(std::vector<script::Statement>& statements) c
   return changed;
 }
 
+bool ScriptFoldOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
+  if (auto* script = ir::as<ir::Script>(*node)) return optimize(script->statements);
+
+  if (auto* decorator = ir::as<ir::Decorator>(*node)) return decorator->condition && optimize(*decorator->condition);
+
+  bool changed = false;
+  if (auto* control = ir::as<ir::Control>(*node))
+    for (auto& condition : control->cases) changed |= optimize(*condition);
+  return changed;
+}
+
 }  // namespace kodama::builder

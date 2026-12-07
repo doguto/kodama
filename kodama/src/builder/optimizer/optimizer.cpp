@@ -1,13 +1,46 @@
 #include "builder/optimizer/optimizer.hpp"
 
-#include "builder/optimizer/node_optimizer.hpp"
+#include "builder/optimizer/branch_optimizer.hpp"
+#include "builder/optimizer/constant_child_optimizer.hpp"
+#include "builder/optimizer/constant_leaf_optimizer.hpp"
+#include "builder/optimizer/flatten_optimizer.hpp"
+#include "builder/optimizer/script_fold_optimizer.hpp"
+#include "builder/optimizer/script_merge_optimizer.hpp"
+#include "builder/optimizer/single_child_optimizer.hpp"
 #include "builder/optimizer/slot_layout_optimizer.hpp"
+#include "builder/optimizer/status_map_optimizer.hpp"
+#include "builder/optimizer/trivial_decorator_optimizer.hpp"
 
 namespace kodama::builder {
 
 void Optimizer::optimize(ir::Tree& tree) const {
-  tree.root = NodeOptimizer(catalog_).optimize(std::move(tree.root));
+  optimize(tree.root);
   SlotLayoutOptimizer(blackboard_).optimize(tree);
+}
+
+void Optimizer::optimize(std::unique_ptr<ir::Node>& node) const {
+  if (auto* decorator = ir::as<ir::Decorator>(*node)) optimize(decorator->child);
+  if (auto* control = ir::as<ir::Control>(*node))
+    for (auto& child : control->children) optimize(child);
+
+  while (rewrite(node)) {
+  }
+}
+
+// 順番に意味がある。条件を畳んでから分岐を外し、子の入れ子を開いてから定数の子を外し、
+// 定数が消えて隣り合った Script をまとめ、最後に子が1つになった制御ノードを外す
+bool Optimizer::rewrite(std::unique_ptr<ir::Node>& node) const {
+  bool changed = false;
+  changed |= ConstantLeafOptimizer(catalog_).optimize(node);
+  changed |= ScriptFoldOptimizer().optimize(node);
+  changed |= BranchOptimizer().optimize(node);
+  changed |= TrivialDecoratorOptimizer().optimize(node);
+  changed |= StatusMapOptimizer().optimize(node);
+  changed |= FlattenOptimizer().optimize(node);
+  changed |= ConstantChildOptimizer().optimize(node);
+  changed |= ScriptMergeOptimizer().optimize(node);
+  changed |= SingleChildOptimizer().optimize(node);
+  return changed;
 }
 
 }  // namespace kodama::builder

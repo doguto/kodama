@@ -7,14 +7,14 @@ kodama は XML から木を作るときに、中間表現（`ir::Tree`）に最�
 ```mermaid
 flowchart LR
   a[Analyzer] -- ir::Tree --> o["Optimizer<br/>入口のツリー"]
-  o --> n["NodeOptimizer<br/>木の組み立て直し"]
+  o --> n["木の組み立て直し<br/>最適化の種類ごとの Optimizer"]
   o --> s["SlotLayoutOptimizer<br/>スロットの配置"]
   o -- ir::Tree --> g[Generator]
 ```
 
 - 最適化は既定で有効。`TreeBuilder::set_optimization(false)` で止められる
 - どの組み立て直しも外してよく、外しても実行結果は変わらない
-- SubTree は Analyzer が展開するので、展開した木には入れ子や不要なノードができる。NodeOptimizer はこれを取り除く
+- SubTree は Analyzer が展開するので、展開した木には入れ子や不要なノードができる。木の組み立て直しはこれを取り除く
 
 ## 「実行結果を変えない」の範囲
 
@@ -36,23 +36,22 @@ flowchart LR
 
 ## 構成
 
-`Optimizer` が大分類の Optimizer（`NodeOptimizer`・`SlotLayoutOptimizer`）を並べて呼ぶ。木の組み立て直しは Analyzer と同じく、ノード → ノードの種類ごと、と分ける。
+最適化は種類ごとに1つの Optimizer に分ける（ノードの種類ごとには分けない）。各 Optimizer はノード1つをその場で書き換えるだけで、木はたどらない。木をたどって Optimizer を当てるのは入口の `Optimizer` の役目。
 
 ```
 src/builder/optimizer/
-  optimizer.*                入口。入口のツリーの木を NodeOptimizer で組み立て直し、スロットを SlotLayoutOptimizer で並べる
-  node_optimizer.*           ノードを種類ごとの Optimizer に振り分ける
-  node/
-    action_optimizer.*       登録されたノード
-    script_optimizer.*       <Script>
-    decorator_optimizer.*    If・While 以外のデコレータ
-    if_optimizer.*           If・While
-    control_optimizer.*      Switch・IfElse 以外の制御ノード
-    switch_optimizer.*       Switch
-    if_else_optimizer.*      IfElse
-  slot_layout_optimizer.*    スロットの配置
-  script_fold_optimizer.*    スクリプトの定数の畳み込み（実行時と同じ規則で評価する）
-  replace_node_helper.*      定数のノードへの置き換えと問い合わせ
+  optimizer.*                     入口。木を子から親へたどって下の Optimizer を当て、最後にスロットを並べる
+  constant_leaf_optimizer.*       AlwaysSuccess・AlwaysFailure を定数にする
+  script_fold_optimizer.*         スクリプトと条件の定数の畳み込み（実行時と同じ規則で評価する）
+  branch_optimizer.*              条件がリテラルの分岐（If・While・IfElse・Switch）を外す
+  trivial_decorator_optimizer.*   何もしない・結果が決まっているデコレータを外す
+  status_map_optimizer.*          Inverter・ForceSuccess・ForceFailure を畳む
+  flatten_optimizer.*             同じ種類の Sequence 系・Fallback の入れ子を開く
+  constant_child_optimizer.*      Sequence 系・Fallback の定数の子を外す
+  script_merge_optimizer.*        隣り合う <Script> をまとめる
+  single_child_optimizer.*        子が1つの制御ノードを外す
+  slot_layout_optimizer.*         スロットの配置
+  replace_node_helper.*           定数のノードへの置き換えと問い合わせ
 ```
 
 ```cpp
@@ -62,42 +61,40 @@ class Optimizer {
   void optimize(ir::Tree& tree) const;
 };
 
-// node/ の各 Optimizer も同じ形
-class NodeOptimizer {
+// 木の組み立て直しの各 Optimizer も同じ形
+class FlattenOptimizer {
  public:
-  explicit NodeOptimizer(const NodeCatalog& catalog);
-  std::unique_ptr<ir::Node> optimize(std::unique_ptr<ir::Node> node) const;
+  bool optimize(std::unique_ptr<ir::Node>& node) const;
 };
 ```
 
-- **組み立て直し**：`optimize` はノードを受け取り、実行結果の同じ部分木を返す。受け取ったノードをそのまま返すことも、子や別のノードを返すこともある
-- **順序**：各 Optimizer は、先に子を `NodeOptimizer` で組み立て直してから自分を組み立て直す（葉から根へ）。親から見た子はいつも組み立て直し済みなので、1回たどるだけで済む。組み合わせ（条件の畳み込み → `If` が外れる → 親の `Sequence` が平らになる → 止める定数より後ろが消える）は、子から親へ結果が渡ることで起きる
+- **組み立て直し**：`optimize` は受け取ったノードを、実行結果の同じノードに書き換える。中身を変えることも、子や定数に置き換えることもある。書き換えたら `true`、当てはまらなければ何もせず `false` を返す
+- **順序**：`Optimizer` は子を先に済ませてから（葉から根へ）、ノードごとに下の表の順で Optimizer を当て、どれも書き換えなくなるまで繰り返す。親から見た子はいつも組み立て直し済みなので、木は1回たどるだけで済む。組み合わせ（条件の畳み込み → `If` が外れる → 親の `Sequence` が平らになる → 止める定数より後ろが消える）は、同じノードで続けて当てることと、子から親へ結果が渡ることで起きる
 - **対象**：Analyzer が渡すのは入口のツリーだけ
 - **定数**：定数は `ir::Constant` だけで扱う。`AlwaysSuccess`・`AlwaysFailure`、条件がリテラルの偽になった `If`・`While`、`Timeout(<=0)`、子がなくなった `Sequence` などを `ir::Constant` にする。Generator は副作用のない、いつも同じ Status を返す `ConstantAction` にし、Action には数えない。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない
 - **ノード名**：残ったノードの名前を使う。定数は元のノードの名前と位置を持つ
-- **追加**：ノードの種類ごとの変形は `node/<種類>_optimizer.cpp` に書き、結果を変えない理由をヘッダに書く。新しい種類のノードは `NodeOptimizer` で振り分ける
+- **追加**：新しい最適化は `<種類>_optimizer.*` に1つの Optimizer として書き、結果を変えない理由をヘッダに書いて、`Optimizer::rewrite` の並びに加える。ほかの Optimizer より前に当てる必要があるか（たとえば条件を畳んでから分岐を外す）で位置を決める
 
-## ノードごとの組み立て直し
+## 最適化の一覧
 
-詳しい説明は `src/builder/optimizer/node/` の各ヘッダ。
+当てる順。詳しい説明は `src/builder/optimizer/` の各ヘッダ。
 
 | Optimizer | 組み立て直し | 結果が変わらない理由 |
 | --- | --- | --- |
-| `ActionOptimizer` | `AlwaysSuccess` → `Success`、`AlwaysFailure` → `Failure`（定数） | どちらも副作用がなく、同じ Status を返す |
-| `ScriptOptimizer` | `<Script>` の代入の右辺を畳む | 下の `ScriptFoldOptimizer` と同じ |
-| `ScriptFoldOptimizer` | 式のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x`。Condition の呼び出しは畳まないが、`IsPositive(x: a) && false` のように捨てられることはある。`If`・`While`・`IfElse`・`Switch` の条件にも使う | 値は実行時の評価と同じ規則で計算する。式（Condition の呼び出しを含む）に副作用はない |
-| `IfOptimizer` | 条件を畳む。`If(true, x)`・`While(true, x, loop_count=1)` → `x`、`While(true, x, loop_count=n)` → `Repeat(x, n)`、`If(false, x)`・`While(false, x)` → `else` の定数 | 子を実行するかが構築時に決まる。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が決まる |
-| `IfElseOptimizer` | 条件を畳む。`IfElse(true, x, y)` → `x`、`IfElse(false, x, y)` → `y` | どちらの子を実行するかが構築時に決まる |
-| `SwitchOptimizer` | case を畳む。偽の case は子ごと消し、真の case はその子を default にして後ろを消す。case がなくなれば default の子 | case は前から順に評価され、最初に真の case の子を選ぶ |
-| `DecoratorOptimizer` | `Repeat(1)`・`Retry(1)`・`Delay(<=0)` → 子 | 子を1回実行してその結果を返す |
+| `ConstantLeafOptimizer` | `AlwaysSuccess` → `Success`、`AlwaysFailure` → `Failure`（定数） | どちらも副作用がなく、同じ Status を返す |
+| `ScriptFoldOptimizer` | 式のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x`。Condition の呼び出しは畳まないが、`IsPositive(x: a) && false` のように捨てられることはある。`<Script>` の代入の右辺と、`If`・`While`・`IfElse`・`Switch` の条件に使う | 値は実行時の評価と同じ規則で計算する。式（Condition の呼び出しを含む）に副作用はない |
+| `BranchOptimizer` | `If(true, x)`・`While(true, x, loop_count=1)` → `x`、`While(true, x, loop_count=n)` → `Repeat(x, n)`、`If(false, x)`・`While(false, x)` → `else` の定数 | 子を実行するかが構築時に決まる。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が決まる |
+| | `IfElse(true, x, y)` → `x`、`IfElse(false, x, y)` → `y` | どちらの子を実行するかが構築時に決まる |
+| | `Switch` の偽の case は子ごと消し、真の case はその子を default にして後ろを消す。case がなくなれば default の子 | case は前から順に評価され、最初に真の case の子を選ぶ |
+| `TrivialDecoratorOptimizer` | `Repeat(1)`・`Retry(1)`・`Delay(<=0)` → 子 | 子を1回実行してその結果を返す |
 | | `Timeout(<=0)` → `Failure` | 子を実行せずに Failure を返す |
-| | `Inverter(Inverter(x))` → `x`、`Inverter(ForceSuccess(x))` → `ForceFailure(x)` など | `Inverter`・`ForceSuccess`・`ForceFailure` は Success / Failure の付け替えで、合成も付け替えになる |
+| `StatusMapOptimizer` | `Inverter(Inverter(x))` → `x`、`Inverter(ForceSuccess(x))` → `ForceFailure(x)` など | `Inverter`・`ForceSuccess`・`ForceFailure` は Success / Failure の付け替えで、合成も付け替えになる |
 | | `Inverter(Success)` → `Failure`、`ForceSuccess(Failure)` → `Success` など | 定数は副作用がなく Running を返さない |
-| `ControlOptimizer` | 1. `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback` の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が変わらない |
-| | 2. `Sequence` 系・`Fallback` から続行の定数を消し、止める定数より後ろを消す。子がなくなれば続行の定数 | 続行の定数は何もしない子で、止める定数より後ろの子には届かない |
-| | 3. `Sequence` 系の中で隣り合う `<Script>` を1つにまとめる。`Sequence(Script a, Script b, x)` → `Sequence(Script a; b, x)`。`Fallback` ではまとめない | Script は Action の枠を使わずいつも Success を返すので、同じ tick のうちに続けて実行され、間に check も halt も入らない |
-| | 4. 子が1つの `Sequence` 系・`Fallback` → 子。`Parallel` / `ParallelAll` も、子が1つならしきい値は成功・失敗とも 1（構築時に検査する）なので外せる | 子の結果をそのまま返す |
-| `SlotLayoutOptimizer` | `Blackboard` にまだないキーを、アラインメントの大きい型から1つの領域に並べる | Generator が確保する場所が変わるだけ |
+| `FlattenOptimizer` | `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback` の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が変わらない |
+| `ConstantChildOptimizer` | `Sequence` 系・`Fallback` から続行の定数を消し、止める定数より後ろを消す。子がなくなれば続行の定数 | 続行の定数は何もしない子で、止める定数より後ろの子には届かない |
+| `ScriptMergeOptimizer` | `Sequence` 系の中で隣り合う `<Script>` を1つにまとめる。`Sequence(Script a, Script b, x)` → `Sequence(Script a; b, x)`。`Fallback` ではまとめない | Script は Action の枠を使わずいつも Success を返すので、同じ tick のうちに続けて実行され、間に check も halt も入らない |
+| `SingleChildOptimizer` | 子が1つの `Sequence` 系・`Fallback` → 子。`Parallel` / `ParallelAll` も、子が1つならしきい値は成功・失敗とも 1（構築時に検査する）なので外せる | 子の結果をそのまま返す |
+| `SlotLayoutOptimizer` | 木の組み立て直しのあとに1回。`Blackboard` にまだないキーを、アラインメントの大きい型から1つの領域に並べる | Generator が確保する場所が変わるだけ |
 
 例：SubTree の引数で動作を切り替えるツリー（`test/test_optimizer.cpp` の「いくつもの書き換えが重なる例」）
 

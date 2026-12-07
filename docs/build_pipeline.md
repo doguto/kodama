@@ -97,11 +97,11 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 Optimizer(catalog, blackboard).optimize(tree);
 ```
 
-`Optimizer` は次の 2 つの Optimizer を順に呼ぶ。木の組み立て直しは Analyzer と同じく、`NodeOptimizer` → ノードの種類ごとの Optimizer（`node/`）と分ける。
+`Optimizer` は次の 2 つを順に行う。木の組み立て直しは、最適化の種類ごとの Optimizer（定数の畳み込み、分岐の除去、入れ子の平坦化など）に分ける。
 
-### 1. 木の組み立て直し（`NodeOptimizer`）
+### 1. 木の組み立て直し
 
-ノードを種類ごとの Optimizer に振り分け、葉から根へ組み立て直す。各 Optimizer は子を組み立て直してから、自分を結果の同じ部分木に置き換える（入れ子の平坦化、不要なデコレータの除去、定数の畳み込みなど）。
+木を葉から根へたどり、ノードごとに種類ごとの Optimizer を決まった順に、どれも書き換えなくなるまで当てる。各 Optimizer はノード1つを結果の同じノードに書き換える（入れ子の平坦化、不要なデコレータの除去、定数の畳み込みなど）。
 
 ### 2. スロット配置（`SlotLayoutOptimizer`）
 
