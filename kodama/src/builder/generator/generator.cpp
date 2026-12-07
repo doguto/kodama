@@ -36,12 +36,10 @@ namespace {
 // 式の中の Condition の呼び出し
 struct ConditionCall final : script::BooleanExpression {
   std::unique_ptr<Condition, ComponentDestroyer> condition;
-  Context& context;
 
-  ConditionCall(std::unique_ptr<Condition, ComponentDestroyer> condition, Context& context)
-      : condition(std::move(condition)), context(context) {}
+  explicit ConditionCall(std::unique_ptr<Condition, ComponentDestroyer> condition) : condition(std::move(condition)) {}
 
-  bool evaluate() const override { return condition->evaluate(context); }
+  bool evaluate() const override { return condition->evaluate(); }
 };
 
 template <typename T, typename... Arguments>
@@ -117,6 +115,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     }
 
     bind_ports(declarations, ports, *blackboard, head);
+    object->context_ = &context;
     return object;
   };
 
@@ -128,7 +127,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
     const std::string head = to_string(expression.location) + ": " + expression.text + ": ";
     auto object = make(expression.text, ports, head);
-    return std::make_unique<ConditionCall>(std::unique_ptr<Condition, ComponentDestroyer>(static_cast<Condition*>(object.release())), context);
+    return std::make_unique<ConditionCall>(std::unique_ptr<Condition, ComponentDestroyer>(static_cast<Condition*>(object.release())));
   };
 
   auto condition = [&](const script::Expression& expression) { return script::compile_condition(expression, tree.environment, *blackboard, call); };
@@ -221,6 +220,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
       }
     }
 
+    created->context_ = &context;
     nodes[index] = std::move(created);
   }
 

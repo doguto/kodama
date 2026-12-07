@@ -11,7 +11,7 @@ class DelayNode final : public Node {
  public:
   DelayNode(const uint32_t child, const int32_t milliseconds) : child_(child), duration_(milliseconds) {}
 
-  NodeResult tick(Context& context) override;
+  NodeResult tick() override;
   void halt() override;
 
  private:

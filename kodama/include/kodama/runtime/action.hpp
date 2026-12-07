@@ -12,15 +12,15 @@ class Action : public Node {
   Action() { used_action = true; }
 
   // Running でない状態から入ったとき、on_tick の前に1回呼ばれる
-  virtual void on_start(Context&) {}
+  virtual void on_start() {}
 
-  virtual Status on_tick(Context& context) = 0;
+  virtual Status on_tick() = 0;
 
   // Running 中に外から中断されたときだけ呼ばれる
   virtual void on_halt() {}
 
  private:
-  NodeResult tick(Context& context) final;
+  NodeResult tick() final;
   void halt() final;
 
   bool running_ = false;

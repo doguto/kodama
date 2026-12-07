@@ -2,7 +2,7 @@
 
 namespace kodama::builtin {
 
-NodeResult InverterNode::tick(Context&) {
+NodeResult InverterNode::tick() {
   return running_child(child_);
 }
 

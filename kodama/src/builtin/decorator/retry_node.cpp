@@ -2,7 +2,7 @@
 
 namespace kodama::builtin {
 
-NodeResult RetryNode::tick(Context&) {
+NodeResult RetryNode::tick() {
   count_ = 0;
   return running_child(child_);
 }

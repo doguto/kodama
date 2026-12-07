@@ -10,7 +10,7 @@ namespace kodama {
 class CheckpointNode : public Node {
  public:
   // Running なら通過。Success / Failure なら上を halt して外し、その Status で終わる
-  virtual Status check(Context& context) = 0;
+  virtual Status check() = 0;
 
  protected:
   CheckpointNode() { need_check = true; }

@@ -10,7 +10,7 @@ class FallbackNode final : public Node {
  public:
   explicit FallbackNode(std::vector<uint32_t> children);
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
   NodeResult next(Status child_status) override;
   void halt() override;
 

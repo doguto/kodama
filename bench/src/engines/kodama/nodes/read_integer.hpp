@@ -12,7 +12,7 @@ namespace kodama_engine {
 struct ReadInteger : Action {
   In<int64_t> in{this, "in"};
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     global_sink += *in;
     return Status::Success;
   }

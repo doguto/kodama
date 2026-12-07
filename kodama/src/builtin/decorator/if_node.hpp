@@ -12,7 +12,7 @@ class IfNode final : public Node {
   IfNode(std::unique_ptr<script::BooleanExpression> condition, const uint32_t child, const Status otherwise)
       : condition_(std::move(condition)), child_(child), otherwise_(otherwise) {}
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
 
  private:
   std::unique_ptr<script::BooleanExpression> condition_;

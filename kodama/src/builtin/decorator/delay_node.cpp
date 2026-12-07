@@ -2,13 +2,13 @@
 
 namespace kodama::builtin {
 
-NodeResult DelayNode::tick(Context& context) {
+NodeResult DelayNode::tick() {
   if (!waiting_) {
-    deadline_ = context.now() + duration_;
+    deadline_ = context().now() + duration_;
     waiting_ = true;
   }
 
-  if (context.now() < deadline_) return stay();
+  if (context().now() < deadline_) return stay();
 
   waiting_ = false;
   return running_child(child_);

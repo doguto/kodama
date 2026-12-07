@@ -2,6 +2,6 @@
 
 namespace kodama::builtin {
 
-NodeResult ConstantNode::tick(Context&) { return done(status_); }
+NodeResult ConstantNode::tick() { return done(status_); }
 
 }  // namespace kodama::builtin

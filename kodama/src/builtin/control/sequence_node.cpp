@@ -5,7 +5,7 @@ namespace kodama::builtin {
 SequenceNode::SequenceNode(std::vector<uint32_t> children, const bool memory)
     : children_(std::move(children)), memory_(memory) {}
 
-NodeResult SequenceNode::tick(Context&) {
+NodeResult SequenceNode::tick() {
   if (children_.empty()) return done(Status::Success);
   return running_child(children_[position_]);
 }

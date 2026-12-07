@@ -13,7 +13,7 @@ class SwitchNode final : public Node {
   SwitchNode(std::vector<std::unique_ptr<script::BooleanExpression>> cases, std::vector<uint32_t> children)
       : cases_(std::move(cases)), children_(std::move(children)) {}
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
 
  private:
   std::vector<std::unique_ptr<script::BooleanExpression>> cases_;

@@ -6,7 +6,7 @@ namespace kodama::builtin {
 
 class AlwaysSuccessAction final : public Action {
  public:
-  Status on_tick(Context&) override { return Status::Success; }
+  Status on_tick() override { return Status::Success; }
 };
 
 }  // namespace kodama::builtin

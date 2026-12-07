@@ -2,7 +2,7 @@
 
 namespace kodama::builtin {
 
-NodeResult IfElseNode::tick(Context&) {
+NodeResult IfElseNode::tick() {
   return running_child(condition_->evaluate() ? then_child_ : else_child_);
 }
 

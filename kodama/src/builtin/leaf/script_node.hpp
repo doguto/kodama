@@ -12,7 +12,7 @@ class ScriptNode final : public Node {
  public:
   explicit ScriptNode(std::vector<std::unique_ptr<script::Assignment>> assignments) : assignments_(std::move(assignments)) {}
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
 
  private:
   std::vector<std::unique_ptr<script::Assignment>> assignments_;

@@ -11,7 +11,7 @@ class ParallelAllNode final : public Node {
  public:
   ParallelAllNode(Tree& tree, const std::vector<uint32_t>& children, int32_t failure_threshold);
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
   void halt() override;
 
  private:

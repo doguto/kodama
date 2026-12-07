@@ -38,7 +38,7 @@ Status Strand::tick() {
     for (size_t checkpoint_index = 0; checkpoint_index < checkpoints_size; checkpoint_index++) {
       const uint32_t position = checkpoints_[checkpoint_index];
       // need_check を立てるのは CheckpointNode だけ
-      const Status status = static_cast<CheckpointNode&>(*tree_.nodes_[path_[position]]).check(tree_.context_);
+      const Status status = static_cast<CheckpointNode&>(*tree_.nodes_[path_[position]]).check();
       if (status == Status::Running) continue;
 
       truncate(position + 1);
@@ -50,7 +50,7 @@ Status Strand::tick() {
     if (!interrupted) {
       Node& head_node = *tree_.nodes_[path_.back()];
       is_action_ticked = head_node.used_action;
-      result = head_node.tick(tree_.context_);
+      result = head_node.tick();
     }
   }
 
@@ -66,7 +66,7 @@ Status Strand::tick() {
         is_action_ticked = true;
       }
 
-      result = node.tick(tree_.context_);
+      result = node.tick();
       continue;
     }
 

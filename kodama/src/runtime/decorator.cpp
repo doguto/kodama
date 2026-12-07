@@ -16,14 +16,14 @@ void Decorator::attach(Tree& tree, const uint32_t child) {
   child_ = child;
 }
 
-NodeResult Decorator::tick(Context& context) {
+NodeResult Decorator::tick() {
   if (!running_) {
-    on_start(context);
+    on_start();
     running_ = true;
   }
 
   Child child(*strand_, child_);
-  const Status status = on_tick(context, child);
+  const Status status = on_tick(child);
   if (status == Status::Running) return stay();
 
   running_ = false;

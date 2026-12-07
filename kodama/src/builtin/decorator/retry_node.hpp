@@ -10,7 +10,7 @@ class RetryNode final : public Node {
  public:
   RetryNode(const uint32_t child, const int32_t limit) : child_(child), limit_(limit) {}
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
   NodeResult next(Status child_status) override;
 
  private:

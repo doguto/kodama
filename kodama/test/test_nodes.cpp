@@ -17,7 +17,7 @@ struct Retrigger : Decorator {
 
   Retrigger() { retrigger_instance = this; }
 
-  Status on_tick(Context&, Child& child) override {
+  Status on_tick(Child& child) override {
     ticks++;
 
     if (*trigger != seen) {
@@ -37,9 +37,9 @@ struct CountSuccess : Decorator {
   In<int> threshold{this, "n"};
   int got = 0;
 
-  void on_start(Context&) override { got = 0; }
+  void on_start() override { got = 0; }
 
-  Status on_tick(Context&, Child& child) override {
+  Status on_tick(Child& child) override {
     Status status = child.tick();
     if (status == Status::Success && ++got >= *threshold) return Status::Success;
     if (status == Status::Failure) return Status::Failure;
@@ -60,7 +60,7 @@ struct AddTo : Action {
   Status result;
   In<int64_t> step{this, "step", int64_t{1}};
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     counter.total += *step;
     return result;
   }
@@ -324,7 +324,7 @@ int main() {
     // ユーザーの登録が組み込みより優先
     Fixture other_fixture;
     struct No : Action {
-      Status on_tick(Context&) override { return Status::Failure; }
+      Status on_tick() override { return Status::Failure; }
     };
     other_fixture.builder.register_node<No>("AlwaysSuccess");
 
@@ -337,7 +337,7 @@ int main() {
   {
     Fixture fixture;
     struct SwitchLight : Action {
-      Status on_tick(Context&) override { return Status::Success; }
+      Status on_tick() override { return Status::Success; }
     };
     fixture.builder.register_node<SwitchLight>("SwitchLight");
     CHECK(fixture.build("<SwitchLight/>")->tick() == Status::Success);

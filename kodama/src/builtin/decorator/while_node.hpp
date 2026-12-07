@@ -11,8 +11,8 @@ class WhileNode final : public CheckpointNode {
  public:
   WhileNode(std::unique_ptr<script::BooleanExpression> condition, uint32_t child, int32_t loop_count, Status otherwise);
 
-  NodeResult tick(Context&) override;
-  Status check(Context&) override;
+  NodeResult tick() override;
+  Status check() override;
   NodeResult next(Status child_status) override;
 
  private:

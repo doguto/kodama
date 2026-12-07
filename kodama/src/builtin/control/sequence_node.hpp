@@ -12,7 +12,7 @@ class SequenceNode final : public Node {
   // SequenceWithMemory は失敗した子から入り直す
   SequenceNode(std::vector<uint32_t> children, bool memory);
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
   NodeResult next(Status child_status) override;
   void halt() override;
 

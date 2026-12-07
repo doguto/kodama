@@ -10,7 +10,7 @@ namespace kodama_engine {
 struct IsPositive : Condition {
   In<int64_t> value{this, "x"};
 
-  bool evaluate(Context&) override { return *value > 0; }
+  bool evaluate() override { return *value > 0; }
 };
 
 }  // namespace kodama_engine

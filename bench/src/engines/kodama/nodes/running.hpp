@@ -6,7 +6,7 @@ using namespace kodama;
 namespace kodama_engine {
 
 struct Running : Action {
-  Status on_tick(Context&) override { return Status::Running; }
+  Status on_tick() override { return Status::Running; }
 };
 
 }  // namespace kodama_engine

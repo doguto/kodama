@@ -10,7 +10,7 @@ class RepeatNode final : public Node {
  public:
   RepeatNode(const uint32_t child, const int32_t limit) : child_(child), limit_(limit) {}
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
   NodeResult next(Status child_status) override;
 
  private:

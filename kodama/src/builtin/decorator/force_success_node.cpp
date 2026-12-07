@@ -2,7 +2,7 @@
 
 namespace kodama::builtin {
 
-NodeResult ForceSuccessNode::tick(Context&) {
+NodeResult ForceSuccessNode::tick() {
   return running_child(child_);
 }
 

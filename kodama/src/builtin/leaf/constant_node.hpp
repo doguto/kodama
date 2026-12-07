@@ -7,7 +7,7 @@ class ConstantNode final : public Node {
  public:
   explicit ConstantNode(const Status status) : status_(status) {}
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
 
  private:
   Status status_;

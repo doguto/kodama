@@ -4,12 +4,12 @@
 
 namespace kodama::builtin {
 
-void SleepAction::on_start(Context& context) {
-  until_ = context.now() + std::chrono::milliseconds(*milliseconds_);
+void SleepAction::on_start() {
+  until_ = context().now() + std::chrono::milliseconds(*milliseconds_);
 }
 
-Status SleepAction::on_tick(Context& context) {
-  return context.now() < until_ ? Status::Running : Status::Success;
+Status SleepAction::on_tick() {
+  return context().now() < until_ ? Status::Running : Status::Success;
 }
 
 }  // namespace kodama::builtin

@@ -2,7 +2,7 @@
 
 namespace kodama::builtin {
 
-NodeResult KeepRunningUntilFailureNode::tick(Context&) {
+NodeResult KeepRunningUntilFailureNode::tick() {
   return running_child(child_);
 }
 

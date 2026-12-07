@@ -128,7 +128,7 @@ struct IsBatteryLow : Condition {
   In<double> battery{this, "battery"};
   In<double> threshold{this, "threshold", 0.2};
 
-  bool evaluate(Context&) override { return *battery < *threshold; }
+  bool evaluate() override { return *battery < *threshold; }
 };
 ```
 

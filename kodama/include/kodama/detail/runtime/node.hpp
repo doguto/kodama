@@ -21,7 +21,7 @@ struct NodeResult {
 class Node : public Component {
  public:
   // 積んだ直後と、先端として再開するときに呼ばれる
-  virtual NodeResult tick(Context& context) = 0;
+  virtual NodeResult tick() = 0;
 
   // 積んだ子が終わったときに呼ばれる
   virtual NodeResult next(Status child_status);

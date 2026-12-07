@@ -10,7 +10,7 @@ struct Copy : Action {
   In<std::string> in{this, "in"};
   Out<std::string> out{this, "out"};
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     out.set(*in);
     return Status::Success;
   }

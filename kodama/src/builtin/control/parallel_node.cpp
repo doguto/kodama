@@ -9,7 +9,7 @@ ParallelNode::ParallelNode(Tree& tree, const std::vector<uint32_t>& children, co
   for (size_t child_index = 0; child_index < children.size(); child_index++) strands_.emplace_back(tree);
 }
 
-NodeResult ParallelNode::tick(Context&) {
+NodeResult ParallelNode::tick() {
   int successes = 0, failures = 0;
 
   for (size_t child_index = 0; child_index < strands_.size(); child_index++) {

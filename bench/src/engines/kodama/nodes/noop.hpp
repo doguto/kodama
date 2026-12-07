@@ -8,7 +8,7 @@ using namespace kodama;
 namespace kodama_engine {
 
 struct Noop : Action {
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     global_sink = global_sink + 1;
     return Status::Success;
   }

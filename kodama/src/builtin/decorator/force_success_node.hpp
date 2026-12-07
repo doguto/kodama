@@ -9,7 +9,7 @@ class ForceSuccessNode final : public Node {
  public:
   explicit ForceSuccessNode(const uint32_t child) : child_(child) {}
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
   NodeResult next(Status child_status) override;
 
  private:

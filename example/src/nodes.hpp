@@ -14,7 +14,7 @@ struct IsBatteryLow : Condition {
   In<double> battery{this, "battery"};
   In<double> threshold{this, "threshold"};
 
-  bool evaluate(Context&) override { return *battery < *threshold; }
+  bool evaluate() override { return *battery < *threshold; }
 };
 
 struct MoveTo : Action {
@@ -23,14 +23,14 @@ struct MoveTo : Action {
   bool moving = false;
   Clock::time_point arrival{};
 
-  Status on_tick(Context& context) override {
+  Status on_tick() override {
     if (!moving) {
       moving = true;
-      arrival = context.now() + milliseconds(*duration_milliseconds);
+      arrival = context().now() + milliseconds(*duration_milliseconds);
       std::printf("[MoveTo] -> %s\n", goal->c_str());
     }
 
-    if (context.now() < arrival) return Status::Running;
+    if (context().now() < arrival) return Status::Running;
 
     moving = false;
     return Status::Success;
@@ -45,7 +45,7 @@ struct MoveTo : Action {
 struct WaitForItem : Action {
   In<bool> visible{this, "visible"};
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     return *visible ? Status::Success : Status::Running;
   }
 };
@@ -58,7 +58,7 @@ struct Grasp : Action {
   Out<bool> holding{this, "holding"};
   int attempts = 0;
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     if (++attempts % 2 == 1) {
       std::printf("[Grasp] slipped\n");
       return Status::Failure;
@@ -78,7 +78,7 @@ struct Charge : Action {
   In<double> battery{this, "battery"};
   In<double> target{this, "target"};
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     if (!world.charging) {
       world.charging = true;
       std::printf("[Charge] start (battery %.2f)\n", *battery);

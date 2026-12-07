@@ -4,8 +4,13 @@
 #include <vector>
 
 #include "kodama/blackboard/slot.hpp"
+#include "kodama/component/context.hpp"
 
 namespace kodama {
+
+namespace builder {
+class Generator;
+}
 
 // In<T> / Out<T> が持ち主に登録する、ポート1つの宣言
 struct PortDeclaration {
@@ -36,6 +41,15 @@ class Component {
 
   // In<T> / Out<T> が呼ぶ。builder の外で作られたときは捨てる
   void declare_port(PortDeclaration declaration);
+
+ protected:
+  // 作ったあとで Generator が設定するので、コンストラクタの中では使えない
+  Context& context() const { return *context_; }
+
+ private:
+  friend class builder::Generator;
+
+  Context* context_ = nullptr;
 };
 
 // builder が Tree の領域に置いたものを持つ。領域は Tree がまとめて解放するので、デストラクタだけ呼ぶ

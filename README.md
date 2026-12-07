@@ -47,13 +47,13 @@ using namespace kodama;
 
 struct IsTargetVisible : Condition {
   In<bool> visible{this, "visible"};
-  bool evaluate(Context&) override { return *visible; }
+  bool evaluate() override { return *visible; }
 };
 
 struct Approach : Action {
   In<double> speed{this, "speed", 0.5};  // 省略したら 0.5
-  void on_start(Context&) override { /* 入ったときに1回: 目標を決める */ }
-  Status on_tick(Context&) override { /* 指令を出す */ return Status::Running; }
+  void on_start() override { /* 入ったときに1回: 目標を決める */ }
+  Status on_tick() override { /* 指令を出す */ return Status::Running; }
   void on_halt() override { /* 停止 */ }
 };
 
@@ -81,7 +81,8 @@ int main() {
 ```
 
 - `Action` は `on_start`・`on_tick`・`on_halt` を持つ。`on_start` は Running でない状態から入ったときに `on_tick` の前に1回、`on_halt` は Running 中に外から止められたときだけ呼ばれる
-- `Condition` は `bool evaluate(Context&)` だけを持つ。Running を返さず、`on_start`・`on_halt` もない。XML の要素としては書けず、式の中で呼ぶ。最適化で呼び出しが省かれることがある（`IsTargetVisible(...) && false` は `false` になる）ので、副作用を持たせない
+- `Condition` は `bool evaluate()` だけを持つ。Running を返さず、`on_start`・`on_halt` もない。XML の要素としては書けず、式の中で呼ぶ。最適化で呼び出しが省かれることがある（`IsTargetVisible(...) && false` は `false` になる）ので、副作用を持たせない
+- 時刻などの tick の情報は `context()` で読む（`context().now()`）。Generator が作ったあとで設定するので、コンストラクタの中では使えない
 - ポートは `In<T>` / `Out<T>` のメンバとして宣言する。`register_node<T>` / `register_condition<T>` は `T` を1回作ってポートの名前と型を読み、捨てる。そのためコンストラクタに副作用を持たせず、ポートの組は条件で変えない
 - ハードウェアのハンドルなど外部のオブジェクトは、登録時の引数でコンストラクタに渡す（`builder.register_node<Approach>("Approach", std::ref(robot))`）。引数はコピーして持つので、参照は `std::ref` で包み、参照先を `Tree` より長く生かす
 - 1つの `TreeBuilder` から、別々の Blackboard を持つ `Tree` を何個でも作れる

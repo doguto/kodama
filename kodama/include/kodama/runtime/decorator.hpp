@@ -32,15 +32,15 @@ class Child {
 };
 
 // 子を1つ持つ独自ノード。TreeBuilder::register_node<T>("Name") で登録し、XML では子を1つ書く。
-// 入ったときは on_start(Context&) のあとに on_tick が呼ばれ、以降は毎 tick 呼ばれる（子が Running の間も）。
+// 入ったときは on_start() のあとに on_tick が呼ばれ、以降は毎 tick 呼ばれる（子が Running の間も）。
 // Running 以外を返したときに子が実行中なら、自動で halt される。
 class Decorator : public Node {
  public:
   Decorator() { used_action = true; }
 
-  virtual void on_start(Context&) {}
+  virtual void on_start() {}
 
-  virtual Status on_tick(Context& context, Child& child) = 0;
+  virtual Status on_tick(Child& child) = 0;
 
   // Running 中に外から中断されたときだけ呼ばれる
   virtual void on_halt() {}
@@ -51,7 +51,7 @@ class Decorator : public Node {
   // strand は Tree が要るので、catalog が作ったあとで Generator が渡す
   void attach(Tree& tree, uint32_t child);
 
-  NodeResult tick(Context& context) final;
+  NodeResult tick() final;
   void halt() final;
 
   std::optional<Strand> strand_;

@@ -11,8 +11,8 @@ class TimeoutNode final : public CheckpointNode {
  public:
   TimeoutNode(uint32_t child, int32_t milliseconds);
 
-  NodeResult tick(Context& context) override;
-  Status check(Context& context) override;
+  NodeResult tick() override;
+  Status check() override;
   NodeResult next(Status child_status) override;
 
  private:

@@ -2,7 +2,7 @@
 
 namespace kodama::builtin {
 
-NodeResult RepeatNode::tick(Context&) {
+NodeResult RepeatNode::tick() {
   count_ = 0;
   return running_child(child_);
 }
