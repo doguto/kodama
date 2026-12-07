@@ -26,8 +26,8 @@ class Compiler {
       case Operation::Literal: return std::make_unique<ConstantBoolean>(node.boolean);
       case Operation::Variable: return std::make_unique<ReadBoolean>(typed_slot<bool>(node));
       case Operation::Not: return std::make_unique<LogicalNot>(boolean(node.children[0]));
-      case Operation::And: return std::make_unique<LogicalAnd>(boolean(node.children[0]), boolean(node.children[1]));
-      case Operation::Or: return std::make_unique<LogicalOr>(boolean(node.children[0]), boolean(node.children[1]));
+      case Operation::And: return std::make_unique<LogicalAnd>(operands(node));
+      case Operation::Or: return std::make_unique<LogicalOr>(operands(node));
       case Operation::Less: return comparison<std::less<>>(node);
       case Operation::LessEqual: return comparison<std::less_equal<>>(node);
       case Operation::Greater: return comparison<std::greater<>>(node);
@@ -61,6 +61,21 @@ class Compiler {
   }
 
  private:
+  // 同じ演算子（&& か ||）の入れ子を、左から順に1列に並べる
+  std::vector<std::unique_ptr<BooleanExpression>> operands(const Expression& node) {
+    std::vector<std::unique_ptr<BooleanExpression>> out;
+    collect(node, node.operation, out);
+    return out;
+  }
+
+  void collect(const Expression& node, const Operation operation, std::vector<std::unique_ptr<BooleanExpression>>& out) {
+    if (node.operation != operation) {
+      out.push_back(boolean(node));
+      return;
+    }
+    for (auto& child : node.children) collect(child, operation, out);
+  }
+
   SlotBase* read(const Expression& node) { return blackboard_.find(node.text); }
 
   template <class T>
