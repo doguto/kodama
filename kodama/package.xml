@@ -2,10 +2,13 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>kodama</name>
-  <version>0.1.0</version>
+  <version>1.0.0</version>
   <description>Fast behavior tree core for robots (no ROS dependency)</description>
-  <maintainer email="kuto@example.com">Kuto</maintainer>
-  <license>TBD</license>
+  <maintainer email="131944614+doguto@users.noreply.github.com">Kuto</maintainer>
+  <license>MIT</license>
+
+  <url type="repository">https://github.com/doguto/kodama</url>
+  <url type="bugtracker">https://github.com/doguto/kodama/issues</url>
 
   <buildtool_depend>cmake</buildtool_depend>
 
