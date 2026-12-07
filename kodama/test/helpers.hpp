@@ -87,12 +87,12 @@ struct Script : Action {
     if (Collector::current) Collector::current->scripts.push_back(this);
   }
 
-  void on_start(Context&) override {
+  void on_start() override {
     starts++;
     ticks_at_start = ticks;
   }
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     ticks++;
     return behavior();
   }
@@ -112,7 +112,7 @@ struct IsPositive : Condition {
     if (Collector::current) Collector::current->conditions.push_back(this);
   }
 
-  bool evaluate(Context&) override {
+  bool evaluate() override {
     evaluations++;
     return *value > 0;
   }

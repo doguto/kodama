@@ -46,6 +46,9 @@ enum class Kind : uint8_t {
 
   CustomDecorator,
 
+  // 登録された、子を1つ以上持つノード
+  CustomControl,
+
   // 登録された Action。1 tick に1つだけ tick() される
   Action,
 
@@ -72,6 +75,23 @@ constexpr bool is_decorator(Kind kind) {
     case Kind::If:
     case Kind::While:
     case Kind::CustomDecorator:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// 子は1つ以上。デコレータ・葉でなければ制御ノード
+constexpr bool is_control(Kind kind) {
+  switch (kind) {
+    case Kind::Sequence:
+    case Kind::SequenceWithMemory:
+    case Kind::Fallback:
+    case Kind::Parallel:
+    case Kind::ParallelAll:
+    case Kind::Switch:
+    case Kind::IfElse:
+    case Kind::CustomControl:
       return true;
     default:
       return false;

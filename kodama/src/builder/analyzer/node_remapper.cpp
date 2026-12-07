@@ -43,6 +43,8 @@ std::unique_ptr<ir::Node> NodeRemapper::remap(const ir::Node& node) const {
   out->parameter = control.parameter;
   out->second_parameter = control.second_parameter;
   for (auto& condition : control.cases) out->cases.push_back(copy_condition(*condition));
+  out->type = control.type;
+  out->ports = copy_ports(control.ports);
   for (auto& child : control.children) out->children.push_back(remap(*child));
   return out;
 }

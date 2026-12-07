@@ -9,7 +9,7 @@
 
 namespace kodama::builder {
 
-// NodeCatalog に登録する種別。子が無ければアクション・条件、子が1つなら独自デコレータ
+// NodeCatalog に登録する種別。子が無ければアクション・条件、子があれば独自デコレータか独自の制御ノード
 class RegisteredNodeAnalyzer {
  public:
   explicit RegisteredNodeAnalyzer(TreeContext& context) : context_(context) {}

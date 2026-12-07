@@ -47,13 +47,13 @@ using namespace kodama;
 
 struct IsTargetVisible : Condition {
   In<bool> visible{this, "visible"};
-  bool evaluate(Context&) override { return *visible; }
+  bool evaluate() override { return *visible; }
 };
 
 struct Approach : Action {
   In<double> speed{this, "speed", 0.5};  // 省略したら 0.5
-  void on_start(Context&) override { /* 入ったときに1回: 目標を決める */ }
-  Status on_tick(Context&) override { /* 指令を出す */ return Status::Running; }
+  void on_start() override { /* 入ったときに1回: 目標を決める */ }
+  Status on_tick() override { /* 指令を出す */ return Status::Running; }
   void on_halt() override { /* 停止 */ }
 };
 
@@ -81,7 +81,8 @@ int main() {
 ```
 
 - `Action` は `on_start`・`on_tick`・`on_halt` を持つ。`on_start` は Running でない状態から入ったときに `on_tick` の前に1回、`on_halt` は Running 中に外から止められたときだけ呼ばれる
-- `Condition` は `bool evaluate(Context&)` だけを持つ。Running を返さず、`on_start`・`on_halt` もない。XML の要素としては書けず、式の中で呼ぶ。最適化で呼び出しが省かれることがある（`IsTargetVisible(...) && false` は `false` になる）ので、副作用を持たせない
+- `Condition` は `bool evaluate()` だけを持つ。Running を返さず、`on_start`・`on_halt` もない。XML の要素としては書けず、式の中で呼ぶ。最適化で呼び出しが省かれることがある（`IsTargetVisible(...) && false` は `false` になる）ので、副作用を持たせない
+- 時刻などの tick の情報は `context()` で読む（`context().now()`）。Generator が作ったあとで設定するので、コンストラクタの中では使えない
 - ポートは `In<T>` / `Out<T>` のメンバとして宣言する。`register_node<T>` / `register_condition<T>` は `T` を1回作ってポートの名前と型を読み、捨てる。そのためコンストラクタに副作用を持たせず、ポートの組は条件で変えない
 - ハードウェアのハンドルなど外部のオブジェクトは、登録時の引数でコンストラクタに渡す（`builder.register_node<Approach>("Approach", std::ref(robot))`）。引数はコピーして持つので、参照は `std::ref` で包み、参照先を `Tree` より長く生かす
 - 1つの `TreeBuilder` から、別々の Blackboard を持つ `Tree` を何個でも作れる
@@ -107,7 +108,7 @@ int main() {
 </Kodama>
 ```
 
-- 要素名は制御ノード（`Sequence`・`Timeout milliseconds`・`Repeat cycles`・`Retry attempts`・`Parallel success_count failure_count` など）か、`register_node` で登録した Action・独自デコレータの種別名。属性はポートになる。ノードに名前を付ける属性（BT.CPP の `name`）はなく、ノード名は要素名で決まる
+- 要素名は制御ノード（`Sequence`・`Timeout milliseconds`・`Repeat cycles`・`Retry attempts`・`Parallel success_count failure_count` など）か、`register_node` で登録した Action・独自デコレータ・独自の制御ノードの種別名。属性はポートになる。ノードに名前を付ける属性（BT.CPP の `name`）はなく、ノード名は要素名で決まる
 - Condition は `If`・`While`・`IfElse` の `if` 属性（と `Script` の式）の中で `名前(ポート: 値, ...)` と呼ぶ。値はキー名（`{}` は付けない）か、リテラル（数値・`'文字列'`・`true`・`false`）。デフォルト値のあるポートは省略できる
 - ツリーは自分のキーだけで閉じていて、1本ずつ単体で型を検査する。キーの型は、つながるポートの型・`<Variable>`・呼び出し先のツリー・スクリプトの代入から決まる。食い違いは `trees.xml:12:7: 'goal' is int here, but string in trees.xml:8:9` のように位置付きで出る
 - `SubTree` は構築時に展開するので、実行時のコストはない。属性は呼び出し先のキーへの引数で、`{key}` は呼び出し側のキーに、`{@key}` は根（入口のツリー）のキーにつなぎ、それ以外はリテラルとして渡す。呼び出し先にないキーを書くとエラー。引数にないキーは呼び出しごとの非公開キー（`Approach#1/key`）になる。`_autoremap="true"` で、引数にないキーを呼び出し側の同じ名前のキーにつなぐ（`_` で始まるキーは除く）
@@ -137,27 +138,60 @@ tree = std::move(next);  // Blackboard は同じものを渡したので引き�
 
 詳細は [`docs/design.md`](docs/design.md)。
 
-## 独自デコレータと組み込みノード
+## 独自デコレータ・独自の制御ノードと組み込みノード
 
-子を1つ持つ独自ノードは `Decorator` を継承して作り、Action と同じく `register_node` で登録する。XML では子を1つ書く。
+子を1つ持つ独自ノードは `Decorator` を継承して作り、Action と同じく `register_node` で登録する。XML では子を1つ書く。組み込みの `Inverter`・`Repeat`・`Timeout` なども同じ `Decorator` を継承している。
 
 ```cpp
 struct Cooldown : Decorator {
   In<int> milliseconds{this, "milliseconds"};
-  Clock::time_point next{};
-  Status on_tick(Context& context, Child& child) override {
-    if (!child.running() && context.now() < next) return Status::Failure;
-    Status status = child.tick();          // Running 中なら続きから（深い子でも安い）
-    if (status != Status::Running) next = context.now() + std::chrono::milliseconds(*milliseconds);
-    return status;
+  Clock::time_point ready{};
+
+  // 入るときに呼ばれる
+  NodeResult tick() override {
+    if (context().now() < ready) return done(Status::Failure);
+    return enter_child();
+  }
+
+  // 子が終わったときに呼ばれる
+  NodeResult next(Status child_status) override {
+    ready = context().now() + std::chrono::milliseconds(*milliseconds);
+    return done(child_status);
   }
 };
 builder.register_node<Cooldown>("Cooldown");
 ```
 
-- `on_tick` は子が Running の間も毎 tick 呼ばれる。`child.halt()` で止め、次の `child.tick()` は最初からになる
-- Running 以外を返したときに子が実行中なら、自動で止める
-- 子は自分の strand で動く。親の strand からは、独自デコレータが Action 1つに数えられる
+- `tick()` は `enter_child()`（子に入る）・`done(status)`（終わる）・`stay()`（Running のまま留まり、次の tick にまた `tick()` される）のどれかを返す。`next()` も同じで、`enter_child()` を返すと子に入り直す。`next()` を書かなければ子の結果をそのまま返す
+- 子は親と同じ strand に積まれる。独自デコレータは Action に数えず、組み込みのデコレータと同じ tick 数で動く
+- 子が Running の間も見張るなら、コンストラクタで `enable_check()` を呼び、`Status check()` を書く。毎 tick、子より先に呼ばれ、Running 以外を返すと子を halt してその Status で終わる。`enable_check()` したノードは `stay()` を返せない
+- 途中で止められたときは `halt()` が呼ばれる。入る前の状態に戻す
+- 子を 1 tick に何度も回すことや、実行中の子を入り直させることはできない
+
+子を1つ以上持つ独自ノードは `Control` を継承して作る。組み込みの `Sequence`・`Fallback`・`Switch` なども同じ `Control` を継承している。
+
+```cpp
+// 前回成功した子から試す Fallback
+struct StickyFallback : Control {
+  size_t start = 0, tried = 0;
+
+  NodeResult tick() override {
+    tried = 0;
+    return enter_child(start);
+  }
+
+  NodeResult next(Status child_status) override {
+    if (child_status == Status::Success) return done(Status::Success);
+    if (++tried == child_count()) return done(Status::Failure);
+    start = (start + 1) % child_count();
+    return enter_child(start);
+  }
+};
+builder.register_node<StickyFallback>("StickyFallback");
+```
+
+- 書き方は `Decorator` と同じで、子には `enter_child(position)` で入る。子の数は `child_count()`
+- 子は親と同じ strand に積まれ、独自の制御ノードは Action に数えない。子ごとに strand を持つ `Parallel` のようなノードは作れない
 - 省略できるポートはデフォルト値つきで宣言する（`In<int> x{this, "x", 0}`）
 
 BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部の子の終了を待つ）、`RetryUntilSuccessful`、`Timeout msec`・`Delay delay_msec`・`Repeat num_cycles`・`Retry num_attempts`（kodama の属性名は `milliseconds`・`cycles`・`attempts`）、`Switch2`〜（`Switch variable case_1 ...`、子に入るときだけ case を評価する）、`AlwaysSuccess`・`AlwaysFailure`・`Sleep milliseconds`（登録不要の Action）。
@@ -206,7 +240,7 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 - [x] ツリー定義ファイル
 - [x] SubTree
 - [x] 式言語（`Script`・`If`・`While`・`IfElse`、式の中の Condition の呼び出し）
-- [x] 独自デコレータの登録、`ParallelAll`・`Switch` など
+- [x] 独自デコレータ・独自の制御ノードの登録、`ParallelAll`・`Switch` など
 - [ ] `WhileDoElse`、独自の制御ノード（子が複数）
 - [ ] ROS 2 連携パッケージ（`kodama_ros`：アクション・サービス・トピック用ノード）
 - [ ] 可視化（状態変化の通知 → Web UI）

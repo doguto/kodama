@@ -2,15 +2,17 @@
 
 namespace kodama::builtin {
 
-TimeoutNode::TimeoutNode(const uint32_t child, const int32_t milliseconds) : child_(child), duration_(milliseconds) {}
-
-NodeResult TimeoutNode::tick(Context& context) {
-  deadline_ = context.now() + duration_;
-  if (context.now() >= deadline_) return done(Status::Failure);
-  return running_child(child_);
+TimeoutNode::TimeoutNode(const int32_t milliseconds) : duration_(milliseconds) {
+  enable_check();
 }
 
-Status TimeoutNode::check(Context& context) { return context.now() < deadline_ ? Status::Running : Status::Failure; }
+NodeResult TimeoutNode::tick() {
+  deadline_ = context().now() + duration_;
+  if (context().now() >= deadline_) return done(Status::Failure);
+  return enter_child();
+}
+
+Status TimeoutNode::check() { return context().now() < deadline_ ? Status::Running : Status::Failure; }
 
 NodeResult TimeoutNode::next(const Status child_status) { return done(child_status); }
 

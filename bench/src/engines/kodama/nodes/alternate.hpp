@@ -9,7 +9,7 @@ namespace kodama_engine {
 struct Alternate : Condition {
   bool holds = false;
 
-  bool evaluate(Context&) override {
+  bool evaluate() override {
     holds = !holds;
     return holds;
   }

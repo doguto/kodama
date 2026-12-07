@@ -6,7 +6,7 @@
 using namespace test;
 
 struct Pass : Decorator {
-  Status on_tick(Context&, Child& child) override { return child.tick(); }
+  NodeResult tick() override { return enter_child(); }
 };
 
 int main() {
@@ -72,7 +72,7 @@ int main() {
   // ノードは Tree の領域にまとめて置くが、登録した型のアラインメントは守る
   {
     struct alignas(64) Aligned : Action {
-      Status on_tick(Context&) override { return reinterpret_cast<uintptr_t>(this) % 64 == 0 ? Status::Success : Status::Failure; }
+      Status on_tick() override { return reinterpret_cast<uintptr_t>(this) % 64 == 0 ? Status::Success : Status::Failure; }
     };
     fixture.builder.register_node<Aligned>("Aligned");
 

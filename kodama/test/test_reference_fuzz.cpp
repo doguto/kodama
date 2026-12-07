@@ -187,9 +187,9 @@ struct KodamaScripted : Action {
   In<std::string> pattern{this, "pattern"};
   int step = 0;
 
-  void on_start(Context&) override { *log_output += "s" + std::to_string(*id) + " "; }
+  void on_start() override { *log_output += "s" + std::to_string(*id) + " "; }
 
-  Status on_tick(Context&) override { return scripted(*pattern, *id, step); }
+  Status on_tick() override { return scripted(*pattern, *id, step); }
 
   void on_halt() override {
     *log_output += "h" + std::to_string(*id) + " ";
@@ -200,13 +200,13 @@ struct KodamaScripted : Action {
 struct KodamaGuard : Condition {
   In<int> value{this, "x"};
 
-  bool evaluate(Context&) override { return guard(*value); }
+  bool evaluate() override { return guard(*value); }
 };
 
 struct KodamaWriter : Action {
   Out<int> out{this, "out"};
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     out.set((++writer_value % 3) - 1);
     return Status::Success;
   }

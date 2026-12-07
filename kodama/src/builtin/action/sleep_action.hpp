@@ -8,8 +8,8 @@ namespace kodama::builtin {
 // Sleep milliseconds（Wait は別名）。登録しなくても使える Action。スレッドを使わず、時刻の比較だけで待つ
 class SleepAction final : public Action {
  public:
-  void on_start(Context& context) override;
-  Status on_tick(Context& context) override;
+  void on_start() override;
+  Status on_tick() override;
 
  private:
   In<int> milliseconds_{this, "milliseconds"};

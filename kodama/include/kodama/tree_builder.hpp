@@ -12,6 +12,7 @@
 #include "kodama/blackboard/blackboard.hpp"
 #include "kodama/runtime/action.hpp"
 #include "kodama/component/condition.hpp"
+#include "kodama/runtime/control.hpp"
 #include "kodama/runtime/decorator.hpp"
 #include "kodama/tree.hpp"
 
@@ -22,7 +23,7 @@ class NodeCatalog;
 }
 
 // 登録した種別がどこに書けるか
-enum class NodeCategory : uint8_t { Action, Decorator, Condition };
+enum class NodeCategory : uint8_t { Action, Decorator, Control, Condition };
 
 // 登録した型を、builder が用意した場所に作る。場所は Tree がノードをまとめて置く領域
 struct ComponentFactory {
@@ -50,14 +51,16 @@ class TreeBuilder {
   template <typename T, typename... Arguments>
   void register_node(const std::string& id, Arguments&&... arguments) {
     static_assert(
-      std::is_base_of_v<Action, T> || std::is_base_of_v<Decorator, T>,
-      "T must derive from kodama::Action or kodama::Decorator (conditions use register_condition)"
+      std::is_base_of_v<Action, T> || std::is_base_of_v<Decorator, T> || std::is_base_of_v<Control, T>,
+      "T must derive from kodama::Action, kodama::Decorator or kodama::Control (conditions use register_condition)"
     );
     static_assert(std::is_constructible_v<T, const std::decay_t<Arguments>&...>, "T must be constructible from the given arguments");
     add(
       id,
       ComponentFactory::of<T>(std::forward<Arguments>(arguments)...),
-      std::is_base_of_v<Decorator, T> ? NodeCategory::Decorator : NodeCategory::Action
+      std::is_base_of_v<Decorator, T> ? NodeCategory::Decorator
+      : std::is_base_of_v<Control, T> ? NodeCategory::Control
+                                      : NodeCategory::Action
     );
   }
 

@@ -2,9 +2,9 @@
 
 namespace kodama::builtin {
 
-NodeResult RetryNode::tick(Context&) {
+NodeResult RetryNode::tick() {
   count_ = 0;
-  return running_child(child_);
+  return enter_child();
 }
 
 NodeResult RetryNode::next(const Status child_status) {
@@ -12,7 +12,7 @@ NodeResult RetryNode::next(const Status child_status) {
 
   ++count_;
   if (limit_ >= 0 && count_ >= limit_) return done(Status::Failure);
-  return running_child(child_);
+  return enter_child();
 }
 
 }  // namespace kodama::builtin

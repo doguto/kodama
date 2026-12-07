@@ -20,7 +20,7 @@ struct Add : Action {
   In<int> right{this, "b", 0};
   Out<int> out{this, "out"};
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     out.set(*left + *right);
     return Status::Success;
   }
@@ -29,13 +29,13 @@ struct Add : Action {
 struct ReadPosition : Action {
   In<Position> position{this, "p"};
 
-  Status on_tick(Context&) override { return position->value == 1.5 && position->y == -2 ? Status::Success : Status::Failure; }
+  Status on_tick() override { return position->value == 1.5 && position->y == -2 ? Status::Success : Status::Failure; }
 };
 
 struct ReadString : Action {
   In<std::string> text{this, "s"};
 
-  Status on_tick(Context&) override { return *text == "hello world" ? Status::Success : Status::Failure; }
+  Status on_tick() override { return *text == "hello world" ? Status::Success : Status::Failure; }
 };
 
 // 文字列から読めない型
@@ -46,7 +46,7 @@ struct Pose {
 struct WritePose : Action {
   Out<Pose> pose{this, "pose"};
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     pose.set({3});
     return Status::Success;
   }
@@ -55,14 +55,14 @@ struct WritePose : Action {
 struct ReadPose : Action {
   In<Pose> pose{this, "pose"};
 
-  Status on_tick(Context&) override { return pose->x == 3 ? Status::Success : Status::Failure; }
+  Status on_tick() override { return pose->x == 3 ? Status::Success : Status::Failure; }
 };
 
 // コンストラクタの中で別の Component を作る。その Component のポートは、自分のポートに混ざらない
 struct Positive : Condition {
   In<int> value{this, "value"};
 
-  bool evaluate(Context&) override { return *value > 0; }
+  bool evaluate() override { return *value > 0; }
 };
 
 struct AddWithInner : Action {
@@ -70,7 +70,7 @@ struct AddWithInner : Action {
   std::unique_ptr<Condition> inner = std::make_unique<Positive>();
   Out<int> out{this, "out"};
 
-  Status on_tick(Context&) override {
+  Status on_tick() override {
     out.set(*left + 1);
     return Status::Success;
   }
@@ -80,7 +80,7 @@ struct AddWithInner : Action {
 struct ReadFromHeap : Action {
   std::unique_ptr<In<int>> value = std::make_unique<In<int>>(this, "v");
 
-  Status on_tick(Context&) override { return **value == 7 ? Status::Success : Status::Failure; }
+  Status on_tick() override { return **value == 7 ? Status::Success : Status::Failure; }
 };
 
 int main() {
@@ -217,7 +217,7 @@ int main() {
       In<Position> position{this, "p"};
       In<double> range{this, "range", 2.0};
 
-      bool evaluate(Context&) override { return position->value * position->value + position->y * position->y <= *range * *range; }
+      bool evaluate() override { return position->value * position->value + position->y * position->y <= *range * *range; }
     };
     fixture.builder.register_condition<Near>("Near");
 

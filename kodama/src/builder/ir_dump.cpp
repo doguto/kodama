@@ -175,6 +175,7 @@ class Dumper {
       case Kind::Parallel:
       case Kind::ParallelAll:
         return out + " success_threshold=" + std::to_string(control.parameter) + " failure_threshold=" + std::to_string(control.second_parameter);
+      case Kind::CustomControl: return out + " " + control.type + ports_text(control.ports);
       default: return out;
     }
   }

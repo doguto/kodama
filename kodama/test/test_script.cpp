@@ -7,7 +7,7 @@ using namespace test;
 struct TakeInteger : Action {
   In<int> value{this, "x"};
 
-  Status on_tick(Context&) override { return *value > 0 ? Status::Success : Status::Failure; }
+  Status on_tick() override { return *value > 0 ? Status::Success : Status::Failure; }
 };
 
 int main() {

@@ -6,9 +6,12 @@
 
 #include "builder/generator/flat_tree.hpp"
 #include "kodama/runtime/action.hpp"
+#include "kodama/runtime/control.hpp"
 #include "kodama/component/condition.hpp"
 #include "kodama/runtime/decorator.hpp"
 #include "component/port_declaration_scope.hpp"
+#include "builtin/action/constant_action.hpp"
+#include "builtin/action/script_action.hpp"
 #include "builtin/control/fallback_node.hpp"
 #include "builtin/control/if_else_node.hpp"
 #include "builtin/control/parallel_all_node.hpp"
@@ -25,8 +28,6 @@
 #include "builtin/decorator/retry_node.hpp"
 #include "builtin/decorator/timeout_node.hpp"
 #include "builtin/decorator/while_node.hpp"
-#include "builtin/leaf/constant_node.hpp"
-#include "builtin/leaf/script_node.hpp"
 #include "script/compiler.hpp"
 
 namespace kodama::builder {
@@ -36,12 +37,10 @@ namespace {
 // 式の中の Condition の呼び出し
 struct ConditionCall final : script::BooleanExpression {
   std::unique_ptr<Condition, ComponentDestroyer> condition;
-  Context& context;
 
-  ConditionCall(std::unique_ptr<Condition, ComponentDestroyer> condition, Context& context)
-      : condition(std::move(condition)), context(context) {}
+  explicit ConditionCall(std::unique_ptr<Condition, ComponentDestroyer> condition) : condition(std::move(condition)) {}
 
-  bool evaluate() const override { return condition->evaluate(context); }
+  bool evaluate() const override { return condition->evaluate(); }
 };
 
 template <typename T, typename... Arguments>
@@ -117,6 +116,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     }
 
     bind_ports(declarations, ports, *blackboard, head);
+    object->context_ = &context;
     return object;
   };
 
@@ -128,7 +128,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
     const std::string head = to_string(expression.location) + ": " + expression.text + ": ";
     auto object = make(expression.text, ports, head);
-    return std::make_unique<ConditionCall>(std::unique_ptr<Condition, ComponentDestroyer>(static_cast<Condition*>(object.release())), context);
+    return std::make_unique<ConditionCall>(std::unique_ptr<Condition, ComponentDestroyer>(static_cast<Condition*>(object.release())));
   };
 
   auto condition = [&](const script::Expression& expression) { return script::compile_condition(expression, tree.environment, *blackboard, call); };
@@ -139,10 +139,6 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     const FlatNode& node = flat.nodes[index];
     const ir::Node& source = *node.source;
 
-    std::vector<uint32_t> children;
-    for (uint32_t child = flat.first_child(index); child < node.end; child = flat.next_sibling(child)) children.push_back(child);
-
-    const uint32_t first = flat.first_child(index);
     NodePointer created;
 
     // デコレータ・制御ノードなら、パラメータ・条件・ポートを持つ
@@ -159,66 +155,78 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Script: {
         auto& script = static_cast<const ir::Script&>(source);
-        created = place<builtin::ScriptNode>(node_memory, script::compile_script(script.statements, tree.environment, *blackboard, call));
+        created = place<builtin::ScriptAction>(node_memory, script::compile_script(script.statements, tree.environment, *blackboard, call));
         break;
       }
 
       case Kind::Constant:
-        created = place<builtin::ConstantNode>(node_memory, static_cast<const ir::Constant&>(source).status);
+        created = place<builtin::ConstantAction>(node_memory, static_cast<const ir::Constant&>(source).status);
         break;
 
       case Kind::Sequence:
       case Kind::SequenceWithMemory:
-        created = place<builtin::SequenceNode>(node_memory, std::move(children), node.kind == Kind::SequenceWithMemory);
+        created = place<builtin::SequenceNode>(node_memory, node.kind == Kind::SequenceWithMemory);
         break;
 
       case Kind::Fallback:
-        created = place<builtin::FallbackNode>(node_memory, std::move(children));
+        created = place<builtin::FallbackNode>(node_memory);
         break;
 
       case Kind::Parallel:
-        created = place<builtin::ParallelNode>(node_memory, *out, children, control->parameter, control->second_parameter);
+        created = place<builtin::ParallelNode>(node_memory, *out, control->children.size(), control->parameter, control->second_parameter);
         break;
 
       case Kind::ParallelAll:
-        created = place<builtin::ParallelAllNode>(node_memory, *out, children, control->second_parameter);
+        created = place<builtin::ParallelAllNode>(node_memory, *out, control->children.size(), control->second_parameter);
         break;
 
-      case Kind::Inverter: created = place<builtin::InverterNode>(node_memory, first); break;
-      case Kind::ForceSuccess: created = place<builtin::ForceSuccessNode>(node_memory, first); break;
-      case Kind::ForceFailure: created = place<builtin::ForceFailureNode>(node_memory, first); break;
-      case Kind::Repeat: created = place<builtin::RepeatNode>(node_memory, first, decorator->parameter); break;
-      case Kind::Retry: created = place<builtin::RetryNode>(node_memory, first, decorator->parameter); break;
-      case Kind::Timeout: created = place<builtin::TimeoutNode>(node_memory, first, decorator->parameter); break;
-      case Kind::Delay: created = place<builtin::DelayNode>(node_memory, first, decorator->parameter); break;
-      case Kind::KeepRunningUntilFailure: created = place<builtin::KeepRunningUntilFailureNode>(node_memory, first); break;
+      case Kind::Inverter: created = place<builtin::InverterNode>(node_memory); break;
+      case Kind::ForceSuccess: created = place<builtin::ForceSuccessNode>(node_memory); break;
+      case Kind::ForceFailure: created = place<builtin::ForceFailureNode>(node_memory); break;
+      case Kind::Repeat: created = place<builtin::RepeatNode>(node_memory, decorator->parameter); break;
+      case Kind::Retry: created = place<builtin::RetryNode>(node_memory, decorator->parameter); break;
+      case Kind::Timeout: created = place<builtin::TimeoutNode>(node_memory, decorator->parameter); break;
+      case Kind::Delay: created = place<builtin::DelayNode>(node_memory, decorator->parameter); break;
+      case Kind::KeepRunningUntilFailure: created = place<builtin::KeepRunningUntilFailureNode>(node_memory); break;
 
       case Kind::If:
-        created = place<builtin::IfNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
+        created = place<builtin::IfNode>(node_memory, condition(*decorator->condition), static_cast<Status>(decorator->second_parameter));
         break;
 
       case Kind::While:
-        created = place<builtin::WhileNode>(node_memory, condition(*decorator->condition), first, decorator->parameter, static_cast<Status>(decorator->second_parameter));
+        created = place<builtin::WhileNode>(node_memory, condition(*decorator->condition), decorator->parameter, static_cast<Status>(decorator->second_parameter));
         break;
 
       case Kind::IfElse:
-        created = place<builtin::IfElseNode>(node_memory, condition(*control->cases.front()), children[0], children[1]);
+        created = place<builtin::IfElseNode>(node_memory, condition(*control->cases.front()));
         break;
 
       case Kind::Switch: {
         std::vector<std::unique_ptr<script::BooleanExpression>> cases;
         for (auto& code : control->cases) cases.push_back(condition(*code));
-        created = place<builtin::SwitchNode>(node_memory, std::move(cases), std::move(children));
+        created = place<builtin::SwitchNode>(node_memory, std::move(cases));
         break;
       }
 
       case Kind::CustomDecorator: {
         auto object = make(decorator->type, decorator->ports, where(source));
-        auto* created_decorator = static_cast<Decorator*>(object.release());
-        created.reset(created_decorator);
-        created_decorator->attach(*out, first);
+        created.reset(static_cast<Decorator*>(object.release()));
         break;
       }
+
+      case Kind::CustomControl: {
+        auto object = make(control->type, control->ports, where(source));
+        created.reset(static_cast<Control*>(object.release()));
+        break;
+      }
+    }
+
+    created->context_ = &context;
+    if (is_decorator(node.kind)) static_cast<Decorator&>(*created).child_ = flat.first_child(index);
+
+    if (is_control(node.kind)) {
+      auto& children = static_cast<Control&>(*created).children_;
+      for (uint32_t child = flat.first_child(index); child < node.end; child = flat.next_sibling(child)) children.push_back(child);
     }
 
     nodes[index] = std::move(created);

@@ -1,6 +1,7 @@
 #include "kodama/detail/runtime/strand.hpp"
 
-#include "kodama/detail/runtime/checkpoint_node.hpp"
+#include <cassert>
+
 #include "kodama/tree.hpp"
 
 namespace kodama {
@@ -37,8 +38,7 @@ Status Strand::tick() {
     const size_t checkpoints_size = checkpoints_.size();
     for (size_t checkpoint_index = 0; checkpoint_index < checkpoints_size; checkpoint_index++) {
       const uint32_t position = checkpoints_[checkpoint_index];
-      // need_check を立てるのは CheckpointNode だけ
-      const Status status = static_cast<CheckpointNode&>(*tree_.nodes_[path_[position]]).check(tree_.context_);
+      const Status status = tree_.nodes_[path_[position]]->check();
       if (status == Status::Running) continue;
 
       truncate(position + 1);
@@ -49,8 +49,8 @@ Status Strand::tick() {
 
     if (!interrupted) {
       Node& head_node = *tree_.nodes_[path_.back()];
-      is_action_ticked = head_node.used_action;
-      result = head_node.tick(tree_.context_);
+      is_action_ticked = head_node.used_action_;
+      result = head_node.tick();
     }
   }
 
@@ -60,18 +60,22 @@ Status Strand::tick() {
       Node& node = *tree_.nodes_[result.next_child];
       push(result.next_child);
 
-      if (node.used_action) {
+      if (node.used_action_) {
         // 次の tick に先端として tick() する
         if (is_action_ticked) return Status::Running;
         is_action_ticked = true;
       }
 
-      result = node.tick(tree_.context_);
+      result = node.tick();
       continue;
     }
 
     // Running なので Node の切り替えなし
-    if (result.status == Status::Running) return Status::Running;
+    if (result.status == Status::Running) {
+      // check() するノードが先端に留まると、次の tick で tick() が入り直しとして呼ばれてしまう
+      assert(!tree_.nodes_[path_.back()]->need_check_);
+      return Status::Running;
+    }
 
     // Leaf の Action が終了した場合. pop() して stack の上の Node に次の Node を聞く
     pop();
@@ -81,7 +85,7 @@ Status Strand::tick() {
 }
 
 void Strand::push(const uint32_t index) {
-  if (tree_.nodes_[index]->need_check) checkpoints_.push_back(static_cast<uint32_t>(path_.size()));
+  if (tree_.nodes_[index]->need_check_) checkpoints_.push_back(static_cast<uint32_t>(path_.size()));
   path_.push_back(index);
 }
 

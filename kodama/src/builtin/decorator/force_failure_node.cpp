@@ -2,8 +2,8 @@
 
 namespace kodama::builtin {
 
-NodeResult ForceFailureNode::tick(Context&) {
-  return running_child(child_);
+NodeResult ForceFailureNode::tick() {
+  return enter_child();
 }
 
 NodeResult ForceFailureNode::next(Status) {

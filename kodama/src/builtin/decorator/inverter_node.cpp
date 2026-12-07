@@ -2,8 +2,8 @@
 
 namespace kodama::builtin {
 
-NodeResult InverterNode::tick(Context&) {
-  return running_child(child_);
+NodeResult InverterNode::tick() {
+  return enter_child();
 }
 
 NodeResult InverterNode::next(const Status child_status) {

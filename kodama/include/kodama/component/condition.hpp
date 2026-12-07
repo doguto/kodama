@@ -9,7 +9,7 @@ namespace kodama {
 // XML の要素としては書けない。Running を返さず、start も halt もない
 class Condition : public Component {
  public:
-  virtual bool evaluate(Context& context) = 0;
+  virtual bool evaluate() = 0;
 };
 
 }  // namespace kodama

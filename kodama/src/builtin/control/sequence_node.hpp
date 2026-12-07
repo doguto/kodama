@@ -1,23 +1,21 @@
 #pragma once
-#include <cstdint>
-#include <vector>
+#include <cstddef>
 
-#include "kodama/detail/runtime/node.hpp"
+#include "kodama/runtime/control.hpp"
 
 namespace kodama::builtin {
 
 // Sequence / SequenceWithMemory
-class SequenceNode final : public Node {
+class SequenceNode final : public Control {
  public:
   // SequenceWithMemory は失敗した子から入り直す
-  SequenceNode(std::vector<uint32_t> children, bool memory);
+  explicit SequenceNode(const bool memory) : memory_(memory) {}
 
-  NodeResult tick(Context&) override;
+  NodeResult tick() override;
   NodeResult next(Status child_status) override;
   void halt() override;
 
  private:
-  std::vector<uint32_t> children_;
   size_t position_ = 0;
   bool memory_;
 };

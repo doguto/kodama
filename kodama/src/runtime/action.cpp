@@ -2,13 +2,13 @@
 
 namespace kodama {
 
-NodeResult Action::tick(Context& context) {
+NodeResult Action::tick() {
   if (!running_) {
-    on_start(context);
+    on_start();
     running_ = true;
   }
 
-  const Status status = on_tick(context);
+  const Status status = on_tick();
   if (status == Status::Running) return stay();
 
   running_ = false;

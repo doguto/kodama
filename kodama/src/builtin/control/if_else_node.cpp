@@ -2,8 +2,8 @@
 
 namespace kodama::builtin {
 
-NodeResult IfElseNode::tick(Context&) {
-  return running_child(condition_->evaluate() ? then_child_ : else_child_);
+NodeResult IfElseNode::tick() {
+  return enter_child(condition_->evaluate() ? 0 : 1);
 }
 
 }  // namespace kodama::builtin

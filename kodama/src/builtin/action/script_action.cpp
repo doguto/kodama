@@ -1,12 +1,12 @@
-#include "builtin/leaf/script_node.hpp"
+#include "builtin/action/script_action.hpp"
 
 namespace kodama::builtin {
 
-NodeResult ScriptNode::tick(Context&) {
+Status ScriptAction::on_tick() {
   for (const auto& assignment : assignments_) {
     assignment->execute();
   }
-  return done(Status::Success);
+  return Status::Success;
 }
 
 }  // namespace kodama::builtin

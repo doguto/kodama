@@ -2,11 +2,9 @@
 
 namespace kodama::builtin {
 
-FallbackNode::FallbackNode(std::vector<uint32_t> children) : children_(std::move(children)) {}
-
-NodeResult FallbackNode::tick(Context&) {
-  if (children_.empty()) return done(Status::Failure);
-  return running_child(children_[position_]);
+NodeResult FallbackNode::tick() {
+  if (child_count() == 0) return done(Status::Failure);
+  return enter_child(position_);
 }
 
 NodeResult FallbackNode::next(const Status child_status) {
@@ -15,7 +13,7 @@ NodeResult FallbackNode::next(const Status child_status) {
     return done(Status::Success);
   }
 
-  if (++position_ < children_.size()) return running_child(children_[position_]);
+  if (++position_ < child_count()) return enter_child(position_);
 
   position_ = 0;
   return done(Status::Failure);
