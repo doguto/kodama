@@ -159,6 +159,8 @@ kodama_check_trees(app FILES main.xml approach.xml)  # 一緒に build するフ
 
 ## ドキュメント
 
+使い方は [guide/](guide/README_ja.md).
+
 設計と内部構造は [docs/](docs/README.md).
 
 ## ライセンス
