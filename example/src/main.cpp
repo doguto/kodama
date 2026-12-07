@@ -8,7 +8,9 @@
 #include <functional>
 #include <iostream>
 #include <sstream>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include "nodes.hpp"
 #include "world.hpp"
@@ -49,10 +51,19 @@ int main() {
   builder.register_node<Grasp>("Grasp", std::ref(robot_world));
   builder.register_node<Charge>("Charge", std::ref(robot_world));
 
-  std::ifstream in("trees/delivery.xml", std::ios::binary);
-  std::stringstream text;
-  text << in.rdbuf();
-  auto tree_pointer = builder.build(text.str(), "Main", nullptr, "trees/delivery.xml");
+  // ツリーごとにファイルを分け、まとめて渡す。SubTree はファイルをまたいで引ける
+  const std::vector<std::string> paths = {"trees/main.xml", "trees/pick_up.xml", "trees/recharge.xml"};
+  std::vector<std::string> texts;
+  for (const std::string& path : paths) {
+    std::ifstream in(path, std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    texts.push_back(text.str());
+  }
+
+  std::vector<TreeSource> sources;
+  for (size_t index = 0; index < paths.size(); index++) sources.push_back({texts[index], paths[index]});
+  auto tree_pointer = builder.build(sources, "Main");
   Tree& tree = *tree_pointer;
   Blackboard& black_board = tree.blackboard();
 

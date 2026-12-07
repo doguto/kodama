@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Kodama>
+  <Tree id="Recharge">
+    <Sequence>
+      <MoveTo goal="dock" duration_milliseconds="300"/>
+      <Charge battery="{battery}" target="0.9"/>
+    </Sequence>
+  </Tree>
+</Kodama>

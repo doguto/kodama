@@ -21,23 +21,4 @@
       <SubTree id="Recharge" battery="{battery}"/>
     </Fallback>
   </Tree>
-
-  <Tree id="PickUp">
-    <Sequence>
-      <MoveTo goal="conveyor" duration_milliseconds="400"/>
-      <Timeout milliseconds="3000">
-        <WaitForItem visible="{item_visible}"/>
-      </Timeout>
-      <Retry attempts="3">
-        <Grasp holding="{holding}"/>
-      </Retry>
-    </Sequence>
-  </Tree>
-
-  <Tree id="Recharge">
-    <Sequence>
-      <MoveTo goal="dock" duration_milliseconds="300"/>
-      <Charge battery="{battery}" target="0.9"/>
-    </Sequence>
-  </Tree>
 </Kodama>
