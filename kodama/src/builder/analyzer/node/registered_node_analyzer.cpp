@@ -10,28 +10,44 @@ namespace kodama::builder {
 using xml::Element;
 
 std::unique_ptr<ir::Node> RegisteredNodeAnalyzer::analyze(const Element& element) {
-
   const NodeSchema* schema = context_.global.catalog.find(element.name);
   if (!schema && context_.global.strict) fail(element, "unknown node type '" + element.name + "'");
   if (schema && schema->category == NodeCategory::Condition) {
     fail(element, "'" + element.name + "' is a condition: call it inside <If if=\"...\"> or <While if=\"...\">, e.g. if=\"" + element.name + "(...)\"");
   }
 
-  if (!element.children.empty()) {
-    if (element.children.size() != 1) fail(element, "<" + element.name + "> (a custom decorator) must have exactly one child");
-    if (schema && schema->category != NodeCategory::Decorator) fail(element, "'" + element.name + "' is an action and cannot have a child");
+  const bool registered_decorator = schema && schema->category == NodeCategory::Decorator;
+  const bool registered_control = schema && schema->category == NodeCategory::Control;
 
-    auto out = std::make_unique<ir::Decorator>();
+  if (element.children.empty()) {
+    if (registered_decorator) fail(element, "'" + element.name + "' is a decorator and needs exactly one child");
+    if (registered_control) fail(element, "'" + element.name + "' is a control node and needs at least one child");
+  } else {
+    if (schema && !registered_decorator && !registered_control) fail(element, "'" + element.name + "' is an action and cannot have a child");
+
+    // 未登録の種別は子の数で決める
+    if (registered_decorator || (!schema && element.children.size() == 1)) {
+      if (element.children.size() != 1) fail(element, "<" + element.name + "> (a custom decorator) must have exactly one child");
+
+      auto out = std::make_unique<ir::Decorator>();
+      out->name = element.name;
+      out->location = element.location;
+      out->kind = Kind::CustomDecorator;
+      out->type = element.name;
+      out->ports = ports(element, schema);
+      out->child = NodeAnalyzer(context_).analyze(element.children[0]);
+      return out;
+    }
+
+    auto out = std::make_unique<ir::Control>();
     out->name = element.name;
     out->location = element.location;
-    out->kind = Kind::CustomDecorator;
+    out->kind = Kind::CustomControl;
     out->type = element.name;
     out->ports = ports(element, schema);
-    out->child = NodeAnalyzer(context_).analyze(element.children[0]);
+    for (auto& child : element.children) out->children.push_back(NodeAnalyzer(context_).analyze(child));
     return out;
   }
-
-  if (schema && schema->category == NodeCategory::Decorator) fail(element, "'" + element.name + "' is a decorator and needs exactly one child");
 
   auto out = std::make_unique<ir::Action>();
   out->name = element.name;

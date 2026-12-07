@@ -1,21 +1,17 @@
 #pragma once
-#include <cstdint>
-#include <vector>
+#include <cstddef>
 
-#include "kodama/runtime/node.hpp"
+#include "kodama/runtime/control.hpp"
 
 namespace kodama::builtin {
 
-class FallbackNode final : public Node {
+class FallbackNode final : public Control {
  public:
-  explicit FallbackNode(std::vector<uint32_t> children);
-
   NodeResult tick() override;
   NodeResult next(Status child_status) override;
   void halt() override;
 
  private:
-  std::vector<uint32_t> children_;
   size_t position_ = 0;
 };
 

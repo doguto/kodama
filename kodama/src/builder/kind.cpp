@@ -22,6 +22,7 @@ const char* kind_name(Kind kind) {
     case Kind::Switch: return "Switch";
     case Kind::IfElse: return "IfElse";
     case Kind::CustomDecorator: return "CustomDecorator";
+    case Kind::CustomControl: return "CustomControl";
     case Kind::Action: return "Action";
     case Kind::Script: return "Script";
     case Kind::Constant: return "Constant";

@@ -9,7 +9,7 @@ namespace kodama {
 class Tree;
 
 // 実行中のノードの stack。path の先頭が根側で、back() が次に tick される。
-// メインに1本、Parallel の子ごとに1本、独自デコレータごとに1本ある
+// メインに1本と、Parallel の子ごとに1本ある
 class Strand {
  public:
   explicit Strand(Tree& tree);

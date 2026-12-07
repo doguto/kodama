@@ -20,7 +20,7 @@ flowchart LR
 
 最適化の前後で同じになるもの：
 
-- Action・独自デコレータの `start` / `tick` / `next` / `halt` が呼ばれる順序
+- Action・独自デコレータ・独自の制御ノードの `start` / `tick` / `next` / `halt` が呼ばれる順序
 - 根が返す Success / Failure の順（それまでの Running の tick 数は、下のとおり変わることがある）
 - Blackboard への書き込み。キーとスロットの型も変わらず、使われなくなったキーも確保する
 

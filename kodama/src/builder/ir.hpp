@@ -95,6 +95,10 @@ class Control final : public Node {
   // IfElse は if の条件 1 つで、children は真のとき + 偽のとき
   std::vector<std::unique_ptr<script::Expression>> cases;
 
+  // 独自の制御ノード（Kind::CustomControl）
+  std::string type;
+  Ports ports;
+
   std::vector<std::unique_ptr<Node>> children;
 };
 

@@ -1,22 +1,22 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
-#include "kodama/runtime/node.hpp"
+#include "kodama/runtime/control.hpp"
 #include "kodama/detail/runtime/strand.hpp"
 
 namespace kodama::builtin {
 
 // 子ごとに strand を持ち、成功か失敗がしきい値に届いた時点で残りの子を止める
-class ParallelNode final : public Node {
+class ParallelNode final : public Control {
  public:
-  ParallelNode(Tree& tree, const std::vector<uint32_t>& children, int32_t success_threshold, int32_t failure_threshold);
+  ParallelNode(Tree& tree, size_t number_of_children, int32_t success_threshold, int32_t failure_threshold);
 
   NodeResult tick() override;
   void halt() override;
 
  private:
-  std::vector<uint32_t> children_;
   std::vector<Strand> strands_;
   std::vector<Status> results_;
   int32_t success_threshold_;

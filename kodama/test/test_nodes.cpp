@@ -46,6 +46,23 @@ struct CountSuccess : Decorator {
   }
 };
 
+// 前回成功した子から試す Fallback
+struct StickyFallback : Control {
+  size_t start = 0, tried = 0;
+
+  NodeResult tick() override {
+    tried = 0;
+    return enter_child(start);
+  }
+
+  NodeResult next(const Status child_status) override {
+    if (child_status == Status::Success) return done(Status::Success);
+    if (++tried == child_count()) return done(Status::Failure);
+    start = (start + 1) % child_count();
+    return enter_child(start);
+  }
+};
+
 struct Counter {
   int made = 0;
   int64_t total = 0;
@@ -139,6 +156,34 @@ int main() {
     CHECK(has(error_of([&] { fixture.build("<S><S/></S>"); }), "'S' is an action and cannot have a child"));
     CHECK(has(error_of([&] { fixture.build("<CountSuccess><S/><S/></CountSuccess>"); }), "must have exactly one child"));
     CHECK(has(error_of([&] { fixture.build("<CountSuccess><S/></CountSuccess>"); }), "<CountSuccess> requires port 'n'"));
+  }
+
+  // 独自の制御ノード: 子を親の strand に積み、Action に数えない
+  {
+    Fixture fixture;
+    fixture.builder.register_node<StickyFallback>("StickyFallback");
+    auto tree_pointer = fixture.build("<StickyFallback><S/><S/><S/></StickyFallback>");
+    Tree& tree = *tree_pointer;
+    fixture.scripts[0]->behavior = [] { return Status::Failure; };
+    fixture.scripts[1]->behavior = [] { return Status::Failure; };
+
+    // 1 tick に Action は1つなので、3つめの子まで 3 tick かかる
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Success);
+    CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 1 && fixture.scripts[2]->ticks == 1);
+
+    // 次は成功した3つめから入る
+    tree.initialize();
+    CHECK(tree.tick() == Status::Success);
+    CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[2]->ticks == 2);
+  }
+
+  // Control の取り違え
+  {
+    Fixture fixture;
+    fixture.builder.register_node<StickyFallback>("StickyFallback");
+    CHECK(has(error_of([&] { fixture.build("<StickyFallback/>"); }), "t.xml:1:22: 'StickyFallback' is a control node and needs at least one child"));
   }
 
   // 登録時の引数: すべてのインスタンスに渡り、std::ref なら同じオブジェクトを共有する

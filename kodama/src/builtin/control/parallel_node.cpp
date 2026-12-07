@@ -2,20 +2,20 @@
 
 namespace kodama::builtin {
 
-ParallelNode::ParallelNode(Tree& tree, const std::vector<uint32_t>& children, const int32_t success_threshold, const int32_t failure_threshold)
-    : Node(detail::UsesActionSlot{}), children_(children), results_(children.size(), Status::Idle), success_threshold_(success_threshold), failure_threshold_(failure_threshold) {
-  strands_.reserve(children.size());
-  for (size_t child_index = 0; child_index < children.size(); child_index++) strands_.emplace_back(tree);
+ParallelNode::ParallelNode(Tree& tree, const size_t number_of_children, const int32_t success_threshold, const int32_t failure_threshold)
+    : Control(detail::UsesActionSlot{}), results_(number_of_children, Status::Idle), success_threshold_(success_threshold), failure_threshold_(failure_threshold) {
+  strands_.reserve(number_of_children);
+  for (size_t position = 0; position < number_of_children; position++) strands_.emplace_back(tree);
 }
 
 NodeResult ParallelNode::tick() {
   int successes = 0, failures = 0;
 
-  for (size_t child_index = 0; child_index < strands_.size(); child_index++) {
-    Status& result = results_[child_index];
+  for (size_t position = 0; position < strands_.size(); position++) {
+    Status& result = results_[position];
     // しきい値で打ち切られて届かなかった子は積まない
-    if (result == Status::Idle) strands_[child_index].start(children_[child_index]);
-    if (result == Status::Idle || result == Status::Running) result = strands_[child_index].tick();
+    if (result == Status::Idle) strands_[position].start(child_index(position));
+    if (result == Status::Idle || result == Status::Running) result = strands_[position].tick();
 
     if (result == Status::Success) successes++;
     else if (result == Status::Failure) failures++;
@@ -32,9 +32,9 @@ NodeResult ParallelNode::tick() {
 }
 
 void ParallelNode::halt() {
-  for (size_t child_index = 0; child_index < strands_.size(); child_index++) {
-    strands_[child_index].halt();
-    results_[child_index] = Status::Idle;
+  for (size_t position = 0; position < strands_.size(); position++) {
+    strands_[position].halt();
+    results_[position] = Status::Idle;
   }
 }
 

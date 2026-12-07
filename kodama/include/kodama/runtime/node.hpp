@@ -9,6 +9,8 @@
 namespace kodama {
 
 class Strand;
+class Decorator;
+class Control;
 
 // next_child があれば、その子を積む。無ければ status が Running ならこの tick を終え、
 // Success / Failure なら自分が終わった
@@ -43,12 +45,16 @@ class Node : public Component {
   // そのため tick() は入るときに1回だけ呼ばれる
   void enable_check() { need_check_ = true; }
 
-  static constexpr NodeResult running_child(const uint32_t child) { return {Status::Running, child}; }
   static constexpr NodeResult done(const Status status) { return {status, NodeResult::no_child}; }
   static constexpr NodeResult stay() { return {Status::Running, NodeResult::no_child}; }
 
  private:
   friend class Strand;
+  friend class Decorator;
+  friend class Control;
+
+  // 子は Decorator・Control の enter_child() で積む
+  static constexpr NodeResult running_child(const uint32_t child) { return {Status::Running, child}; }
 
   bool need_check_ = false;
 

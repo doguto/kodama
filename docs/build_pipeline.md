@@ -35,7 +35,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 
 - 入口のツリーの `id` は必須。どのツリーでも入口にできる（[design.md](design.md) の「ツリーと変数」）
 
-- `register_node<T>(id, arguments...)` は Action と独自デコレータを、`register_condition<T>(id, arguments...)` は Condition を登録する。`T` が `Action`・`Decorator`・`Condition` のどれを継承しているかで、XML のどこに書けるかが決まる。`arguments` はコピーして持ち、作るたびにコンストラクタへ渡す。生成関数そのものは受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
+- `register_node<T>(id, arguments...)` は Action と独自デコレータ・独自の制御ノードを、`register_condition<T>(id, arguments...)` は Condition を登録する。`T` が `Action`・`Decorator`・`Control`・`Condition` のどれを継承しているかで、XML のどこに書けるかが決まる。`arguments` はコピーして持ち、作るたびにコンストラクタへ渡す。生成関数そのものは受け取らない。登録の一覧（`NodeCatalog`）は `TreeBuilder` の内部に持ち、公開しない
 - `build` は XmlParser → Analyzer → Optimizer → Generator を順に実行し、`std::unique_ptr<Tree>` を返す
 - `set_optimization(false)` で Optimizer を止められる。最適化しても実行結果は変わらないが、ノードの数と添字は変わるので、定義ファイルどおりの構造を見たいときに使う
 - `dump_ir(text, id, blackboard, file)` は `build` と同じ引数で XmlParser → Analyzer → Optimizer まで実行し、Generator に渡す直前の `ir::Tree` を人が読む文字列にして返す（`ir::dump`）。最適化の有無は `set_optimization` に従う。形式は固定しない
@@ -49,7 +49,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 
 - 子の数は型で保証する。`Decorator` は子を 1 つ、`Control` は 1 つ以上持つ
 - ノードの種類は固定で、処理（パス）が増えていくので、処理は `Visitor` で書く
-- `Action` と独自デコレータ（`Kind::CustomDecorator`）と、式の中の Condition の呼び出し以外は組み込みで、意味がコンパイラに分かっている
+- `Action` と独自デコレータ（`Kind::CustomDecorator`）・独自の制御ノード（`Kind::CustomControl`）と、式の中の Condition の呼び出し以外は組み込みで、意味がコンパイラに分かっている
 - ノードは元ファイルの位置を持ち、Optimizer・Generator のエラーにも位置を出す
 - 位置は `core` の `kodama::Location` で表し、xml・script・ir で共通に使う
 
@@ -75,7 +75,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 - SubTree の展開：呼び出し先の展開済みの木を複製し、呼び出しごとの `Scope` でキーを付け替えて埋め込む。非公開キーの接頭辞 `id#n/` の番号は呼び出し側の `<Tree>` ごと・id ごとに 1 から振り、呼び出し先のさらに奥の非公開キーには接頭辞を重ねる。根に求めるキーは展開済みの木の中では `@key` のまま持ち、入口で根のキーにする。非公開キーになった呼び出し先の変数は、名前を付け替えて初期値ごと引き継ぐ。展開した木で型推論をやり直さず、キーの型は呼び出し先から写す
 - 入口：入口のツリーのキーと `root_keys`、`build` に渡された `Blackboard` にすでにあるキーの型を照らし合わせる。スクリプトの型だけが決まったキーは、既存のスロットの型をそのまま使う
 - リテラルの引数は、呼び出し先のキーの型で読む（`float` のキーに `"2"` を渡すと 2.0）
-- 書き換え：`Switch` の case を条件のスクリプト（`variable == case_k`）に、`If`・`While`・`IfElse` の `if` を条件のスクリプトにする。`If` の `else` の既定は Success、`While` は Failure。子を持つ未知の要素は独自デコレータにする
+- 書き換え：`Switch` の case を条件のスクリプト（`variable == case_k`）に、`If`・`While`・`IfElse` の `if` を条件のスクリプトにする。`If` の `else` の既定は Success、`While` は Failure。子を持つ未知の要素は、子が 1 つなら独自デコレータ、2 つ以上なら独自の制御ノードにする（登録されていれば登録の種類に従う）
 - 削除した要素：`ReactiveSequence`・`ReactiveFallback`・`Condition`・`Precondition` は、`If`・`While` での書き方を示すエラーにする。Condition の種別名を要素に書いたときも同じ
 - スクリプト：構文解析し、埋め込むときに SubTree の引数に合わせて変数名を付け替える。リテラルが渡された変数は定数にし、代入はエラーにする
 - ポートの検査：`Action` と独自デコレータのノードごと、Condition の呼び出しごとに、種類名から `PortSchema` を引いて属性（呼び出しでは `ポート: 値` の引数）と照らし合わせる。呼び出しで同じ引数を2回書くのはエラー
@@ -113,7 +113,7 @@ Optimizer(catalog, blackboard).optimize(tree);
 
 1. IR を行きがけ順の配列（`FlatTree`）に平坦化し、根から葉までの最長チェーンを数える
 2. スロット配置に従って、まだないスロットを確保し、`<Variable>` の初期値を入れる。型は Analyzer で検査済み
-3. 各ノードに種類ごとのノードを作る。組み込みのノードは `src/builtin/` のもの。登録された Action・独自デコレータはそれ自体が `Node` なので、生成して各ポートにスロットへのポインタを入れ、そのまま使う。リテラルとデフォルト値は名前のないスロットに入れる
+3. 各ノードに種類ごとのノードを作る。組み込みのノードは `src/builtin/` のもの。登録された Action・独自デコレータ・独自の制御ノードはそれ自体が `Node` なので、生成して各ポートにスロットへのポインタを入れ、そのまま使う。リテラルとデフォルト値は名前のないスロットに入れる
 4. 条件を `script::compile_condition`、スクリプトを `script::compile_script` で型の決まった式の木にする。Condition の呼び出しは、そのたびに Condition を生成してポートをつなぎ、式の木の葉にする
 5. 実行時ノードを `Tree` に渡し、`Tree::initialize()` で根を積む
 
@@ -121,7 +121,7 @@ Optimizer(catalog, blackboard).optimize(tree);
 
 ## ポート
 
-ポートは `Action`・`Condition`・`Decorator`（どれも `Component` を継承する）のメンバとして宣言する。名前・型・デフォルト値を書くのはこの 1 か所だけ。
+ポートは `Action`・`Condition`・`Decorator`・`Control`（どれも `Component` を継承する）のメンバとして宣言する。名前・型・デフォルト値を書くのはこの 1 か所だけ。
 
 ```cpp
 struct IsBatteryLow : Condition {
@@ -135,7 +135,7 @@ struct IsBatteryLow : Condition {
 - `In` / `Out` は作られるときに、名前・型・デフォルト値・自分の場所を宣言する。宣言は持ち主にも `In<T>` / `Out<T>` にも残さず、builder が `T` を作っている間だけ立てる受け皿（`PortDeclarationScope`）に集める。宣言を読むのは作った直後だけなので、tick で触るオブジェクトを小さく保てる。`In<T>` / `Out<T>` 自体はスロットへのポインタ 1 つ
 - 受け皿が集めるのは、立てたあとに最初に作られた `Component`（基底はメンバより先に作られるので、作ろうとしている `T` 自身）の宣言だけ。コンストラクタの中で別の `Component` を作っても、そのポートは混ざらない。builder の外で作ったときは宣言を捨てる
 - `TreeBuilder::register_node<T>` / `register_condition<T>` は `T` を 1 回だけ作り、集めたポートの一覧を `NodeSchema` として保存する。作ったものは捨てる
-- Generator は Action・独自デコレータ・Condition を `Tree` がノードをまとめて置く領域（[design.md](design.md) の「定義とインスタンス」）に作り、集めた宣言をたどってスロットへのポインタを入れる
+- Generator は Action・独自デコレータ・独自の制御ノード・Condition を `Tree` がノードをまとめて置く領域（[design.md](design.md) の「定義とインスタンス」）に作り、集めた宣言をたどってスロットへのポインタを入れる
 - コンストラクタに副作用を持たせない（登録時に一度作って捨てるため）。受け取った参照を持つだけにし、外部との接続などの準備は `start()` か準備用のフックで行う
 - ポートの有無は条件で変えられない。省略できるポートはデフォルト値で表す
 - 外部のオブジェクトを渡すときは `register_node` / `register_condition` の引数でコンストラクタに渡す（参照は `std::ref`）。Blackboard には置かない。Blackboard は tick スレッド専用で、センサスレッドなどと共有するオブジェクトを置けないため

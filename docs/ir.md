@@ -80,8 +80,8 @@ flowchart LR
 | `Action` | なし | 登録された Action（組み込みの `AlwaysSuccess`・`AlwaysFailure`・`Sleep` を含む） | `type`（要素名）・`ports` |
 | `Script` | なし | `<Script code>` | `code` |
 | `Constant` | なし | なし。Optimizer だけが作る（`AlwaysSuccess`・`AlwaysFailure`、条件がリテラルの偽になった `If`・`While`、`Timeout(<=0)` など）。定数はこの形だけで表す | `status` |
-| `Decorator` | 1 つ | 組み込みのデコレータ・`<If>`・`<While>`・子を持つ登録されたノード | `kind`・`parameter`・`second_parameter`・`condition`・`type`・`ports`・`child` |
-| `Control` | 1 つ以上 | `Sequence` 系・`Fallback`・`Parallel` 系・`Switch`・`IfElse` | `kind`・`parameter`・`second_parameter`・`cases`・`children` |
+| `Decorator` | 1 つ | 組み込みのデコレータ・`<If>`・`<While>`・登録された Decorator | `kind`・`parameter`・`second_parameter`・`condition`・`type`・`ports`・`child` |
+| `Control` | 1 つ以上 | `Sequence` 系・`Fallback`・`Parallel` 系・`Switch`・`IfElse`・登録された Control | `kind`・`parameter`・`second_parameter`・`cases`・`type`・`ports`・`children` |
 
 Condition（`register_condition` で登録した種別）は IR のノードにならない。式の中の呼び出し（`Expression` の `Call`）として `code`・`condition`・`cases` の中にある。
 
@@ -100,7 +100,8 @@ Condition（`register_condition` で登録した種別）は IR のノードに�
 | `If` | `If` | | `else`（条件が偽のときの `Status`。既定 Success） | `condition`：`if` の条件 |
 | `While` | `While` | `loop_count`（既定 -1 で無限） | `else`（条件が偽のときの `Status`。既定 Failure） | `condition`：`if` の条件 |
 | `IfElse` | `IfElse` | | | `cases`：`if` の条件 1 つ。`children`：真のとき + 偽のとき |
-| 子を 1 つ持つ登録されたノード | `CustomDecorator` | | | `type`（要素名）・`ports` |
+| 登録された Decorator（未登録なら子が 1 つの要素） | `CustomDecorator` | | | `type`（要素名）・`ports` |
+| 登録された Control（未登録なら子が 2 つ以上の要素） | `CustomControl` | | | `type`（要素名）・`ports` |
 
 - ポートは `Argument` の並び。`{key}` は `Form::Key`、それ以外は `Form::Literal`。Analyzer が分解するので、後の段階では文字列を調べない
 - ノードのクラスはどれも `final`。種類ごとの処理は `Visitor`（Generator の平坦化）か `ir::as<T>(node)`（Optimizer）で書く
@@ -131,7 +132,7 @@ IR を行きがけ順にたどり、`FlatTree`（`FlatNode{kind, end, source}` �
 | `Script` | `Script` | `ScriptNode`（`script::compile_script` の代入の列） |
 | `Constant` | `Constant` | `ConstantNode`（いつも同じ Status） |
 | `Decorator` | `kind` | `If`・`While` は条件の式の木を持つ `IfNode`・`WhileNode`、独自デコレータは登録された種別のインスタンス（`Decorator : Node`）そのもの。ほかは種類ごとのノード。どれも `Decorator` を継承し、子は作ったあとで設定する |
-| `Control` | `kind` | `Switch`・`IfElse` は `cases` の式の木を持つ `SwitchNode`・`IfElseNode`。ほかは `SequenceNode`・`FallbackNode`・`ParallelNode` |
+| `Control` | `kind` | `Switch`・`IfElse` は `cases` の式の木を持つ `SwitchNode`・`IfElseNode`、独自の制御ノードは登録された種別のインスタンス（`Control : Node`）そのもの。ほかは `SequenceNode`・`FallbackNode`・`ParallelNode`。どれも `Control` を継承し、子の一覧は作ったあとで設定する |
 
 - `parameter`・`second_parameter` は `FlatNode::source` の IR から読み、実行時ノードを作るときに渡す。Parallel のしきい値は Analyzer が確定した値
 - `end` は部分木の終わり（最後の子孫の次の位置）

@@ -6,6 +6,7 @@
 
 #include "builder/generator/flat_tree.hpp"
 #include "kodama/runtime/action.hpp"
+#include "kodama/runtime/control.hpp"
 #include "kodama/component/condition.hpp"
 #include "kodama/runtime/decorator.hpp"
 #include "component/port_declaration_scope.hpp"
@@ -138,10 +139,6 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     const FlatNode& node = flat.nodes[index];
     const ir::Node& source = *node.source;
 
-    std::vector<uint32_t> children;
-    for (uint32_t child = flat.first_child(index); child < node.end; child = flat.next_sibling(child)) children.push_back(child);
-
-    const uint32_t first = flat.first_child(index);
     NodePointer created;
 
     // デコレータ・制御ノードなら、パラメータ・条件・ポートを持つ
@@ -168,19 +165,19 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Sequence:
       case Kind::SequenceWithMemory:
-        created = place<builtin::SequenceNode>(node_memory, std::move(children), node.kind == Kind::SequenceWithMemory);
+        created = place<builtin::SequenceNode>(node_memory, node.kind == Kind::SequenceWithMemory);
         break;
 
       case Kind::Fallback:
-        created = place<builtin::FallbackNode>(node_memory, std::move(children));
+        created = place<builtin::FallbackNode>(node_memory);
         break;
 
       case Kind::Parallel:
-        created = place<builtin::ParallelNode>(node_memory, *out, children, control->parameter, control->second_parameter);
+        created = place<builtin::ParallelNode>(node_memory, *out, control->children.size(), control->parameter, control->second_parameter);
         break;
 
       case Kind::ParallelAll:
-        created = place<builtin::ParallelAllNode>(node_memory, *out, children, control->second_parameter);
+        created = place<builtin::ParallelAllNode>(node_memory, *out, control->children.size(), control->second_parameter);
         break;
 
       case Kind::Inverter: created = place<builtin::InverterNode>(node_memory); break;
@@ -201,13 +198,13 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         break;
 
       case Kind::IfElse:
-        created = place<builtin::IfElseNode>(node_memory, condition(*control->cases.front()), children[0], children[1]);
+        created = place<builtin::IfElseNode>(node_memory, condition(*control->cases.front()));
         break;
 
       case Kind::Switch: {
         std::vector<std::unique_ptr<script::BooleanExpression>> cases;
         for (auto& code : control->cases) cases.push_back(condition(*code));
-        created = place<builtin::SwitchNode>(node_memory, std::move(cases), std::move(children));
+        created = place<builtin::SwitchNode>(node_memory, std::move(cases));
         break;
       }
 
@@ -216,10 +213,22 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         created.reset(static_cast<Decorator*>(object.release()));
         break;
       }
+
+      case Kind::CustomControl: {
+        auto object = make(control->type, control->ports, where(source));
+        created.reset(static_cast<Control*>(object.release()));
+        break;
+      }
     }
 
     created->context_ = &context;
-    if (is_decorator(node.kind)) static_cast<Decorator&>(*created).child_ = first;
+    if (is_decorator(node.kind)) static_cast<Decorator&>(*created).child_ = flat.first_child(index);
+
+    if (is_control(node.kind)) {
+      auto& children = static_cast<Control&>(*created).children_;
+      for (uint32_t child = flat.first_child(index); child < node.end; child = flat.next_sibling(child)) children.push_back(child);
+    }
+
     nodes[index] = std::move(created);
   }
 

@@ -51,14 +51,14 @@ flowchart LR
 
 コアは静的ライブラリ（`libkodama`）。公開ヘッダは `include/kodama/`（そのうち `Tree` のインラインの `tick` やユーザーが継承するクラスから使うだけで API ではない部分は `include/kodama/detail/`）、実装と内部ヘッダ（XML パーサ・式言語・構築の各段階・組み込みのノード）は `src/` に置く。依存は下から上への一方向で、下の層は上の層を知らない。`src/` にしかない内部のものは、ディレクトリと同じ名前空間（`kodama::builder`・`kodama::script`・`kodama::builtin`）に置く。
 
-層は「strand の上で実行されるか」で分ける。ポートを持つことと、strand に積まれて動くことは別の話なので、`Condition` は component に、`Action`・`Decorator` は runtime に置く。
+層は「strand の上で実行されるか」で分ける。ポートを持つことと、strand に積まれて動くことは別の話なので、`Condition` は component に、`Action`・`Decorator`・`Control` は runtime に置く。
 
 ```mermaid
 flowchart BT
   core["core<br/>Status・Error・parse"]
   blackboard["blackboard<br/>Slot・Blackboard"]
   component["component<br/>Component・In / Out・Context・Condition"]
-  runtime["runtime<br/>Node・Strand・Tree・Inbox・Waker<br/>Action・Decorator"]
+  runtime["runtime<br/>Node・Strand・Tree・Inbox・Waker<br/>Action・Decorator・Control"]
   script["script<br/>パーサ・意味解析・コンパイル"]
   builtin["builtin<br/>組み込みの制御ノード・Action"]
   builder["builder<br/>TreeBuilder・catalog・Kind<br/>Analyzer・Optimizer・Generator・XML パーサ"]
@@ -72,7 +72,7 @@ flowchart BT
 ```
 
 - **component**：ユーザーが書くものの部品。ポートの宣言と、式の中で呼ぶ `Condition`。実行の仕組み（strand・tick の順序）を知らない
-- **runtime**：strand に積まれて実行されるもの。約束事の `Node`（`tick`・`next`・`halt`）と、それを動かす `Strand`・`Tree`。ユーザーが継承する `Action`・`Decorator` も `Node` なのでここに置く
+- **runtime**：strand に積まれて実行されるもの。約束事の `Node`（`tick`・`next`・`halt`）と、それを動かす `Strand`・`Tree`。ユーザーと組み込みのノードが継承する `Action`・`Decorator`・`Control` も `Node` なのでここに置く
 - **builtin**：組み込みのノード。runtime の約束事（`Node`・`Action`）の上に作った実装で、条件は script の式の木で持つ。基盤の runtime はこれを知らず、使うのは builder だけ
 - **builder**：定義ファイルから `Tree` を作る。ノードの種類 `Kind` や平らにした木は builder の中だけで使い、実行時には残らない
 
@@ -92,18 +92,19 @@ flowchart BT
 | `detail/runtime/action_slot.hpp` | Action の枠を使わせるための鍵 `UsesActionSlot`。`Action` と Parallel だけが渡す |
 | `runtime/action.hpp` | XML の要素として書く葉 `Action : Node`（`on_start`・`on_tick`・`on_halt`） |
 | `runtime/decorator.hpp` | 子を1つ持つノードの基底 `Decorator : Node`（`enter_child`）。組み込みのデコレータも継承する |
+| `runtime/control.hpp` | 子を1つ以上持つノードの基底 `Control : Node`（`child_count`・`enter_child`）。組み込みの制御ノードも継承する |
 | `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
 | `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
 | `src/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`FallbackNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysSuccessAction`：`AlwaysSuccess`、`AlwaysFailureAction`：`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）。1クラス1ファイル |
 | `tree.hpp` | `Tree`：実行時ノードの配列・Blackboard・メインの `Strand` を持つ実行インスタンス。上の部品を束ねる窓口 |
-| `tree_builder.hpp` | `TreeBuilder`：Action・独自デコレータ・Condition の登録と、定義ファイルから `Tree` を作る入口 |
+| `tree_builder.hpp` | `TreeBuilder`：Action・独自デコレータ・独自の制御ノード・Condition の登録と、定義ファイルから `Tree` を作る入口 |
 | `src/builder/parser/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
 | `src/builder/tree_builder.cpp` | `TreeBuilder` の実装。XML の読み込み → Analyzer → Optimizer → Generator の順に呼ぶ |
 | `src/builder/kind.hpp` | ノードの種類 `Kind` と、種類ごとの分類（デコレータ・Parallel）、Parallel のしきい値の読み方 |
 | `src/builder/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
 | `src/builder/ir_dump.hpp` | `TreeBuilder::dump_ir` が使う、IR を人が読む文字列にする関数 |
-| `src/builder/catalog.hpp` | 登録された種別 → 生成関数・分類（Action・Decorator・Condition）・ポートの一覧の `NodeCatalog`。登録不要の Action を入れる `add_builtin_actions` |
+| `src/builder/catalog.hpp` | 登録された種別 → 生成関数・分類（Action・Decorator・Control・Condition）・ポートの一覧の `NodeCatalog`。登録不要の Action を入れる `add_builtin_actions` |
 | `src/builder/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
 | `src/builder/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み）と、スロットの配置。詳細は [optimization.md](optimization.md) |
 | `src/builder/generator/` | 平坦化（`flat_tree.hpp`）、スロットの確保、種類ごとの実行時ノードの生成とポートの接続、スクリプトのコンパイル |
@@ -118,7 +119,7 @@ flowchart BT
 ### 定義とインスタンス
 
 - **定義**：定義ファイルを解析した IR（`ir::Tree`）。builder の中だけで使い、`Tree` には残らない
-- **`Tree`**（インスタンス）：Blackboard・前順に並べた実行時ノード・最長チェーン（strand の容量）・メインの `Strand` を持つ。実行時ノード（組み込み・Action・独自デコレータ）と式の中の Condition は、`Tree` が持つ 1 つの領域（`node_memory_`）に前順で置く。tick で上り下りする親子がメモリ上でも近くなり、ヒープの散らかり具合で配置が変わらない。登録した型は `ComponentFactory` が大きさとアラインメントを持ち、builder が用意した場所に作る。`TreeBuilder::build` で作り、1つの `TreeBuilder` から別々の Blackboard を持つインスタンスをいくつでも作れる
+- **`Tree`**（インスタンス）：Blackboard・前順に並べた実行時ノード・最長チェーン（strand の容量）・メインの `Strand` を持つ。実行時ノード（組み込み・Action・独自デコレータ・独自の制御ノード）と式の中の Condition は、`Tree` が持つ 1 つの領域（`node_memory_`）に前順で置く。tick で上り下りする親子がメモリ上でも近くなり、ヒープの散らかり具合で配置が変わらない。登録した型は `ComponentFactory` が大きさとアラインメントを持ち、builder が用意した場所に作る。`TreeBuilder::build` で作り、1つの `TreeBuilder` から別々の Blackboard を持つインスタンスをいくつでも作れる
 
 定義の読み直しは「`build` をもう一度呼んで、`Tree` を差し替える」で済む。
 
@@ -134,7 +135,7 @@ flowchart LR
 - **最適化**：Optimizer が、実行結果を変えずに木を書き換える（SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` などの除去、SubTree のリテラルの引数で決まる分岐の畳み込み）。詳細は [optimization.md](optimization.md)
 - **常に実行時に読む**：読み込みから生成までは起動時に1回だけで（典型的なロボットのツリー（38ノード、Condition の呼び出し60個）で約 0.2 ms）、tick の速さには関わらない。C++ を生成する本番ビルドも試したが、tick の速さが変わらないので入れていない
 - **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
-- **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文・構造・スクリプトを検査する。登録される種別は実行時にしか分からないので、未登録の種別（Action・独自デコレータ・Condition）のポートは検査せず、`build` の解析で検査する
+- **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文・構造・スクリプトを検査する。登録される種別は実行時にしか分からないので、未登録の種別（Action・独自デコレータ・独自の制御ノード・Condition）のポートは検査せず、`build` の解析で検査する
 - 各段階の詳細は [build_pipeline.md](build_pipeline.md)
 
 ### ツリーと変数
@@ -190,7 +191,7 @@ BT.CPP はツリーごとに Blackboard を分け、SubTree の属性で親の�
 | Running | 返せる | 返さない |
 | strand に積むか | 積む。1 strand・1 tick に1つだけ `tick()` する | 積まない。式を評価するノードの中で呼ぶ |
 
-- Condition を要素として書くと、`If` か `While` の中で呼ぶよう促すエラーになる。逆に Action・独自デコレータを式の中で呼ぶとエラー
+- Condition を要素として書くと、`If` か `While` の中で呼ぶよう促すエラーになる。逆に Action・独自デコレータ・独自の制御ノードを式の中で呼ぶとエラー
 - 呼び出しの引数は `ポート: 値`。値はキー名か、リテラル（整数・小数・`'文字列'`・`true`・`false`。数値には `-` を付けられる）。同じポートを2回書く・ないポートを書く・デフォルト値のないポートを省くとエラー。キーの型はポートの型から決まる
 - 呼び出しは bool の式なので、`!IsBatteryLow(...) && !holding` のように組み合わせられる。呼び出しごとに Condition のインスタンスを1つ作る
 - Optimizer は式に副作用がないとして畳む（`IsBatteryLow(...) && false` → `false`）。Condition には副作用を持たせない
@@ -209,9 +210,10 @@ BT.CPP はツリーごとに Blackboard を分け、SubTree の属性で親の�
 - 正常終了（Success / Failure）は `on_tick` の戻り値で表し、専用のフックは持たない
 - BT.CPP の `StatefulActionNode` は `onStart` が Status を返して初回の tick を兼ねる。kodama では `onStart` の中身を、準備（`on_start`）と毎回の処理（`on_tick`）に分けて移す。`onRunning` → `on_tick`、`onHalted` → `on_halt` が対応する。`tick`・`halt` を基底で `final` にし、ユーザーには別名のフックを実装させる形は BT.CPP と同じ。BT.CPP のように `SyncActionNode` / `StatefulActionNode` とクラスを分けることはしない
 
-### 独自デコレータ・ParallelAll・Switch・IfElse
+### 独自デコレータ・独自の制御ノード・ParallelAll・Switch・IfElse
 
 - **独自デコレータ**（`Kind::CustomDecorator`）：組み込みのデコレータと同じく `Decorator : Node` を継承し、`tick`・`next`・`halt`（見張るなら `enable_check()` と `check`）を書く。子は `enter_child()` で親の strand に積むので、Action に数えず、組み込みと同じ tick 数で動く。子は Generator が作ったあとで設定する。XML では「登録された種別名で、子を1つ持つ要素」がデコレータになる。子を 1 tick に何度も回すことと、実行中の子を入り直させることはできない（入り直しは `While` と親の `next()` で書く）
+- **独自の制御ノード**（`Kind::CustomControl`）：組み込みの制御ノードと同じく `Control : Node` を継承し、`tick`・`next`・`halt` を書く。子は `enter_child(position)` で親の strand に積むので、Action に数えない。子の一覧は Generator が作ったあとで設定する。XML では「登録された種別名で、子を1つ以上持つ要素」が制御ノードになる。子ごとの strand は持てないので、Parallel のようなノードは作れない
 - **ParallelAll**：Parallel と同じ strand の持ち方で、結果だけを「全部の子が終わってから、失敗数 ≥ `max_failures` なら Failure」にする
 - **Switch**：各 case の条件（`variable == case_k`）を式として持つ。case の値は変数の型に合わせて読む（`case_1="1"` は string の変数とも int の変数とも比べられる。読めなければ型エラー）。子に入るときだけ前から評価し、最初に真の case の子、なければ最後の子（default）に入る。子が Running の間は評価し直さない
 - **IfElse**：`if` の条件を式として持ち、子は真のときと偽のときの 2 つ（2 つでなければエラー）。子に入るときだけ評価し、選んだ子が終わるまで評価し直さない（BT.CPP の `IfThenElse` と同じ）
@@ -296,7 +298,7 @@ template <class T> struct Slot : SlotBase { T value; };
 | `In<T>` | `const Slot<T>*` | `*in`、`in->`、`in.get()`。ポインタを1回たどるだけ |
 | `Out<T>` | `Slot<T>*` | `set(v)` で書いて `bump()`。`reference()` で直接いじったら `touch()` |
 
-ポートは `Action`・`Condition`・`Decorator` のメンバとして宣言する。`In` / `Out` のコンストラクタは `Component*` を受け取る。`register_node<T>` / `register_condition<T>` が `T` を1回作ってポートの一覧を読むので、Analyzer は葉を作る前にポートを検査できる。宣言は `Component` には残さず、作っている間だけ立てる受け皿に集める（[build_pipeline.md](build_pipeline.md)）。
+ポートは `Action`・`Condition`・`Decorator`・`Control` のメンバとして宣言する。`In` / `Out` のコンストラクタは `Component*` を受け取る。`register_node<T>` / `register_condition<T>` が `T` を1回作ってポートの一覧を読むので、Analyzer は葉を作る前にポートを検査できる。宣言は `Component` には残さず、作っている間だけ立てる受け皿に集める（[build_pipeline.md](build_pipeline.md)）。
 
 ```cpp
 struct Approach : Action {

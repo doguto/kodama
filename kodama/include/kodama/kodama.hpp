@@ -19,6 +19,7 @@
 #include "kodama/component/context.hpp"
 #include "kodama/component/port.hpp"
 #include "kodama/runtime/action.hpp"
+#include "kodama/runtime/control.hpp"
 #include "kodama/runtime/decorator.hpp"
 #include "kodama/tree.hpp"
 #include "kodama/tree_builder.hpp"
