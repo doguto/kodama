@@ -37,9 +37,9 @@ Status Strand::tick() {
   }
 
   if (!interrupted) {
-    Node& tip = *tree_.nodes_[path_.back()];
-    is_action_ticked = tip.used_action;
-    result = tip.tick(tree_.context_);
+    Node& head_node = *tree_.nodes_[path_.back()];
+    is_action_ticked = head_node.used_action;
+    result = head_node.tick(tree_.context_);
   }
 
   for (;;) {
