@@ -17,7 +17,9 @@
 
 namespace kodama {
 
+namespace builder {
 class NodeCatalog;
+}
 
 // 登録した種別がどこに書けるか
 enum class NodeCategory : uint8_t { Action, Decorator, Condition };
@@ -91,7 +93,7 @@ class TreeBuilder {
  private:
   void add(const std::string& id, ComponentFactory factory, NodeCategory category) const;
 
-  std::unique_ptr<NodeCatalog> catalog_;
+  std::unique_ptr<builder::NodeCatalog> catalog_;
   bool enable_optimization_ = true;
 };
 

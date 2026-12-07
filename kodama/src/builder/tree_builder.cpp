@@ -9,8 +9,8 @@
 
 namespace kodama {
 
-TreeBuilder::TreeBuilder() : catalog_(std::make_unique<NodeCatalog>()) {
-  add_builtin_actions(*catalog_);
+TreeBuilder::TreeBuilder() : catalog_(std::make_unique<builder::NodeCatalog>()) {
+  builder::add_builtin_actions(*catalog_);
 }
 
 TreeBuilder::~TreeBuilder() = default;

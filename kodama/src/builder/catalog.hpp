@@ -11,7 +11,7 @@
 #include "kodama/component/component.hpp"
 #include "kodama/tree_builder.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 // 登録された種別ごとの、生成関数とポートの型（PortSchema）
 struct NodeSchema {
@@ -58,4 +58,4 @@ class NodeCatalog {
 // 同じ名前をユーザーが登録した場合はそちらが優先される
 void add_builtin_actions(NodeCatalog& catalog);
 
-}  // namespace kodama
+}  // namespace kodama::builder

@@ -6,7 +6,7 @@
 #include "runtime/node/builtin/always_action.hpp"
 #include "runtime/node/builtin/sleep_action.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 const NodeSchema::Port* NodeSchema::port(const std::string_view name) const {
   for (auto& port : ports)
@@ -63,4 +63,4 @@ void add_builtin_actions(NodeCatalog& catalog) {
   catalog.add<runtime::SleepAction>("Wait", NodeCategory::Action);
 }
 
-}  // namespace kodama
+}  // namespace kodama::builder
