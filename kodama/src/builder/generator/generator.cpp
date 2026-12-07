@@ -202,8 +202,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Parallel:
       case Kind::ParallelAll:
-        created = place<runtime::ParallelNode>(node_memory, *out, node.kind == Kind::ParallelAll, children, definition->parallel_success_threshold[index],
-                                                          definition->parallel_failure_threshold[index]);
+        created = place<runtime::ParallelNode>(node_memory, *out, node.kind == Kind::ParallelAll, children, node.parameter, node.second_parameter);
         break;
 
       case Kind::Inverter: created = place<runtime::StatusMapNode>(node_memory, first, Status::Failure, Status::Success); break;

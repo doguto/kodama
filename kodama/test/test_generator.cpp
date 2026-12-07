@@ -34,19 +34,6 @@ int main() {
     CHECK(definition.max_depth == 4);
   }
 
-  // Parallel の閾値
-  {
-    auto tree = fixture.build(
-        "<Sequence>"
-        "<Parallel success_count='-1' failure_count='1'><S/><S/><S/></Parallel>"  // 全成功で成功 / 1つ失敗で失敗
-        "<Parallel success_count='2' failure_count='-1'><S/><S/><S/></Parallel>"  // 2つ成功で成功 / 2つ失敗で成功に届かず失敗
-        "</Sequence>");
-    const TreeDefinition& definition = tree->definition();
-
-    CHECK(definition.parallel_success_threshold[1] == 3 && definition.parallel_failure_threshold[1] == 1);
-    CHECK(definition.parallel_success_threshold[5] == 2 && definition.parallel_failure_threshold[5] == 2);
-  }
-
   // If・While の else と、独自デコレータ
   {
     struct Pass : Decorator {

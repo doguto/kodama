@@ -28,10 +28,6 @@ struct TreeDefinition {
   // 根から葉までの最長チェーン（stack の容量）
   uint32_t max_depth = 0;
 
-  // ノードごと: Parallel の成功・失敗の閾値
-  std::vector<int32_t> parallel_success_threshold;
-  std::vector<int32_t> parallel_failure_threshold;
-
   size_t size() const;
   uint32_t first_child(uint32_t index) const;
   uint32_t next_sibling(uint32_t child) const { return nodes[child].end; }

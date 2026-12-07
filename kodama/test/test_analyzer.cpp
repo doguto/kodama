@@ -94,6 +94,28 @@ int main() {
     CHECK(*tree.keys["v"]->type == typeid(int));
   }
 
+  // Parallel のしきい値は、子の数から確定した値にする
+  {
+    auto tree = analyze(R"xml(<Kodama><Tree id="A"><Sequence>
+      <Parallel success_count="-1" failure_count="1"><S/><S/><S/></Parallel>
+      <Parallel success_count="2" failure_count="-1"><S/><S/><S/></Parallel>
+      <ParallelAll max_failures="2"><S/><S/><S/></ParallelAll>
+      </Sequence></Tree></Kodama>)xml", "A");
+
+    auto& sequence = dynamic_cast<ir::Control&>(*tree.root);
+    auto threshold = [&](size_t index) {
+      auto& parallel = dynamic_cast<ir::Control&>(*sequence.children[index]);
+      return std::pair{parallel.parameter, parallel.second_parameter};
+    };
+
+    // 全部成功で成功 / 1つ失敗で失敗
+    CHECK(threshold(0) == std::pair(3, 1));
+    // 2つ成功で成功 / 2つ失敗で成功に届かないので失敗（-1 の 3 を切り詰める）
+    CHECK(threshold(1) == std::pair(2, 2));
+    // ParallelAll は全部の終了を待つ
+    CHECK(threshold(2) == std::pair(3, 2));
+  }
+
   // SubTree 展開とキーの付け替え
   {
     auto tree = analyze(R"xml(<Kodama>

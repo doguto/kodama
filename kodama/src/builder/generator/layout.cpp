@@ -19,25 +19,6 @@ void compute_layout(TreeDefinition& definition) {
 
     definition.max_depth = std::max(definition.max_depth, depth[index]);
   }
-
-  definition.parallel_success_threshold.assign(node_count, 0);
-  definition.parallel_failure_threshold.assign(node_count, 0);
-
-  for (uint32_t index = 0; index < node_count; index++) {
-    const NodeDefinition& node = definition.nodes[index];
-
-    if (is_parallel(node.kind)) {
-      const int32_t total = (int32_t)definition.child_count(index);
-      const ParallelThresholds thresholds = parallel_thresholds(node.kind, node.parameter, node.second_parameter, total);
-      definition.parallel_success_threshold[index] = thresholds.success;
-      definition.parallel_failure_threshold[index] = thresholds.failure;
-
-      // Parallel は、失敗数が「子の数 - 成功のしきい値」を超えたら成功には届かないので、そこで Failure にする（BT.CPP と同じ）
-      if (node.kind == Kind::Parallel) {
-        definition.parallel_failure_threshold[index] = std::min(thresholds.failure, total - thresholds.success + 1);
-      }
-    }
-  }
 }
 
 }  // namespace kodama::builder
