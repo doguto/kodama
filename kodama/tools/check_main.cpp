@@ -1,7 +1,9 @@
 // kodama_check <trees.xml>...  定義ファイルの構文と構造を検査する（ビルド時に使う）
+// 渡したファイルは 1 つの集まりとして扱う。SubTree はファイルをまたいで引ける
 #include <cstdio>
 #include <fstream>
 #include <sstream>
+#include <vector>
 
 #include "builder/analyzer/analyzer.hpp"
 #include "builder/catalog.hpp"
@@ -16,24 +18,28 @@ int main(int argument_count, char** arguments) {
   kodama::builder::NodeCatalog catalog;
   kodama::builder::add_builtin_actions(catalog);
 
-  int bad = 0;
-  for (int index = 1; index < argument_count; index++) {
-    const std::string path = arguments[index];
+  try {
+    std::vector<kodama::xml::Element> documents;
+    for (int index = 1; index < argument_count; index++) {
+      const std::string path = arguments[index];
 
-    try {
       std::ifstream in(path, std::ios::binary);
       if (!in) throw kodama::Error(path + ": cannot open");
 
       std::stringstream stream;
       stream << in.rdbuf();
-
-      kodama::builder::Analyzer analyzer(catalog, {}, {false});
-      analyzer.check(kodama::xml::parse(stream.str(), path));
-    } catch (const std::exception& error) {
-      std::fprintf(stderr, "%s\n", error.what());
-      bad++;
+      documents.push_back(kodama::xml::parse(stream.str(), path));
     }
+
+    std::vector<const kodama::xml::Element*> document_pointers;
+    for (const auto& document : documents) document_pointers.push_back(&document);
+
+    kodama::builder::Analyzer analyzer(catalog, {}, {false});
+    analyzer.check(document_pointers);
+  } catch (const std::exception& error) {
+    std::fprintf(stderr, "%s\n", error.what());
+    return 1;
   }
 
-  return bad ? 1 : 0;
+  return 0;
 }

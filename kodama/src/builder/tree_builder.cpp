@@ -22,15 +22,19 @@ void TreeBuilder::add(const std::string& id, ComponentFactory factory, NodeCateg
 }
 
 std::unique_ptr<Tree> TreeBuilder::build(
-  std::string_view text,
+  const std::vector<TreeSource>& sources,
   std::string_view id,
-  std::shared_ptr<Blackboard> blackboard,
-  const std::string& file
+  std::shared_ptr<Blackboard> blackboard
 ) const {
-  if (id.empty()) throw Error(file + ": build requires the id of the tree to run");
+  if (id.empty()) throw Error("build requires the id of the tree to run");
   if (!blackboard) blackboard = std::make_shared<Blackboard>();
 
-  xml::Element root = xml::parse(text, file);
+  std::vector<xml::Element> documents;
+  documents.reserve(sources.size());
+  for (const TreeSource& source : sources) documents.push_back(xml::parse(source.text, source.file));
+
+  std::vector<const xml::Element*> document_pointers;
+  for (const xml::Element& document : documents) document_pointers.push_back(&document);
 
   builder::ir::KeyTypeTable existing_keys;
   for (auto& [key, slot] : blackboard->slots()) {
@@ -38,7 +42,7 @@ std::unique_ptr<Tree> TreeBuilder::build(
   }
 
   builder::Analyzer analyzer(*catalog_, std::move(existing_keys), {});
-  builder::ir::Tree tree = analyzer.analyze(root, id);
+  builder::ir::Tree tree = analyzer.analyze(document_pointers, id);
 
   if (enable_optimization_) {
     builder::Optimizer(*catalog_, *blackboard).optimize(tree);
@@ -48,15 +52,19 @@ std::unique_ptr<Tree> TreeBuilder::build(
 }
 
 std::string TreeBuilder::dump_ir(
-  std::string_view text,
+  const std::vector<TreeSource>& sources,
   std::string_view id,
-  std::shared_ptr<Blackboard> blackboard,
-  const std::string& file
+  std::shared_ptr<Blackboard> blackboard
 ) const {
-  if (id.empty()) throw Error(file + ": dump_ir requires the id of the tree to dump");
+  if (id.empty()) throw Error("dump_ir requires the id of the tree to dump");
   if (!blackboard) blackboard = std::make_shared<Blackboard>();
 
-  xml::Element root = xml::parse(text, file);
+  std::vector<xml::Element> documents;
+  documents.reserve(sources.size());
+  for (const TreeSource& source : sources) documents.push_back(xml::parse(source.text, source.file));
+
+  std::vector<const xml::Element*> document_pointers;
+  for (const xml::Element& document : documents) document_pointers.push_back(&document);
 
   builder::ir::KeyTypeTable existing_keys;
   for (auto& [key, slot] : blackboard->slots()) {
@@ -64,7 +72,7 @@ std::string TreeBuilder::dump_ir(
   }
 
   builder::Analyzer analyzer(*catalog_, std::move(existing_keys), {});
-  builder::ir::Tree tree = analyzer.analyze(root, id);
+  builder::ir::Tree tree = analyzer.analyze(document_pointers, id);
 
   if (enable_optimization_) {
     builder::Optimizer(*catalog_, *blackboard).optimize(tree);

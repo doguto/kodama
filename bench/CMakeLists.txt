@@ -26,13 +26,15 @@ add_executable(bench_compare
 target_include_directories(bench_compare PRIVATE src)
 target_link_libraries(bench_compare PRIVATE kodama::kodama BT::behaviortree_cpp)
 target_compile_definitions(bench_compare PRIVATE NDEBUG BENCH_TREE_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/trees")
-kodama_check_trees(bench_compare FILES
-  trees/kodama/operations/traverse.xml
-  trees/kodama/operations/resume.xml
-  trees/kodama/operations/guard.xml
-  trees/kodama/operations/port.xml
-  trees/kodama/operations/lifecycle.xml
-  trees/kodama/operations/decorator.xml
-  trees/kodama/scenarios/delivery.xml
-  trees/kodama/scenarios/robot.xml
-)
+# 各ファイルは別々に build するので、1 つずつ検査する
+foreach(tree_file
+    trees/kodama/operations/traverse.xml
+    trees/kodama/operations/resume.xml
+    trees/kodama/operations/guard.xml
+    trees/kodama/operations/port.xml
+    trees/kodama/operations/lifecycle.xml
+    trees/kodama/operations/decorator.xml
+    trees/kodama/scenarios/delivery.xml
+    trees/kodama/scenarios/robot.xml)
+  kodama_check_trees(bench_compare FILES ${tree_file})
+endforeach()

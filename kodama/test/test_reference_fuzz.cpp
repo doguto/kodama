@@ -639,7 +639,7 @@ static std::string run_kodama(const Description& description, const Scenario& sc
   const std::string xml = "<Kodama><Tree id='T'>" + variables + kodama_xml(description) + "</Tree></Kodama>";
   std::unique_ptr<Tree> tree_pointer;
   try {
-    tree_pointer = builder.build(xml, "T", blackboard);
+    tree_pointer = builder.build({{xml}}, "T", blackboard);
   } catch (const Error& error) {
     return std::string("build failed: ") + error.what() + "\n  " + xml + "\n";
   }

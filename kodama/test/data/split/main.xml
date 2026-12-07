@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- テスト用: 別ファイルのツリーを SubTree で呼ぶ -->
+<Kodama>
+  <Tree id="Main">
+    <Sequence>
+      <SubTree id="Approach" goal="{target}"/>
+      <SubTree id="Approach" goal="{home}"/>
+    </Sequence>
+  </Tree>
+</Kodama>
