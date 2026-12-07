@@ -91,7 +91,7 @@ flowchart BT
 | `runtime/node.hpp` | strand に積まれるものの基底 `Node : Component`（`tick`・`next`・`halt`・`check`）と `NodeResult`。`check()` を使うノードは `enable_check()` で、Action の枠を使うノードは `detail::UsesActionSlot` を渡して作る。2つのフラグは `Strand` だけが読む |
 | `detail/runtime/action_slot.hpp` | Action の枠を使わせるための鍵 `UsesActionSlot`。`Action` と Parallel だけが渡す |
 | `runtime/action.hpp` | XML の要素として書く葉 `Action : Node`（`on_start`・`on_tick`・`on_halt`） |
-| `runtime/decorator.hpp` | 独自デコレータの基底 `Decorator : Node` と、子の操作 `Child` |
+| `runtime/decorator.hpp` | 子を1つ持つノードの基底 `Decorator : Node`（`enter_child`）。組み込みのデコレータも継承する |
 | `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
 | `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
@@ -207,12 +207,11 @@ BT.CPP はツリーごとに Blackboard を分け、SubTree の属性で親の�
 
 - 開始済みかは `Action` 自身が持つ。積まれただけでまだ `tick()` されていない Action（下の「1 tick に Action は1つ」）は始まっていないので、外されても `on_halt()` は呼ばれない
 - 正常終了（Success / Failure）は `on_tick` の戻り値で表し、専用のフックは持たない
-- 独自デコレータも同じで、入ったときは `on_start()` → `on_tick(Child&)`。`on_start` の時点では子は動いていないので `Child` は渡さない
 - BT.CPP の `StatefulActionNode` は `onStart` が Status を返して初回の tick を兼ねる。kodama では `onStart` の中身を、準備（`on_start`）と毎回の処理（`on_tick`）に分けて移す。`onRunning` → `on_tick`、`onHalted` → `on_halt` が対応する。`tick`・`halt` を基底で `final` にし、ユーザーには別名のフックを実装させる形は BT.CPP と同じ。BT.CPP のように `SyncActionNode` / `StatefulActionNode` とクラスを分けることはしない
 
 ### 独自デコレータ・ParallelAll・Switch・IfElse
 
-- **独自デコレータ**（`Kind::CustomDecorator`）：`Decorator : Node` を継承する。子は Parallel と同じく専用の strand で動かし、デコレータ自身は親の strand の先端に留まる。そのため、子が Running の間もデコレータの `tick` が毎回呼ばれ、`Child::tick()` は子の strand を1回進める（子の深さに依存しない）。halt では子の strand を止めてから `Decorator::on_halt()` を呼ぶ。XML では「登録された種別名で、子を1つ持つ要素」がデコレータになる。親の strand からは Action 1つに数える
+- **独自デコレータ**（`Kind::CustomDecorator`）：組み込みのデコレータと同じく `Decorator : Node` を継承し、`tick`・`next`・`halt`（見張るなら `enable_check()` と `check`）を書く。子は `enter_child()` で親の strand に積むので、Action に数えず、組み込みと同じ tick 数で動く。子は Generator が作ったあとで設定する。XML では「登録された種別名で、子を1つ持つ要素」がデコレータになる。子を 1 tick に何度も回すことと、実行中の子を入り直させることはできない（入り直しは `While` と親の `next()` で書く）
 - **ParallelAll**：Parallel と同じ strand の持ち方で、結果だけを「全部の子が終わってから、失敗数 ≥ `max_failures` なら Failure」にする
 - **Switch**：各 case の条件（`variable == case_k`）を式として持つ。case の値は変数の型に合わせて読む（`case_1="1"` は string の変数とも int の変数とも比べられる。読めなければ型エラー）。子に入るときだけ前から評価し、最初に真の case の子、なければ最後の子（default）に入る。子が Running の間は評価し直さない
 - **IfElse**：`if` の条件を式として持ち、子は真のときと偽のときの 2 つ（2 つでなければエラー）。子に入るときだけ評価し、選んだ子が終わるまで評価し直さない（BT.CPP の `IfThenElse` と同じ）
@@ -258,8 +257,8 @@ struct FlatNode {
 | `RepeatNode`・`RetryNode`・`WhileNode` | 子が完了した回数 |
 | `TimeoutNode` | 期限 |
 | `DelayNode` | 期限と、待っているか |
-| `Action`・`Decorator` | 開始済みか（`on_start` を呼んだか） |
-| `Strand`（`Tree::main_`・`ParallelNode`・`Decorator`） | 実行中のノードの stack（後述） |
+| `Action` | 開始済みか（`on_start` を呼んだか） |
+| `Strand`（`Tree::main_`・`ParallelNode`） | 実行中のノードの stack（後述） |
 
 ### 構築 API
 
@@ -326,8 +325,8 @@ tick のたびにルートからたどり直すと、深さに比例したコス
 - どのノードも `Node` で、`tick()`・`next(Status)`・`halt()` を持つ。`tick()` と `next()` は「この子を積む」「Running のまま留まる」「この Status で終わる」のどれかを返す（`NodeResult`）
 - 積んだノードはすぐ `tick()` する。子を返されたら積んで `tick()`、終わったら pop して親の `next()` に結果を渡す。これを Running が出るまで繰り返す
 - 経路の途中で毎 tick 確認が必要なノード（`enable_check()` したノード：`Timeout`・`While`）は、先端より先に `check()` で確認する。`tick()` は入るときだけ呼ばれる
-- 1本の strand で `tick()` する Action は 1 tick に1つまで（`used_action_`：`Action`・`Parallel`・`ParallelAll`・独自デコレータ）
-- 経路が枝分かれする `Parallel` と、子を自分で進める独自デコレータは、子ごとに別の strand を持つ
+- 1本の strand で `tick()` する Action は 1 tick に1つまで（`used_action_`：`Action`・`Parallel`・`ParallelAll`）
+- 経路が枝分かれする `Parallel` は、子ごとに別の strand を持つ
 
 ```mermaid
 flowchart TD
@@ -366,7 +365,7 @@ class Strand {
 };
 ```
 
-- 持ち主がそれぞれ持つ。メインの1本は `Tree`、Parallel の子ごとの1本は `ParallelNode`、独自デコレータの1本は `Decorator`
+- 持ち主がそれぞれ持つ。メインの1本は `Tree`、Parallel の子ごとの1本は `ParallelNode`
 - 容量はツリーの最大の深さぶんを事前に確保するので、tick 中にヒープ確保は起きない
 - 積むときに `need_check_` なら `checkpoints` に位置を記録し、pop で外す
 
@@ -376,7 +375,7 @@ class Strand {
 2. `context_.new_tick()`：tick 番号を進め、時刻のキャッシュを無効にする
 3. `main_.tick()`：メインの strand を 1 tick 進める
 
-ツリーは1本で、終わったらそれで終わり。根は build の最後に `Tree::initialize()`（`main_.start(0)`）が予約し、最初の `Strand::tick()` の最初に積んで入る。`Strand::tick()` は、積まれているか根を予約した strand だけを受け取る。終わって空になったツリーをやり直すときは、呼び出し側が `Tree::initialize()` で根を予約し直す。Parallel は子をまだ始めていなければ（結果が Idle）`start()` してから `tick()` する。独自デコレータの `Child::tick()` は、子の strand が動いていなければ `start()` してから `tick()` する。
+ツリーは1本で、終わったらそれで終わり。根は build の最後に `Tree::initialize()`（`main_.start(0)`）が予約し、最初の `Strand::tick()` の最初に積んで入る。`Strand::tick()` は、積まれているか根を予約した strand だけを受け取る。終わって空になったツリーをやり直すときは、呼び出し側が `Tree::initialize()` で根を予約し直す。Parallel は子をまだ始めていなければ（結果が Idle）`start()` してから `tick()` する。
 
 根を `start()` ですぐ積まないのは、入る前の check するノードを検査しないため。根も子と同じく、積んですぐ `tick()` して入る。strand に載っているのに入っていないノードは、Action の枠を待つ Action（下の「1 tick に Action は1つ」）だけになる。check するノードの `tick()` と `next()` は子を積むか終わるかで、子を積まずに Running で留まらないので、入ったあとに先端になることはない（debug ビルドでは `Strand` が assert で確かめる）。
 
@@ -444,7 +443,7 @@ Running が続く間のコストは「check するノードの数 + 先端の ti
 `Strand::truncate(length)` が、strand の位置 `length` より上を先端から順に、各ノードの `halt()` を呼んで pop する。子 → 親の順に止まる。
 
 - `Action` は開始済みのときだけ `on_halt()` を呼ぶ
-- `ParallelNode` は子の strand をすべて halt する。`Decorator` は子の strand を halt してから `on_halt()` を呼ぶ
+- `ParallelNode` は子の strand をすべて halt する
 - そのほかのノードは、入る前の状態に戻す（`Sequence` の位置など）
 - `Tree::halt()` はメインの strand を `halt()`（全部 `truncate`）する
 

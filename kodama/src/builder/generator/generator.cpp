@@ -183,21 +183,21 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         created = place<builtin::ParallelAllNode>(node_memory, *out, children, control->second_parameter);
         break;
 
-      case Kind::Inverter: created = place<builtin::InverterNode>(node_memory, first); break;
-      case Kind::ForceSuccess: created = place<builtin::ForceSuccessNode>(node_memory, first); break;
-      case Kind::ForceFailure: created = place<builtin::ForceFailureNode>(node_memory, first); break;
-      case Kind::Repeat: created = place<builtin::RepeatNode>(node_memory, first, decorator->parameter); break;
-      case Kind::Retry: created = place<builtin::RetryNode>(node_memory, first, decorator->parameter); break;
-      case Kind::Timeout: created = place<builtin::TimeoutNode>(node_memory, first, decorator->parameter); break;
-      case Kind::Delay: created = place<builtin::DelayNode>(node_memory, first, decorator->parameter); break;
-      case Kind::KeepRunningUntilFailure: created = place<builtin::KeepRunningUntilFailureNode>(node_memory, first); break;
+      case Kind::Inverter: created = place<builtin::InverterNode>(node_memory); break;
+      case Kind::ForceSuccess: created = place<builtin::ForceSuccessNode>(node_memory); break;
+      case Kind::ForceFailure: created = place<builtin::ForceFailureNode>(node_memory); break;
+      case Kind::Repeat: created = place<builtin::RepeatNode>(node_memory, decorator->parameter); break;
+      case Kind::Retry: created = place<builtin::RetryNode>(node_memory, decorator->parameter); break;
+      case Kind::Timeout: created = place<builtin::TimeoutNode>(node_memory, decorator->parameter); break;
+      case Kind::Delay: created = place<builtin::DelayNode>(node_memory, decorator->parameter); break;
+      case Kind::KeepRunningUntilFailure: created = place<builtin::KeepRunningUntilFailureNode>(node_memory); break;
 
       case Kind::If:
-        created = place<builtin::IfNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
+        created = place<builtin::IfNode>(node_memory, condition(*decorator->condition), static_cast<Status>(decorator->second_parameter));
         break;
 
       case Kind::While:
-        created = place<builtin::WhileNode>(node_memory, condition(*decorator->condition), first, decorator->parameter, static_cast<Status>(decorator->second_parameter));
+        created = place<builtin::WhileNode>(node_memory, condition(*decorator->condition), decorator->parameter, static_cast<Status>(decorator->second_parameter));
         break;
 
       case Kind::IfElse:
@@ -213,14 +213,13 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::CustomDecorator: {
         auto object = make(decorator->type, decorator->ports, where(source));
-        auto* created_decorator = static_cast<Decorator*>(object.release());
-        created.reset(created_decorator);
-        created_decorator->attach(*out, first);
+        created.reset(static_cast<Decorator*>(object.release()));
         break;
       }
     }
 
     created->context_ = &context;
+    if (is_decorator(node.kind)) static_cast<Decorator&>(*created).child_ = first;
     nodes[index] = std::move(created);
   }
 

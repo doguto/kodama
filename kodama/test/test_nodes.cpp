@@ -5,31 +5,28 @@
 
 using namespace test;
 
-struct Retrigger;
-static Retrigger* retrigger_instance = nullptr;
+// 組み込みの Inverter と同じものを独自に書く
+struct Invert : Decorator {
+  NodeResult tick() override { return enter_child(); }
+  NodeResult next(const Status child_status) override { return done(child_status == Status::Success ? Status::Failure : Status::Success); }
+};
 
-// 条件が成り立ち、しかもトリガーが新しく来たら子を最初からやり直す
-struct Retrigger : Decorator {
-  In<bool> condition{this, "if"};
-  In<int64_t> trigger{this, "trigger"};
-  int64_t seen = 0;
-  int ticks = 0, halts = 0;
+struct StopWhen;
+static StopWhen* stop_when_instance = nullptr;
 
-  Retrigger() { retrigger_instance = this; }
+// stop が真になったら、子が Running の間でも止めて Failure
+struct StopWhen : Decorator {
+  In<bool> stop{this, "stop"};
+  int halts = 0;
 
-  Status on_tick(Child& child) override {
-    ticks++;
-
-    if (*trigger != seen) {
-      seen = *trigger;
-      if (child.running()) child.halt();
-    }
-
-    if (!*condition && !child.running()) return Status::Failure;
-    return child.tick();
+  StopWhen() {
+    stop_when_instance = this;
+    enable_check();
   }
 
-  void on_halt() override { halts++; }
+  NodeResult tick() override { return *stop ? done(Status::Failure) : enter_child(); }
+  Status check() override { return *stop ? Status::Failure : Status::Running; }
+  void halt() override { halts++; }
 };
 
 // 子の結果を数えて、n 回成功したら Success
@@ -37,13 +34,15 @@ struct CountSuccess : Decorator {
   In<int> threshold{this, "n"};
   int got = 0;
 
-  void on_start() override { got = 0; }
+  NodeResult tick() override {
+    got = 0;
+    return enter_child();
+  }
 
-  Status on_tick(Child& child) override {
-    Status status = child.tick();
-    if (status == Status::Success && ++got >= *threshold) return Status::Success;
-    if (status == Status::Failure) return Status::Failure;
-    return Status::Running;
+  NodeResult next(const Status child_status) override {
+    if (child_status == Status::Failure) return done(Status::Failure);
+    if (++got >= *threshold) return done(Status::Success);
+    return enter_child();
   }
 };
 
@@ -67,61 +66,48 @@ struct AddTo : Action {
 };
 
 int main() {
-  // 独自デコレータ: 子の続きから再開・やり直し・halt
+  // 独自デコレータは組み込みと同じく親の strand に子を積み、Action に数えない
   {
-    Fixture fixture;
-    fixture.builder.register_node<Retrigger>("Retrigger");
+    for (const std::string name : {"Inverter", "Invert"}) {
+      Fixture fixture;
+      fixture.builder.register_node<Invert>("Invert");
+      auto tree_pointer = fixture.build("<Sequence><S/><" + name + "><S/></" + name + "></Sequence>");
+      Tree& tree = *tree_pointer;
+      fixture.scripts[1]->behavior = [] { return Status::Failure; };
 
-    auto blackboard = std::make_shared<Blackboard>();
-    auto tree_pointer = fixture.build(
-        "<Sequence><Retrigger if='{go}' trigger='{trig}'><Sequence><S/><S/></Sequence></Retrigger><S/></Sequence>",
-        blackboard,
-        "<Variable name='go' type='bool' initial_value='true'/><Variable name='trig' type='int' initial_value='0'/>");
-    Tree& tree = *tree_pointer;
-    fixture.scripts[0]->behavior = [] { return Status::Success; };
-    fixture.scripts[1]->behavior = [] { return Status::Running; };
-
-    // 子の strand でも Action は 1 tick に1つ。2つめの S は次の tick に始まる
-    CHECK(tree.tick() == Status::Running);
-    CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 0);
-    CHECK(tree.tick() == Status::Running);
-    CHECK(tree.tick() == Status::Running);
-    CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 2);  // 子は続きから
-    CHECK(retrigger_instance->ticks == 3);                                    // デコレータは毎 tick 呼ばれる
-
-    tree.post<int64_t>("trig", 1);
-    CHECK(tree.tick() == Status::Running);
-    CHECK(fixture.scripts[1]->halts == 1 && fixture.scripts[0]->ticks == 2);  // 止めて最初から
-
-    // まだ始まっていない Action は、止めても halt() されない
-    tree.halt();
-    CHECK(retrigger_instance->halts == 1 && fixture.scripts[1]->halts == 1);
-
-    // 親が止めるとデコレータと子も止まる
-    tree.initialize();
-    CHECK(tree.tick() == Status::Running);
-    CHECK(tree.tick() == Status::Running);
-    tree.halt();
-    CHECK(retrigger_instance->halts == 2 && fixture.scripts[1]->halts == 2);
-
-    // 子が終わればデコレータも終わり、次の tick に次の Action へ進む
-    fixture.scripts[1]->behavior = [] { return Status::Success; };
-    fixture.scripts[2]->behavior = [] { return Status::Running; };
-    tree.initialize();
-    CHECK(tree.tick() == Status::Running);
-    CHECK(tree.tick() == Status::Running);
-    CHECK(fixture.scripts[2]->ticks == 0);
-    CHECK(tree.tick() == Status::Running);
-    CHECK(fixture.scripts[2]->ticks == 1);
-
-    // 条件が偽で子が動いていなければ Failure
-    tree.halt();
-    tree.post<bool>("go", false);
-    tree.initialize();
-    CHECK(tree.tick() == Status::Failure);
+      CHECK(tree.tick() == Status::Running);
+      CHECK(fixture.scripts[1]->ticks == 0);
+      CHECK(tree.tick() == Status::Success);
+      CHECK(fixture.scripts[1]->ticks == 1);
+    }
   }
 
-  // デコレータが終わると、実行中の子は自動で止まる
+  // check() する独自デコレータ: 子が Running の間も見張り、止めるときは子を halt する
+  {
+    Fixture fixture;
+    fixture.builder.register_node<StopWhen>("StopWhen");
+    auto tree_pointer = fixture.build("<StopWhen stop='{stop}'><S/></StopWhen>", nullptr, "<Variable name='stop' type='bool' initial_value='false'/>");
+    Tree& tree = *tree_pointer;
+    fixture.scripts[0]->behavior = [] { return Status::Running; };
+
+    CHECK(tree.tick() == Status::Running);
+    CHECK(tree.tick() == Status::Running);
+    CHECK(fixture.scripts[0]->ticks == 2);
+
+    tree.post<bool>("stop", true);
+    CHECK(tree.tick() == Status::Failure);
+    CHECK(fixture.scripts[0]->ticks == 2 && fixture.scripts[0]->halts == 1);
+    CHECK(stop_when_instance->halts == 0);  // 自分の check() で終わったので halt されない
+
+    // 親が止めると、子を止めてからデコレータを halt する
+    tree.post<bool>("stop", false);
+    tree.initialize();
+    CHECK(tree.tick() == Status::Running);
+    tree.halt();
+    CHECK(fixture.scripts[0]->halts == 2 && stop_when_instance->halts == 1);
+  }
+
+  // next() で子に入り直す
   {
     Fixture fixture;
     fixture.builder.register_node<CountSuccess>("CountSuccess");

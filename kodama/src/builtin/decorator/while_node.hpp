@@ -2,14 +2,14 @@
 #include <cstdint>
 #include <memory>
 
-#include "kodama/runtime/node.hpp"
+#include "kodama/runtime/decorator.hpp"
 #include "script/evaluation.hpp"
 
 namespace kodama::builtin {
 
-class WhileNode final : public Node {
+class WhileNode final : public Decorator {
  public:
-  WhileNode(std::unique_ptr<script::BooleanExpression> condition, uint32_t child, int32_t loop_count, Status otherwise);
+  WhileNode(std::unique_ptr<script::BooleanExpression> condition, int32_t loop_count, Status otherwise);
 
   NodeResult tick() override;
   Status check() override;
@@ -17,7 +17,6 @@ class WhileNode final : public Node {
 
  private:
   std::unique_ptr<script::BooleanExpression> condition_;
-  uint32_t child_;
   int32_t loop_count_;
   Status otherwise_;
   int64_t count_ = 0;

@@ -1,22 +1,20 @@
 #pragma once
-#include <cstdint>
 #include <memory>
 
-#include "kodama/runtime/node.hpp"
+#include "kodama/runtime/decorator.hpp"
 #include "script/evaluation.hpp"
 
 namespace kodama::builtin {
 
-class IfNode final : public Node {
+class IfNode final : public Decorator {
  public:
-  IfNode(std::unique_ptr<script::BooleanExpression> condition, const uint32_t child, const Status otherwise)
-      : condition_(std::move(condition)), child_(child), otherwise_(otherwise) {}
+  IfNode(std::unique_ptr<script::BooleanExpression> condition, const Status otherwise)
+      : condition_(std::move(condition)), otherwise_(otherwise) {}
 
   NodeResult tick() override;
 
  private:
   std::unique_ptr<script::BooleanExpression> condition_;
-  uint32_t child_;
   Status otherwise_;
 };
 

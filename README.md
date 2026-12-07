@@ -140,25 +140,33 @@ tree = std::move(next);  // Blackboard は同じものを渡したので引き�
 
 ## 独自デコレータと組み込みノード
 
-子を1つ持つ独自ノードは `Decorator` を継承して作り、Action と同じく `register_node` で登録する。XML では子を1つ書く。
+子を1つ持つ独自ノードは `Decorator` を継承して作り、Action と同じく `register_node` で登録する。XML では子を1つ書く。組み込みの `Inverter`・`Repeat`・`Timeout` なども同じ `Decorator` を継承している。
 
 ```cpp
 struct Cooldown : Decorator {
   In<int> milliseconds{this, "milliseconds"};
-  Clock::time_point next{};
-  Status on_tick(Context& context, Child& child) override {
-    if (!child.running() && context.now() < next) return Status::Failure;
-    Status status = child.tick();          // Running 中なら続きから（深い子でも安い）
-    if (status != Status::Running) next = context.now() + std::chrono::milliseconds(*milliseconds);
-    return status;
+  Clock::time_point ready{};
+
+  // 入るときに呼ばれる
+  NodeResult tick() override {
+    if (context().now() < ready) return done(Status::Failure);
+    return enter_child();
+  }
+
+  // 子が終わったときに呼ばれる
+  NodeResult next(Status child_status) override {
+    ready = context().now() + std::chrono::milliseconds(*milliseconds);
+    return done(child_status);
   }
 };
 builder.register_node<Cooldown>("Cooldown");
 ```
 
-- `on_tick` は子が Running の間も毎 tick 呼ばれる。`child.halt()` で止め、次の `child.tick()` は最初からになる
-- Running 以外を返したときに子が実行中なら、自動で止める
-- 子は自分の strand で動く。親の strand からは、独自デコレータが Action 1つに数えられる
+- `tick()` は `enter_child()`（子に入る）・`done(status)`（終わる）・`stay()`（Running のまま留まり、次の tick にまた `tick()` される）のどれかを返す。`next()` も同じで、`enter_child()` を返すと子に入り直す。`next()` を書かなければ子の結果をそのまま返す
+- 子は親と同じ strand に積まれる。独自デコレータは Action に数えず、組み込みのデコレータと同じ tick 数で動く
+- 子が Running の間も見張るなら、コンストラクタで `enable_check()` を呼び、`Status check()` を書く。毎 tick、子より先に呼ばれ、Running 以外を返すと子を halt してその Status で終わる。`enable_check()` したノードは `stay()` を返せない
+- 途中で止められたときは `halt()` が呼ばれる。入る前の状態に戻す
+- 子を 1 tick に何度も回すことや、実行中の子を入り直させることはできない
 - 省略できるポートはデフォルト値つきで宣言する（`In<int> x{this, "x", 0}`）
 
 BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部の子の終了を待つ）、`RetryUntilSuccessful`、`Timeout msec`・`Delay delay_msec`・`Repeat num_cycles`・`Retry num_attempts`（kodama の属性名は `milliseconds`・`cycles`・`attempts`）、`Switch2`〜（`Switch variable case_1 ...`、子に入るときだけ case を評価する）、`AlwaysSuccess`・`AlwaysFailure`・`Sleep milliseconds`（登録不要の Action）。

@@ -6,7 +6,7 @@
 using namespace test;
 
 struct Pass : Decorator {
-  Status on_tick(Child& child) override { return child.tick(); }
+  NodeResult tick() override { return enter_child(); }
 };
 
 int main() {

@@ -1,19 +1,13 @@
 #pragma once
-#include <cstdint>
 
-#include "kodama/runtime/node.hpp"
+#include "kodama/runtime/decorator.hpp"
 
 namespace kodama::builtin {
 
-class InverterNode final : public Node {
+class InverterNode final : public Decorator {
  public:
-  explicit InverterNode(const uint32_t child) : child_(child) {}
-
   NodeResult tick() override;
   NodeResult next(Status child_status) override;
-
- private:
-  uint32_t child_;
 };
 
 }  // namespace kodama::builtin

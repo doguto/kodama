@@ -3,7 +3,7 @@
 namespace kodama::builtin {
 
 NodeResult KeepRunningUntilFailureNode::tick() {
-  return running_child(child_);
+  return enter_child();
 }
 
 NodeResult KeepRunningUntilFailureNode::next(const Status child_status) {

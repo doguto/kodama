@@ -79,7 +79,6 @@ add_library(kodama
   src/component/context.cpp
   src/core/location.cpp
   src/runtime/action.cpp
-  src/runtime/decorator.cpp
   src/runtime/inbox.cpp
   src/runtime/node.cpp
   src/runtime/strand.cpp

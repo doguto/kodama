@@ -3,7 +3,7 @@
 namespace kodama::builtin {
 
 NodeResult ForceSuccessNode::tick() {
-  return running_child(child_);
+  return enter_child();
 }
 
 NodeResult ForceSuccessNode::next(Status) {

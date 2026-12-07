@@ -130,7 +130,7 @@ IR を行きがけ順にたどり、`FlatTree`（`FlatNode{kind, end, source}` �
 | `Action` | `Action` | 登録された種別のインスタンス（`Action : Node`）そのもの。ポートはスロットにつなぐ |
 | `Script` | `Script` | `ScriptNode`（`script::compile_script` の代入の列） |
 | `Constant` | `Constant` | `ConstantNode`（いつも同じ Status） |
-| `Decorator` | `kind` | `If`・`While` は条件の式の木を持つ `IfNode`・`WhileNode`、独自デコレータは登録された種別のインスタンス（`Decorator : Node`）そのもので、作ったあとに子の strand を持たせる。ほかは種類ごとのノード |
+| `Decorator` | `kind` | `If`・`While` は条件の式の木を持つ `IfNode`・`WhileNode`、独自デコレータは登録された種別のインスタンス（`Decorator : Node`）そのもの。ほかは種類ごとのノード。どれも `Decorator` を継承し、子は作ったあとで設定する |
 | `Control` | `kind` | `Switch`・`IfElse` は `cases` の式の木を持つ `SwitchNode`・`IfElseNode`。ほかは `SequenceNode`・`FallbackNode`・`ParallelNode` |
 
 - `parameter`・`second_parameter` は `FlatNode::source` の IR から読み、実行時ノードを作るときに渡す。Parallel のしきい値は Analyzer が確定した値
