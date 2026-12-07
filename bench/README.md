@@ -1,6 +1,6 @@
 # ベンチマーク
 
-kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの中で同じツリーを使って比べた結果。数値は 1 tick あたりの時間（`bench/results/latest.csv`）。WSL2（Intel Core i7-13700H、GCC 15.2）で計測している。実行ごとに 10〜20% ほどぶれる。
+kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの中で同じツリーを使って比べた結果。数値は 1 tick あたりの時間（`bench/results/latest.csv`）。WSL2（Intel Core i7-13700H、GCC 15.2）で計測している。WSL の VM（`vmmemWSL`）を P コア5個（各物理コアのスレッド1つずつ）に固定し、WSL の中でも `taskset` で 1 vCPU に固定したうえで、10回実行した中央値。10回の四分位範囲は、ケースの中央値で 3%、大きいものでも 18%（robot の p99 以上を除く）。
 
 各グラフは、ケースごとに縦軸を分けている。差の大きさは、棒の高さではなく、上の「× faster」と数値で比べてほしい。
 
@@ -111,9 +111,15 @@ CSV の `group` はファイル名、`label` はツリーの id からサイズ�
 
 ## 計測とグラフの作り直し
 
+`results/latest.csv` は、次の状態で `bench_compare` を10回走らせ、ケースごとに各列の中央値を取ったもの（`speedup` は中央値どうしの比）。
+
+- Windows 側：WSL を起動したまま、管理者権限で `(Get-Process vmmemWSL).ProcessorAffinity = [IntPtr]0x554` を実行し、VM を P コア（LP2/4/6/8/10）に固定する。`wsl --shutdown` で元に戻る
+- WSL 側：`taskset -c 2` で 1 vCPU に固定する
+- ほかに重い処理を動かさない
+
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
-./build-bench/bench_compare > bench/results/latest.csv
+taskset -c 2 ./build-bench/bench_compare > bench/results/latest.csv
 python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg（トップの README 用）と charts/（このページ用）
 ```
 

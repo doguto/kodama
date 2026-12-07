@@ -232,7 +232,7 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 - 式は構築時に、型の決まったノードの木にコンパイルする。変数はスロットのポインタに解決済みで、評価中は型を調べない
 - BT.CPP の `ReactiveSequence`・`ReactiveFallback`・`<Condition>`・`Precondition` に当たる要素はない。毎 tick 確かめる条件は `While`、入るときだけの条件は `If` で書く
 
-条件の評価は、BT.CPP の `ReactiveSequence` に条件ノードを並べるのに比べて 50〜70 倍速い（条件16個で BT.CPP 2.4 μs、kodama の `While` で 35 ns。[`bench/README.md`](bench/README.md) の「条件の評価」）。
+条件の評価は、BT.CPP の `ReactiveSequence` に条件ノードを並べるのに比べて 70〜100 倍速い（条件16個で BT.CPP 2.5 μs、kodama の `While` で 34 ns。[`bench/README.md`](bench/README.md) の「条件の評価」）。
 
 
 ## ロードマップ

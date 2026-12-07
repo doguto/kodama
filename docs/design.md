@@ -493,16 +493,16 @@ while (rclcpp::ok()) {
 
 ## 性能
 
-WSL2（Intel Core i7-13700H、GCC 15.2）で、BT.CPP 4.11.1 と同じバイナリ内で計測した 1 tick あたりの時間（`bench/results/latest.csv`）。kodama は最適化なし。ケースの中身とグラフは [`bench/README.md`](../bench/README.md)。実行ごとに 10〜20% ほどぶれる。
+WSL2（Intel Core i7-13700H、GCC 15.2）で、BT.CPP 4.11.1 と同じバイナリ内で計測した 1 tick あたりの時間（`bench/results/latest.csv`）。kodama は最適化なし。CPU を P コアに固定し、10回実行した中央値。計測の条件、ケースの中身とグラフは [`bench/README.md`](../bench/README.md)。
 
 | ケース | BT.CPP | kodama |
 | --- | --- | --- |
-| 葉1個 | 103 ns | 6 ns |
-| 葉が Running のまま、深さ200 | 15.0 μs | 4 ns |
-| 条件×256（BT.CPP は ReactiveSequence、kodama は `While`） | 36.5 μs | 737 ns |
-| `Timeout` + 葉1個 | 4.1 μs | 29 ns |
-| ポートの読み出し（Blackboard のキー） | 174 ns | 6 ns |
-| 典型的なロボットのツリー p50 / p99 / p99.9 | 5.3 / 8.3 / 20.5 μs | 68 / 150 / 274 ns |
+| 葉1個 | 103 ns | 4.5 ns |
+| 葉が Running のまま、深さ200 | 14.9 μs | 4.0 ns |
+| 条件×256（BT.CPP は ReactiveSequence、kodama は `While`） | 38.3 μs | 399 ns |
+| `Timeout` + 葉1個 | 2.3 μs | 25 ns |
+| ポートの読み出し（Blackboard のキー） | 150 ns | 4.5 ns |
+| 典型的なロボットのツリー p50 / p99 / p99.9 | 5.4 / 8.4 / 18.4 μs | 44 / 58 / 115 ns |
 
 - ロボットのツリーは、BT.CPP が Reactive の条件30個を含む66ノード、kodama が同じ動きを `While` と式の中の条件で書いた38ノード
 - kodama は 1 tick に Action を1つしか進めないので、Sequence の下に葉を並べたケース（`Wide<N>`）は同じ仕事量の比較にならず、表には入れていない
