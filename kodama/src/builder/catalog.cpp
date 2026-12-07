@@ -3,6 +3,8 @@
 #include <new>
 
 #include "component/port_declaration_scope.hpp"
+#include "runtime/node/builtin/always_action.hpp"
+#include "runtime/node/builtin/sleep_action.hpp"
 
 namespace kodama {
 
@@ -50,6 +52,15 @@ void NodeCatalog::mark_constant(const std::string& id, const Status status) { sc
 const NodeSchema* NodeCatalog::find(const std::string_view id) const {
   const auto found = schemas_.find(std::string(id));
   return found == schemas_.end() ? nullptr : &found->second;
+}
+
+void add_builtin_actions(NodeCatalog& catalog) {
+  catalog.add<runtime::AlwaysAction<Status::Success>>("AlwaysSuccess", NodeCategory::Action);
+  catalog.add<runtime::AlwaysAction<Status::Failure>>("AlwaysFailure", NodeCategory::Action);
+  catalog.mark_constant("AlwaysSuccess", Status::Success);
+  catalog.mark_constant("AlwaysFailure", Status::Failure);
+  catalog.add<runtime::SleepAction>("Sleep", NodeCategory::Action);
+  catalog.add<runtime::SleepAction>("Wait", NodeCategory::Action);
 }
 
 }  // namespace kodama

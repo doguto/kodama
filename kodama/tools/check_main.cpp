@@ -4,7 +4,7 @@
 #include <sstream>
 
 #include "builder/analyzer/analyzer.hpp"
-#include "node/builtin.hpp"
+#include "builder/catalog.hpp"
 
 int main(int argument_count, char** arguments) {
   if (argument_count < 2) {
@@ -14,7 +14,7 @@ int main(int argument_count, char** arguments) {
 
   // 登録された葉はアプリにしか分からないので、未登録の種別のポートは検査しない
   kodama::NodeCatalog catalog;
-  kodama::add_builtin_nodes(catalog);
+  kodama::add_builtin_actions(catalog);
 
   int bad = 0;
   for (int index = 1; index < argument_count; index++) {

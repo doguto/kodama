@@ -6,7 +6,7 @@
 #include "builder/analyzer/analyzer.hpp"
 #include "builder/optimizer/optimizer.hpp"
 #include "helpers.hpp"
-#include "node/builtin.hpp"
+#include "builder/catalog.hpp"
 #include "builder/optimizer/script_fold_optimizer.hpp"
 #include "script/parser.hpp"
 
@@ -92,7 +92,7 @@ std::string folded(const std::string& condition) {
 
 int main() {
   NodeCatalog catalog;
-  add_builtin_nodes(catalog);
+  add_builtin_actions(catalog);
   catalog.add<Script>("S", NodeCategory::Action);
   catalog.add<IsPositive>("IsPositive", NodeCategory::Condition);
   Blackboard blackboard;
@@ -216,7 +216,7 @@ int main() {
   // AlwaysSuccess を登録し直したら、組み込みの意味では扱わない
   {
     NodeCatalog overridden;
-    add_builtin_nodes(overridden);
+    add_builtin_actions(overridden);
     overridden.add<Script>("AlwaysSuccess", NodeCategory::Action);
 
     std::string xml = "<Kodama><Tree id='T'><Sequence><AlwaysSuccess/><AlwaysFailure/></Sequence></Tree></Kodama>";

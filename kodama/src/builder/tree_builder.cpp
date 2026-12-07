@@ -4,13 +4,13 @@
 #include "builder/generator/generator.hpp"
 #include "builder/ir_dump.hpp"
 #include "builder/optimizer/optimizer.hpp"
-#include "node/builtin.hpp"
+#include "builder/catalog.hpp"
 #include "builder/parser/xml.hpp"
 
 namespace kodama {
 
 TreeBuilder::TreeBuilder() : catalog_(std::make_unique<NodeCatalog>()) {
-  add_builtin_nodes(*catalog_);
+  add_builtin_actions(*catalog_);
 }
 
 TreeBuilder::~TreeBuilder() = default;

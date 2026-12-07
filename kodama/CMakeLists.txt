@@ -57,7 +57,6 @@ add_library(kodama
   src/core/location.cpp
   src/helper/node_kind_helper.cpp
   src/runtime/action.cpp
-  src/node/builtin.cpp
   src/component/component.cpp
   src/component/context.cpp
   src/runtime/decorator.cpp
@@ -70,6 +69,7 @@ add_library(kodama
   src/runtime/node/builtin/keep_running_until_failure_node.cpp
   src/runtime/node/builtin/parallel_node.cpp
   src/runtime/node/builtin/repeat_node.cpp
+  src/runtime/node/builtin/sleep_action.cpp
   src/runtime/node/builtin/script_node.cpp
   src/runtime/node/builtin/sequence_node.cpp
   src/runtime/node/builtin/status_map_node.cpp
