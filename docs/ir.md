@@ -99,7 +99,7 @@ Condition（`register_condition` で登録した種別）は IR のノードに�
 | `Retry`・`RetryUntilSuccessful` | `Retry` | `attempts` | | |
 | `Timeout`・`Delay` | 同名 | `milliseconds` | | |
 | `If` | `If` | | `else`（条件が偽のときの `Status`。既定 Success） | `condition`：`if` の条件 |
-| `While` | `While` | | `else`（条件が偽のときの `Status`。既定 Failure） | `condition`：`if` の条件 |
+| `While` | `While` | `loop_count`（既定 -1 で無限） | `else`（条件が偽のときの `Status`。既定 Failure） | `condition`：`if` の条件 |
 | `IfElse` | `IfElse` | | | `cases`：`if` の条件 1 つ。`children`：真のとき + 偽のとき |
 | 子を 1 つ持つ登録されたノード | `CustomDecorator` | | | `type`（要素名）・`ports` |
 

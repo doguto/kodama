@@ -159,9 +159,11 @@ class Dumper {
         case Kind::Timeout:
         case Kind::Delay: return out + " milliseconds=" + std::to_string(decorator->parameter);
         case Kind::If:
-        case Kind::While:
           return out + " [" + expression_text(decorator->condition->condition, true) + "] else=" +
                  status_name(static_cast<Status>(decorator->second_parameter));
+        case Kind::While:
+          return out + " [" + expression_text(decorator->condition->condition, true) + "] loop_count=" + std::to_string(decorator->parameter) +
+                 " else=" + status_name(static_cast<Status>(decorator->second_parameter));
         case Kind::CustomDecorator: return out + " " + decorator->type + ports_text(decorator->ports);
         default: return out;
       }

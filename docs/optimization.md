@@ -87,7 +87,7 @@ class NodeOptimizer {
 | `ActionOptimizer` | `AlwaysSuccess` → `Success`、`AlwaysFailure` → `Failure`（定数） | どちらも副作用がなく、同じ Status を返す |
 | `ScriptOptimizer` | `<Script>` の代入の右辺を畳む | 下の `ScriptFoldOptimizer` と同じ |
 | `ScriptFoldOptimizer` | 式のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x`。Condition の呼び出しは畳まないが、`IsPositive(x: a) && false` のように捨てられることはある。`If`・`While`・`IfElse`・`Switch` の条件にも使う | 値は実行時の評価と同じ規則で計算する。式（Condition の呼び出しを含む）に副作用はない |
-| `IfOptimizer` | 条件を畳む。`If(true, x)`・`While(true, x)` → `x`、`If(false, x)`・`While(false, x)` → `else` の定数 | 子を実行するかが構築時に決まる。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が決まる |
+| `IfOptimizer` | 条件を畳む。`If(true, x)`・`While(true, x, loop_count=1)` → `x`、`While(true, x, loop_count=n)` → `Repeat(x, n)`、`If(false, x)`・`While(false, x)` → `else` の定数 | 子を実行するかが構築時に決まる。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が決まる |
 | `IfElseOptimizer` | 条件を畳む。`IfElse(true, x, y)` → `x`、`IfElse(false, x, y)` → `y` | どちらの子を実行するかが構築時に決まる |
 | `SwitchOptimizer` | case を畳む。偽の case は子ごと消し、真の case はその子を default にして後ろを消す。case がなくなれば default の子 | case は前から順に評価され、最初に真の case の子を選ぶ |
 | `DecoratorOptimizer` | `Repeat(1)`・`Retry(1)`・`Delay(<=0)` → 子 | 子を1回実行してその結果を返す |

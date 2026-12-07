@@ -194,7 +194,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         break;
 
       case Kind::While:
-        created = place<builtin::WhileNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
+        created = place<builtin::WhileNode>(node_memory, condition(*decorator->condition), first, decorator->parameter, static_cast<Status>(decorator->second_parameter));
         break;
 
       case Kind::IfElse:

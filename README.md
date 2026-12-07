@@ -187,7 +187,7 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 | --- | --- |
 | `Script code="..."` | 文を順に実行して Success |
 | `If if="..." else="Success"` | 子に入るときだけ評価し、偽なら子を実行せず `else` を返す（既定は Success）。子が Running の間は評価し直さない |
-| `While if="..." else="Failure"` | 子に入るときと、子が Running の間は毎 tick 子より先に評価する。偽なら子を halt して `else` を返す（既定は Failure）。子が終わればその結果を返す |
+| `While if="..." loop_count="-1" else="Failure"` | 子に入るときと、子が Running の間は毎 tick 子より先に評価する。偽なら子を halt して `else` を返す（既定は Failure）。子が Success なら、条件が真のうちは `loop_count` 回まで入り直し、回数に達すれば Success（既定の `-1` で無限）。子が Failure なら Failure |
 | `IfElse if="..."` | 子は 2 つ（2 つでなければ構築時エラー）。子を始めるときに評価し、真なら 1 番目、偽なら 2 番目の子を実行する。選んだ子が終わるまで評価し直さない（BT.CPP の `IfThenElse` と同じ） |
 
 - 型は `int`（64bit 整数）・`float`（倍精度）・`bool`・`string`。演算子は `|| && ! == != < <= > >= + - * / % ?:`、代入は `:= = += -= *= /=`、文の区切りは `;`

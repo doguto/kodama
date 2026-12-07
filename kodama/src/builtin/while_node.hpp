@@ -7,10 +7,9 @@
 
 namespace kodama::builtin {
 
-// 子が Running の間も毎 tick 条件を評価し、偽になったら子を halt して otherwise を返す
 class WhileNode final : public Node {
  public:
-  WhileNode(std::unique_ptr<script::BooleanExpression> condition, uint32_t child, Status otherwise);
+  WhileNode(std::unique_ptr<script::BooleanExpression> condition, uint32_t child, int32_t loop_count, Status otherwise);
 
   NodeResult tick(Context&) override;
   NodeResult next(Status child_status) override;
@@ -19,7 +18,9 @@ class WhileNode final : public Node {
  private:
   std::unique_ptr<script::BooleanExpression> condition_;
   uint32_t child_;
+  int32_t loop_count_;
   Status otherwise_;
+  int64_t count_ = 0;
   bool active_ = false;
 };
 

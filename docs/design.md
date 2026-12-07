@@ -252,7 +252,7 @@ struct FlatNode {
 | `SequenceNode` | 次に入る子の位置（`SequenceWithMemory` は失敗した子の位置を残す） |
 | `FallbackNode` | 次に入る子の位置 |
 | `ParallelNode` | 子ごとの結果（Idle・Running・Success・Failure） |
-| `RepeatNode`・`RetryNode` | 子が完了した回数 |
+| `RepeatNode`・`RetryNode`・`WhileNode` | 子が完了した回数 |
 | `TimeoutNode`・`DelayNode` | 期限と、待っているか |
 | `WhileNode`・`TimeoutNode` | 子に入っているか |
 | `Action`・`Decorator` | 開始済みか（`on_start` を呼んだか） |
@@ -399,7 +399,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 - `Script` と、Optimizer が作った定数（`ConstantNode`）は Action に数えない。どちらも Blackboard のほかに作用せず、すぐ終わる
 - `AlwaysSuccess`・`AlwaysFailure`・`Sleep` は組み込みの Action なので数える。最適化すると `AlwaysSuccess`・`AlwaysFailure` は定数になり、数えなくなる。そのため最適化で、終わるまでの tick 数が減ることがある（Action の呼ばれる順序と Blackboard への書き込みは変わらない）
 - need_check のノードが終わって halt したときは、この tick に Action を `tick()` していないので、同じ tick に次の Action へ進める
-- `Repeat`・`Retry` の子が Action なら、2回目以降は次の tick に回る。子が `Script` だけなら、1 tick の中で回りきる
+- `Repeat`・`Retry`・`While` の子が Action なら、2回目以降は次の tick に回る。子が `Script` だけなら、1 tick の中で回りきる
 
 ### 制御ノード
 
@@ -416,7 +416,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 | `Timeout` | 入ったときに期限を決める。Running 中は、子より先に期限を確認する。`milliseconds <= 0` なら子を実行せずに Failure |
 | `Delay` | `parameter` ミリ秒のあいだ先端で Running を返してから、子に入る |
 | `If` | 子に入るときだけ条件を評価し、偽なら子を実行せず `second_parameter` の Status（既定 Success）を返す |
-| `While` | 子に入るときと、子が Running の間は毎 tick 子より先に条件を評価する。偽なら子を halt して `second_parameter` の Status（既定 Failure）を返す。子が終わればその結果を返す |
+| `While` | 子に入るときと、子が Running の間は毎 tick 子より先に条件を評価する。偽なら子を halt して `second_parameter` の Status（既定 Failure）を返す。子が Success なら、条件が真のうちは `parameter`（`loop_count`）回まで入り直し、回数に達すれば Success。`-1`（既定）で無限。子が Failure なら Failure |
 | `Switch` | 子に入るときだけ case の条件を前から評価し、最初に真の case の子、なければ最後の子（default）を実行する |
 | `IfElse` | 子に入るときだけ条件を評価し、真なら 1 番目、偽なら 2 番目の子を実行する |
 

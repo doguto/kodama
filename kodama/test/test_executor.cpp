@@ -125,7 +125,7 @@ int main() {
     Fixture fixture;
     auto blackboard = std::make_shared<Blackboard>();
     blackboard->set("x", 1);
-    auto tree = fixture.build("<While if='IsPositive(x: x)' else='Success'><S/></While>", blackboard);
+    auto tree = fixture.build("<While if='IsPositive(x: x)' loop_count='1' else='Success'><S/></While>", blackboard);
     Script& action = *fixture.scripts[0];
     IsPositive& condition = *fixture.conditions[0];
     action.behavior = [] { return Status::Running; };
@@ -140,7 +140,7 @@ int main() {
     CHECK(tree->tick() == Status::Success);
     CHECK(action.ticks == 3 && action.halts == 1);  // 偽になった tick では子を tick しない
 
-    // 子が終われば、その結果を返す（else ではない）
+    // loop_count='1' なら、子が終わればその結果を返す（else ではない）
     blackboard->set("x", 1);
     action.behavior = [] { return Status::Failure; };
     tree->initialize();
@@ -149,6 +149,49 @@ int main() {
     tree->initialize();
     CHECK(tree->tick() == Status::Success);
     CHECK(action.halts == 1);
+  }
+
+  // While: 子が Success なら、条件が真のうちは loop_count 回まで入り直す。子が Failure なら Failure
+  {
+    Fixture fixture;
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("x", 1);
+    auto tree = fixture.build("<While if='IsPositive(x: x)' loop_count='3'><S/></While>", blackboard);
+    Script& action = *fixture.scripts[0];
+
+    // Action は 1 tick に 1 回なので、入り直しは次の tick に回る
+    CHECK(tree->tick() == Status::Running);
+    CHECK(tree->tick() == Status::Running);
+    CHECK(tree->tick() == Status::Success);
+    CHECK(action.ticks == 3);
+
+    tree->initialize();
+    CHECK(tree->tick() == Status::Running);
+    action.behavior = [] { return Status::Failure; };
+    CHECK(tree->tick() == Status::Failure);
+    CHECK(action.ticks == 5);
+
+    // 入り直す前に偽になれば else
+    action.behavior = [&] {
+      blackboard->set("x", -1);
+      return Status::Success;
+    };
+    tree->initialize();
+    CHECK(tree->tick() == Status::Failure);
+    CHECK(action.ticks == 6 && action.halts == 0);
+  }
+
+  // While: loop_count を書かなければ無限
+  {
+    Fixture fixture;
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("x", 1);
+    auto tree = fixture.build("<While if='IsPositive(x: x)'><S/></While>", blackboard);
+    for (int tick = 0; tick < 100; tick++) CHECK(tree->tick() == Status::Running);
+    CHECK(fixture.scripts[0]->ticks == 100);
+
+    blackboard->set("x", -1);
+    CHECK(tree->tick() == Status::Failure);
   }
 
   // While は根に近いものから評価し、外が偽なら内は評価しない。内が偽で終われば、同じ tick に次の Action へ進む
@@ -556,7 +599,7 @@ int main() {
     Fixture fixture;
     TestTree tip(fixture);
     tip.blackboard().set("ok", 1);
-    tip.begin("While", { { "if", "IsPositive(x: ok)" } });
+    tip.begin("While", { { "if", "IsPositive(x: ok)" }, { "loop_count", "1" } });
       tip.leaf("S", {});
     tip.end();
     tip.finalize();
