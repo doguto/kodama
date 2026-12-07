@@ -10,6 +10,8 @@
 #include "kodama/component/condition.hpp"
 #include "kodama/runtime/decorator.hpp"
 #include "component/port_declaration_scope.hpp"
+#include "builtin/action/constant_action.hpp"
+#include "builtin/action/script_action.hpp"
 #include "builtin/control/fallback_node.hpp"
 #include "builtin/control/if_else_node.hpp"
 #include "builtin/control/parallel_all_node.hpp"
@@ -26,8 +28,6 @@
 #include "builtin/decorator/retry_node.hpp"
 #include "builtin/decorator/timeout_node.hpp"
 #include "builtin/decorator/while_node.hpp"
-#include "builtin/leaf/constant_node.hpp"
-#include "builtin/leaf/script_node.hpp"
 #include "script/compiler.hpp"
 
 namespace kodama::builder {
@@ -155,12 +155,12 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Script: {
         auto& script = static_cast<const ir::Script&>(source);
-        created = place<builtin::ScriptNode>(node_memory, script::compile_script(script.statements, tree.environment, *blackboard, call));
+        created = place<builtin::ScriptAction>(node_memory, script::compile_script(script.statements, tree.environment, *blackboard, call));
         break;
       }
 
       case Kind::Constant:
-        created = place<builtin::ConstantNode>(node_memory, static_cast<const ir::Constant&>(source).status);
+        created = place<builtin::ConstantAction>(node_memory, static_cast<const ir::Constant&>(source).status);
         break;
 
       case Kind::Sequence:

@@ -96,7 +96,7 @@ flowchart BT
 | `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
 | `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
-| `src/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`FallbackNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysSuccessAction`：`AlwaysSuccess`、`AlwaysFailureAction`：`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）。1クラス1ファイル |
+| `src/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`FallbackNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysSuccessAction`：`AlwaysSuccess`、`AlwaysFailureAction`：`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）と、Action の枠を使わない `ScriptAction`・`ConstantAction`。どれも `Action`・`Decorator`・`Control` のどれかを継承する。1クラス1ファイル |
 | `tree.hpp` | `Tree`：実行時ノードの配列・Blackboard・メインの `Strand` を持つ実行インスタンス。上の部品を束ねる窓口 |
 | `tree_builder.hpp` | `TreeBuilder`：Action・独自デコレータ・独自の制御ノード・Condition の登録と、定義ファイルから `Tree` を作る入口 |
 | `src/builder/parser/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
@@ -401,7 +401,7 @@ Running が続く間のコストは「check するノードの数 + 先端の ti
 1 tick を制御周期1回ぶんとして扱い、1本の strand で `tick()` する Action を1つまでにする。
 
 - `run` は、この tick に `used_action_` のノードを `tick()` したかを覚えておく。2つめの Action に進んだら、積むだけでこの tick を終える。その Action は次の tick に先端として `start` → `tick` される
-- `Script` と、Optimizer が作った定数（`ConstantNode`）は Action に数えない。どちらも Blackboard のほかに作用せず、すぐ終わる
+- `Script` と、Optimizer が作った定数（`ConstantAction`）は Action に数えない。どちらも Blackboard のほかに作用せず、すぐ終わる。どちらも `Action` を継承するが、`detail::InstantAction` を渡して作るので Action の枠を使わない
 - `AlwaysSuccess`・`AlwaysFailure`・`Sleep` は組み込みの Action なので数える。最適化すると `AlwaysSuccess`・`AlwaysFailure` は定数になり、数えなくなる。そのため最適化で、終わるまでの tick 数が減ることがある（Action の呼ばれる順序と Blackboard への書き込みは変わらない）
 - check するノードが終わって halt したときは、この tick に Action を `tick()` していないので、同じ tick に次の Action へ進める
 - `Repeat`・`Retry`・`While` の子が Action なら、2回目以降は次の tick に回る。子が `Script` だけなら、1 tick の中で回りきる

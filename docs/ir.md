@@ -129,8 +129,8 @@ IR を行きがけ順にたどり、`FlatTree`（`FlatNode{kind, end, source}` �
 | IR | `FlatNode::kind` | ノード |
 | --- | --- | --- |
 | `Action` | `Action` | 登録された種別のインスタンス（`Action : Node`）そのもの。ポートはスロットにつなぐ |
-| `Script` | `Script` | `ScriptNode`（`script::compile_script` の代入の列） |
-| `Constant` | `Constant` | `ConstantNode`（いつも同じ Status） |
+| `Script` | `Script` | `ScriptAction`（`script::compile_script` の代入の列） |
+| `Constant` | `Constant` | `ConstantAction`（いつも同じ Status） |
 | `Decorator` | `kind` | `If`・`While` は条件の式の木を持つ `IfNode`・`WhileNode`、独自デコレータは登録された種別のインスタンス（`Decorator : Node`）そのもの。ほかは種類ごとのノード。どれも `Decorator` を継承し、子は作ったあとで設定する |
 | `Control` | `kind` | `Switch`・`IfElse` は `cases` の式の木を持つ `SwitchNode`・`IfElseNode`、独自の制御ノードは登録された種別のインスタンス（`Control : Node`）そのもの。ほかは `SequenceNode`・`FallbackNode`・`ParallelNode`。どれも `Control` を継承し、子の一覧は作ったあとで設定する |
 

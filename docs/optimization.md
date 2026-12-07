@@ -73,7 +73,7 @@ class NodeOptimizer {
 - **組み立て直し**：`optimize` はノードを受け取り、実行結果の同じ部分木を返す。受け取ったノードをそのまま返すことも、子や別のノードを返すこともある
 - **順序**：各 Optimizer は、先に子を `NodeOptimizer` で組み立て直してから自分を組み立て直す（葉から根へ）。親から見た子はいつも組み立て直し済みなので、1回たどるだけで済む。組み合わせ（条件の畳み込み → `If` が外れる → 親の `Sequence` が平らになる → 止める定数より後ろが消える）は、子から親へ結果が渡ることで起きる
 - **対象**：Analyzer が渡すのは入口のツリーだけ
-- **定数**：定数は `ir::Constant` だけで扱う。`AlwaysSuccess`・`AlwaysFailure`、条件がリテラルの偽になった `If`・`While`、`Timeout(<=0)`、子がなくなった `Sequence` などを `ir::Constant` にする。Generator は副作用のない、いつも同じ Status を返す `ConstantNode` にし、Action には数えない。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない
+- **定数**：定数は `ir::Constant` だけで扱う。`AlwaysSuccess`・`AlwaysFailure`、条件がリテラルの偽になった `If`・`While`、`Timeout(<=0)`、子がなくなった `Sequence` などを `ir::Constant` にする。Generator は副作用のない、いつも同じ Status を返す `ConstantAction` にし、Action には数えない。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない
 - **ノード名**：残ったノードの名前を使う。定数は元のノードの名前と位置を持つ
 - **追加**：ノードの種類ごとの変形は `node/<種類>_optimizer.cpp` に書き、結果を変えない理由をヘッダに書く。新しい種類のノードは `NodeOptimizer` で振り分ける
 

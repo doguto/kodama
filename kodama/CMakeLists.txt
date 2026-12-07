@@ -56,6 +56,7 @@ add_library(kodama
   src/builder/parser/xml.cpp
   src/builder/tree_builder.cpp
   src/builder/type_name.cpp
+  src/builtin/action/script_action.cpp
   src/builtin/action/sleep_action.cpp
   src/builtin/control/fallback_node.cpp
   src/builtin/control/if_else_node.cpp
@@ -73,8 +74,6 @@ add_library(kodama
   src/builtin/decorator/retry_node.cpp
   src/builtin/decorator/timeout_node.cpp
   src/builtin/decorator/while_node.cpp
-  src/builtin/leaf/constant_node.cpp
-  src/builtin/leaf/script_node.cpp
   src/component/component.cpp
   src/component/context.cpp
   src/core/location.cpp
