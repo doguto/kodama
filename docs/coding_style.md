@@ -1,27 +1,29 @@
-# コーディング規約
+# Coding style
 
-## hpp と cpp の分け方
+English | [日本語](coding_style_ja.md)
 
-`kodama/include/` と `kodama/src/` に適用する。テスト・ベンチ・example は対象外。
+## Splitting hpp and cpp
 
-hpp には宣言を書き、関数の本体は cpp に書く。hpp に本体を書いてよいのは次のものだけ。
+Applies to `kodama/include/` and `kodama/src/`. Tests, benchmarks and examples are excluded.
 
-- テンプレート
-- `constexpr` / `consteval` の関数
-- `= default` / `= delete`、空の本体（`virtual void halt() {}`）
-- メンバ初期化子だけで本体が空のコンストラクタ
-- メンバ変数をそのまま返す・代入するだけのアクセサ（`blackboard() { return *blackboard_; }`・`path() { return path_; }` など）。解参照と添字は含み、関数の呼び出しは含まない
+Declarations go in hpp, function bodies in cpp. Only the following may have bodies in hpp.
 
-メンバの関数を呼ぶだけの転送（`halt() { main_.halt(); }`）、複数の文を持つ関数、自由関数（`inline` を付けたもの）、仮想関数の実装は、短くても cpp に書く。
+- Templates
+- `constexpr` / `consteval` functions
+- `= default` / `= delete`, and empty bodies (`virtual void halt() {}`)
+- Constructors with only member initializers and an empty body
+- Accessors that only return or assign a member (`blackboard() { return *blackboard_; }`, `path() { return path_; }`, etc.). Dereference and subscript are allowed; function calls are not
 
-### 例外
+Forwarders that only call a member function (`halt() { main_.halt(); }`), functions with multiple statements, free functions (`inline`) and virtual function implementations go in cpp, however short.
 
-速度のために、上に当てはまらない関数を hpp に書くことがある。毎 tick 呼ばれる関数で、cpp に移すと `bench/` で差が出たものに限る。
+### Exceptions
 
-例外には `// hpp:` で始まるコメントで理由を書く。`grep "// hpp:"` で一覧できるようにするため。
+Functions called every tick may stay in hpp even if they do not fit the rules above, but only when moving them to cpp makes a measurable difference in `bench/`.
+
+Each exception carries a comment starting with `// hpp:` stating the reason, so they can be listed with `grep "// hpp:"`.
 
 ```cpp
-// hpp: 毎 tick 呼ばれる
+// hpp: called every tick
 Status tick() {
   inbox_.drain(*blackboard_);
   context_.reset_tick_context();
