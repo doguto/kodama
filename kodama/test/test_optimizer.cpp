@@ -1,6 +1,7 @@
 // 最適化（ノードの組み立て直しとスクリプトの定数の畳み込み）が作る木を確かめる。
 // 最適化しても実行結果が変わらないことは test_reference_fuzz が確かめる
 #include <cstdio>
+#include <memory>
 #include <string>
 
 #include "builder/analyzer/analyzer.hpp"
@@ -82,10 +83,15 @@ std::string describe(const ir::Node& node) {
   return out + ")";
 }
 
+// If の条件にして畳む
 std::string folded(const std::string& condition) {
-  auto expression = script::parse_condition(condition, "t");
-  builder::ScriptFoldOptimizer().optimize(expression);
-  return describe(expression);
+  auto decorator = std::make_unique<ir::Decorator>();
+  decorator->kind = Kind::If;
+  decorator->condition = std::make_unique<script::Expression>(script::parse_condition(condition, "t"));
+
+  std::unique_ptr<ir::Node> node = std::move(decorator);
+  builder::ScriptFoldOptimizer().optimize(node);
+  return describe(*ir::as<ir::Decorator>(*node)->condition);
 }
 
 }  // namespace

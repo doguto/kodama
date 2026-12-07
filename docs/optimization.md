@@ -51,7 +51,11 @@ src/builder/optimizer/
   script_merge_optimizer.*        隣り合う <Script> をまとめる
   single_child_optimizer.*        子が1つの制御ノードを外す
   slot_layout_optimizer.*         スロットの配置
+
+src/builder/helper/
   replace_node_helper.*           定数のノードへの置き換えと問い合わせ
+  expression_helper.*             式がリテラルか・リテラルの bool の値
+  control_kind_helper.hpp         Sequence 系・Fallback か
 ```
 
 ```cpp
@@ -68,6 +72,7 @@ class FlattenOptimizer {
 };
 ```
 
+- **公開する関数**：各 Optimizer が公開するのは `optimize()` だけ。いくつかの Optimizer で同じ処理が要るときは、`src/builder/helper/` に `xxx_helper` として切り出す
 - **組み立て直し**：`optimize` は受け取ったノードを、実行結果の同じノードに書き換える。中身を変えることも、子や定数に置き換えることもある。書き換えたら `true`、当てはまらなければ何もせず `false` を返す
 - **順序**：`Optimizer` は子を先に済ませてから（葉から根へ）、ノードごとに下の表の順で Optimizer を当て、どれも書き換えなくなるまで繰り返す。親から見た子はいつも組み立て直し済みなので、木は1回たどるだけで済む。組み合わせ（条件の畳み込み → `If` が外れる → 親の `Sequence` が平らになる → 止める定数より後ろが消える）は、同じノードで続けて当てることと、子から親へ結果が渡ることで起きる
 - **対象**：Analyzer が渡すのは入口のツリーだけ

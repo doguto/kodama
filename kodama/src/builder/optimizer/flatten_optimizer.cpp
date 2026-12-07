@@ -4,6 +4,8 @@
 #include <iterator>
 #include <vector>
 
+#include "builder/helper/control_kind_helper.hpp"
+
 namespace kodama::builder {
 
 bool FlattenOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {

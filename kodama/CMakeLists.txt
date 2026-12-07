@@ -36,8 +36,10 @@ add_library(kodama
   src/builder/catalog.cpp
   src/builder/generator/flat_tree.cpp
   src/builder/generator/generator.cpp
+  src/builder/helper/expression_helper.cpp
   src/builder/helper/key_notation_helper.cpp
   src/builder/helper/location_helper.cpp
+  src/builder/helper/replace_node_helper.cpp
   src/builder/ir.cpp
   src/builder/ir_dump.cpp
   src/builder/kind.cpp
@@ -46,7 +48,6 @@ add_library(kodama
   src/builder/optimizer/constant_leaf_optimizer.cpp
   src/builder/optimizer/flatten_optimizer.cpp
   src/builder/optimizer/optimizer.cpp
-  src/builder/optimizer/replace_node_helper.cpp
   src/builder/optimizer/script_fold_optimizer.cpp
   src/builder/optimizer/script_merge_optimizer.cpp
   src/builder/optimizer/single_child_optimizer.cpp

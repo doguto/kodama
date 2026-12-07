@@ -100,9 +100,6 @@ constexpr bool is_control(Kind kind) {
 
 constexpr bool is_parallel(Kind kind) { return kind == Kind::Parallel || kind == Kind::ParallelAll; }
 
-// 子を順に、止める結果が出るまで実行する制御ノード
-constexpr bool is_sequential(Kind kind) { return kind == Kind::Sequence || kind == Kind::SequenceWithMemory || kind == Kind::Fallback; }
-
 // 子を順に、止める結果が出るまで実行する（Sequence 系・Fallback）。子がこれを返す間は続け、逆の結果で止まる
 constexpr Status continue_status_of(Kind kind) { return kind == Kind::Fallback ? Status::Failure : Status::Success; }
 

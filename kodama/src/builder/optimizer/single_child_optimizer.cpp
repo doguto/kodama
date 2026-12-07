@@ -1,5 +1,7 @@
 #include "builder/optimizer/single_child_optimizer.hpp"
 
+#include "builder/helper/control_kind_helper.hpp"
+
 namespace kodama::builder {
 
 bool SingleChildOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
