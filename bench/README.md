@@ -1,166 +1,168 @@
-# ベンチマーク
+# Benchmark
 
-Kodama と BehaviorTree.CPP 4.11.1 の比較ベンチマーク
+English | [日本語](README_ja.md)
 
-同一バイナリ内で同じ動作のツリーを両エンジンで実行し、1 tick あたりの時間を比較. 葉の処理は最小限とし、エンジン自体のコストを計測. 数値は [`results/latest.csv`](results/latest.csv).
+Comparison benchmark between kodama and BehaviorTree.CPP 4.11.1
 
-## 計測環境
+Both engines run trees with the same behavior in the same binary, and the time per tick is compared. Leaves do minimal work, so the cost of the engine itself is measured. Results: [`results/latest.csv`](results/latest.csv).
 
-OS: Windows 11 Pro 22H2 22621.2215、WSL2 Ubuntu 22.04.3 LTS
-CPU: Intel Core i7-13700H（Pコア6、Eコア8、12コア20スレッド）
-コンパイラ: GCC 15.2（Release）
+## Environment
 
-CPU を固定し 10回実行した中での中央値.
+OS: Windows 11 Pro 22H2 22621.2215, WSL2 Ubuntu 22.04.3 LTS
+CPU: Intel Core i7-13700H (6 P-cores, 8 E-cores, 20 threads)
+Compiler: GCC 15.2 (Release)
 
-## 計測ケース
+Median of 10 runs with CPU pinning.
 
-| 種類 | ツリー | 計測対象 |
+## Cases
+
+| Kind | Trees | Measures |
 | --- | --- | --- |
-| [単一処理系](#単一処理系) | `trees/*/operations/` | 操作を1つに絞った小さなツリーの 1 tick 時間 |
-| [シナリオ系](#シナリオ系) | `trees/*/scenarios/` | ロボットのツリーを20万 tick 実行した際の tick 時間分布 |
+| [Operations](#operations) | `trees/*/operations/` | Time per tick of small trees that isolate one operation |
+| [Scenarios](#scenarios) | `trees/*/scenarios/` | Distribution of tick times over 200,000 ticks of a robot tree |
 
-### 単一処理系
+### Operations
 
-#### ツリーをたどる
+#### Traversal
 
 `operations/traverse.xml`
 
-| id | 内容 |
+| id | Content |
 | --- | --- |
-| `Leaf` | 葉1個のみ |
-| `Wide<N>` | Sequence 下に Noop を N 個. kodama は 1 tick に Action を1つしか tick しないため、1 tick で進むのは Noop 1個（BT.CPP は N 個すべて）. 同一仕事量の比較ではない |
-| `Deep<N>` | Sequence を N 段入れ子にし、先端に Noop. kodama では最適化により葉1個に |
+| `Leaf` | A single leaf |
+| `Wide<N>` | N Noops under a Sequence. kodama ticks only one Action per tick, so one tick advances a single Noop (BT.CPP runs all N). Not the same amount of work |
+| `Deep<N>` | N nested Sequences with a Noop at the tip. kodama's optimizer reduces it to a single leaf |
 
 ![traverse](results/charts/traverse.svg)
 ![traverse wide](results/charts/traverse_wide.svg)
 ![traverse deep](results/charts/traverse_deep.svg)
 
-#### Running からの再開
+#### Resuming from Running
 
 `operations/resume.xml`
 
-| id | 内容 |
+| id | Content |
 | --- | --- |
-| `Deep<N>` | Sequence を N 段入れ子にし、先端の葉が Running を返し続ける |
+| `Deep<N>` | N nested Sequences; the leaf at the tip keeps returning Running |
 
-kodama は実行中経路の先端から再開するため、深さによらず一定.
+kodama resumes from the tip of the running path, so the cost is constant regardless of depth.
 
 ![resume deep](results/charts/resume_deep.svg)
 
-#### 条件の評価
+#### Condition evaluation
 
 `operations/guard.xml`
 
-N 個の条件の後に Running の Action を配置. kodama では条件を葉にせず、`If`・`While` の式中で `IsPositive(x: x) && ...` と呼ぶ.
+N conditions followed by a Running Action. In kodama, conditions are not leaves but calls inside the expression of `If`/`While`, e.g. `IsPositive(x: x) && ...`.
 
 | id | BT.CPP | kodama |
 | --- | --- | --- |
-| `Sequence<N>` | Sequence（入るときのみ評価） | `If` |
-| `ReactivePure<N>` | ReactiveSequence、純粋な条件（入力変化なし） | `While`（毎 tick 評価. kodama に純粋な条件の区別はない） |
-| `ReactiveImpure<N>` | ReactiveSequence、純粋でない条件（毎 tick 評価が必要） | `While`（`ReactivePure<N>` と同じ木） |
+| `Sequence<N>` | Sequence (evaluated on entry only) | `If` |
+| `ReactivePure<N>` | ReactiveSequence, pure conditions (inputs unchanged) | `While` (evaluated every tick; kodama has no notion of pure conditions) |
+| `ReactiveImpure<N>` | ReactiveSequence, impure conditions (must be evaluated every tick) | `While` (same tree as `ReactivePure<N>`) |
 
 ![guard sequence](results/charts/guard_sequence.svg)
 ![guard reactive pure](results/charts/guard_reactive_pure.svg)
 ![guard reactive impure](results/charts/guard_reactive_impure.svg)
 
-#### ポートの読み書き
+#### Port read/write
 
 `operations/port.xml`
 
-| id | 内容 |
+| id | Content |
 | --- | --- |
-| `ReadBlackboard` | ブラックボードのキー（`{k}`）から読み込み |
-| `ReadLiteral` | リテラルから読み込み |
-| `Write` | 出力ポートへ書き込み |
+| `ReadBlackboard` | Read from a blackboard key (`{k}`) |
+| `ReadLiteral` | Read from a literal |
+| `Write` | Write to an output port |
 
 ![port](results/charts/port.svg)
 
-#### 葉の開始・終了と中断
+#### Leaf start, finish and halt
 
 `operations/lifecycle.xml`
 
-| id | 内容 |
+| id | Content |
 | --- | --- |
-| `StartAndSucceed` | 毎 tick 葉に入り、1 tick で Success |
-| `Halt` | 条件が1 tick おきに偽となり、Running の作業を毎回中断（BT.CPP は ReactiveSequence、kodama は `While`） |
+| `StartAndSucceed` | Enter a leaf every tick; it succeeds in one tick |
+| `Halt` | A condition becomes false every other tick and halts the Running work each time (BT.CPP: ReactiveSequence, kodama: `While`) |
 
 ![lifecycle](results/charts/lifecycle.svg)
 
-#### デコレータ
+#### Decorator
 
 `operations/decorator.xml`
 
-| id | 内容 |
+| id | Content |
 | --- | --- |
-| `TimeoutNoop` | Noop を Timeout で包む |
+| `TimeoutNoop` | A Noop wrapped in a Timeout |
 
 ![decorator](results/charts/decorator.svg)
 
-### シナリオ系
+### Scenarios
 
-#### 配達ロボット
+#### Delivery robot
 
 `scenarios/delivery.xml`
 
-[`example/trees/delivery.xml`](../example/trees/delivery.xml) と同じ構成のツリー. コンベアで荷物を拾って棚へ運搬し、電池が減ると作業を中断して充電. SubTree（引数リマップ）・`Timeout`・`Retry`・`Script`・出力ポートを使用し、毎 tick 確認する条件は電池のみ. kodama の `While` は BT.CPP では `ReactiveSequence` + `Inverter`、`If` は `_skipIf` で記述.
+Same structure as [`example/trees/delivery.xml`](../example/trees/delivery.xml). Picks up items from a conveyor and carries them to a shelf, interrupting the work to charge when the battery runs low. Uses SubTree (argument remapping), `Timeout`, `Retry`, `Script` and output ports; the only condition checked every tick is the battery. kodama's `While` is written as `ReactiveSequence` + `Inverter` in BT.CPP, and `If` as `_skipIf`.
 
-- `MoveTo` は `ticks` tick で完了（コンベア・棚へ40 tick、充電場所へ30 tick）
-- センサ更新は10 tick 毎. 電池は1減少（充電中は3増加）. 荷物は120 tick 毎にコンベアに到着し、掴むと消える
-- `Grasp` は1回おきに失敗し、`Retry` で再試行
-- 電池が30未満で作業を中断し、90まで充電. 荷物を保持したまま中断した場合は拾い直さず運搬
+- `MoveTo` finishes in `ticks` ticks (40 ticks to the conveyor and shelf, 30 ticks to the charger)
+- Sensors update every 10 ticks. The battery drops by 1 (rises by 3 while charging). An item arrives on the conveyor every 120 ticks and disappears when grasped
+- `Grasp` fails every other attempt and is retried by `Retry`
+- Below 30 battery, the work is interrupted and the robot charges to 90. If interrupted while holding an item, it delivers it without picking up again
 
 ![delivery](results/charts/delivery.svg)
 
-kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に BT.CPP より 1 tick 遅れる. そのため20万 tick 中の配達数は BT.CPP 1191 個、kodama 1363 個で一致しない（充電サイクルがずれ、荷物の到着時刻との関係が変わる）. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）でも BT.CPP 175 μs、kodama 4.0 μs で 43倍となり、1 tick あたりの比較と同等.
+kodama advances only one Action per tick, so each switch between Actions lags BT.CPP by one tick. As a result, the number of deliveries in 200,000 ticks differs: 1191 for BT.CPP and 1363 for kodama (the charging cycle shifts relative to item arrival). Time per delivery (mean tick time × 200,000 ÷ deliveries) is 175 μs for BT.CPP and 4.0 μs for kodama, 43x, consistent with the per-tick comparison.
 
-#### 条件30個の Reactive なツリー
+#### Reactive tree with 30 conditions
 
 `scenarios/robot.xml`
 
-BT.CPP の苦手な所（毎 tick 評価する条件ノードが多い）に寄せたストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半が条件20個の評価のため、[条件の評価](#条件の評価) の `Reactive<N>` に近い結果.
+A stress test aimed at BT.CPP's weak spot (many condition nodes evaluated every tick). BT.CPP uses 66 nodes (30 reactive conditions, a 30-step task, waiting); kodama uses 38 nodes with the same behavior written with `While` and conditions inside expressions. Percentiles of tick time over 200,000 ticks. Most of the cost per tick is evaluating 20 conditions, so the result is close to `Reactive<N>` in [Condition evaluation](#condition-evaluation).
 
-- 作業の各ステップは10 tick で完了し、30ステップ後に最初から再開
-- センサ値（`c*`）は10 tick 毎に変化
-- 1000 tick 毎に緊急停止（`e*`）が50 tick 間立ち、作業を中断. 解除後は最初からやり直し
+- Each step of the task finishes in 10 ticks; after 30 steps it starts over
+- Sensor values (`c*`) change every 10 ticks
+- Every 1000 ticks an emergency stop (`e*`) is raised for 50 ticks, interrupting the task. After release, the task starts over
 
 ![robot](results/charts/robot.svg)
 
-## ツリーの定義
+## Tree definitions
 
-kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`guard`・`lifecycle` の `Halt`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定.
+Trees with the same id in `trees/kodama/` and `trees/btcpp/` behave the same. Since kodama calls conditions inside `If`/`While` expressions, trees with conditions (`guard`, `Halt` in `lifecycle`, `robot`) differ in structure. BT.CPP's XML has no variable declarations, so initial values are read from kodama's `<Variable>` and set on BT.CPP's blackboard.
 
-CSV の `group` はファイル名、`label` はツリー id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）. グラフはサイズのあるケースが `charts/<group>_<label>.svg`、ないケースが `charts/<group>.svg`.
+In the CSV, `group` is the file name, `label` is the tree id without its size, and `n` is the size (0 for cases without one). Charts go to `charts/<group>_<label>.svg` for sized cases and `charts/<group>.svg` otherwise.
 
-葉ノードは両エンジンに同名で登録（1ファイル1ノード、`src/engines/*/nodes/`）. kodama では条件（`Alternate`・`IsPositive`・`IsBatteryLow`）を `Condition` として登録.
+Leaf nodes are registered under the same names in both engines (one node per file, `src/engines/*/nodes/`). In kodama, conditions (`Alternate`, `IsPositive`, `IsBatteryLow`) are registered as `Condition`.
 
-| ノード | 動作 |
+| Node | Behavior |
 | --- | --- |
-| `Noop` | 常に Success |
-| `Running` | 常に Running |
-| `Counter` | 入ってから `limit` 回目の tick で Success、それまで Running |
-| `Alternate` | Success と Failure を交互に返す（kodama では評価毎に真偽が交互の条件） |
-| `IsPositive` | 入力 `x` > 0 で Success（kodama では真） |
-| `IsPositiveImpure` | BT.CPP のみ. `IsPositive` と同じ |
-| `ReadInteger` | 入力 `in` を読んで Success |
-| `WriteInteger` | 出力 `out` に毎回異なる値を書いて Success |
-| `IsBatteryLow` | 入力 `battery` < `threshold` で Success（kodama では真） |
-| `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまで Running |
-| `WaitForItem` | 入力 `visible` > 0 で Success、それまで Running |
-| `Grasp` | 1回おきに Failure. 成功時は出力 `holding` に 1 |
-| `Charge` | 入力 `battery` が `target` に達するまで Running、出力 `charging` に 1. 終了時と halt で 0 |
+| `Noop` | Always Success |
+| `Running` | Always Running |
+| `Counter` | Success on the `limit`-th tick after entry, Running until then |
+| `Alternate` | Alternates Success and Failure (in kodama, a condition alternating true and false on each evaluation) |
+| `IsPositive` | Success if input `x` > 0 (true in kodama) |
+| `IsPositiveImpure` | BT.CPP only. Same as `IsPositive` |
+| `ReadInteger` | Reads input `in` and succeeds |
+| `WriteInteger` | Writes a different value to output `out` each time and succeeds |
+| `IsBatteryLow` | Success if input `battery` < `threshold` (true in kodama) |
+| `MoveTo` | Reads `goal` on entry; Success on the `ticks`-th tick, Running until then |
+| `WaitForItem` | Success if input `visible` > 0, Running until then |
+| `Grasp` | Failure every other time. On success, writes 1 to output `holding` |
+| `Charge` | Running until input `battery` reaches `target`, writing 1 to output `charging`. 0 on finish and on halt |
 
-## 計測とグラフの作り直し
+## Measuring and regenerating charts
 
-`behaviortree_cpp` が必要. `results/latest.csv` は以下の状態で `bench_compare` を10回実行し、ケース毎に各列の中央値を取ったもの（`speedup` は中央値同士の比）.
+Requires `behaviortree_cpp`. `results/latest.csv` is the per-column median of 10 runs of `bench_compare` under the following conditions (`speedup` is the ratio of medians).
 
-- Windows 側: WSL 起動中に管理者権限で `(Get-Process vmmemWSL).ProcessorAffinity = [IntPtr]0x554` を実行し、VM を P コア（LP2/4/6/8/10）に固定. `wsl --shutdown` で解除
-- WSL 側: `taskset -c 2` で 1 vCPU に固定
-- 他の重い処理は動かさない
+- Windows: with WSL running, run `(Get-Process vmmemWSL).ProcessorAffinity = [IntPtr]0x554` as administrator to pin the VM to P-cores (LP2/4/6/8/10). `wsl --shutdown` resets it
+- WSL: pin to one vCPU with `taskset -c 2`
+- No other heavy workloads
 
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
 taskset -c 2 ./build-bench/bench_compare > bench/results/latest.csv
-python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg（トップの README 用）と charts/（このページ用）
+python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg (for the top README) and charts/ (for this page)
 ```
 
-`results/2026-12-02_engine_comparison.csv` は kodama の実行方式（再帰 / SuperNode / ストランド / 混合）選定時の比較記録. 詳細は [`docs/design.md`](../docs/design.md) の「実行方式の比較」.
+`results/2026-12-02_engine_comparison.csv` records the comparison used to choose kodama's execution model (recursive / SuperNode / strand / hybrid). See "Execution model comparison" in [`docs/design.md`](../docs/design.md).

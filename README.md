@@ -1,38 +1,40 @@
-# kodama
+# kodama(木魂)
 
-**ロボット制御向け 行動決定木 ライブラリ**
+English | [日本語](README_ja.md)
+
+**Behavior tree library for robot control**
 
 ![Tick latency on a delivery robot tree](bench/results/tick_latency.svg)
 
-BehaviorTree.CPP に対して **約50倍** の tick 性能.
+About **50x** faster ticks than BehaviorTree.CPP.
 
-詳細: [bench/README.md](bench/README.md)
+Details: [bench/README.md](bench/README.md)
 
-## コンセプト
+## Concept
 
-- tick 毎の mutex や timer 等のオーバーヘッド最小化
-- 多重関数呼び出しを避けるスタック的データ構造
-- 初期化時の静的解析によるエラー検出
-- 初期化時の最適化による高速化
+- Minimal per-tick overhead such as mutexes and timers
+- Stack-based data structure that avoids nested function calls
+- Error detection by static analysis at initialization
+- Optimization at initialization
 
 
-## 要件
+## Requirements
 
-- C++20（GCC 13 以降）
-- CMake 3.16 以降
-- ROS 非依存. colcon でのビルドにも対応
+- C++20 (GCC 13 or later)
+- CMake 3.16 or later
+- No ROS dependency. Also builds with colcon
 
-## ビルド
+## Build
 
 ```bash
-# CMake 単体
+# CMake
 cmake -S kodama -B build && cmake --build build && ctest --test-dir build
 
-# colcon（ROS 2 Jazzy ワークスペース内）
+# colcon (in a ROS 2 Jazzy workspace)
 colcon build --packages-select kodama
 ```
 
-## プロジェクトへの組み込み
+## Using kodama in your project
 
 ```bash
 cmake -S kodama -B build -DKODAMA_BUILD_TESTS=OFF && cmake --build build && cmake --install build
@@ -42,13 +44,13 @@ cmake -S kodama -B build -DKODAMA_BUILD_TESTS=OFF && cmake --build build && cmak
 find_package(kodama 1.0 REQUIRED)
 target_link_libraries(app PRIVATE kodama::kodama)
 
-# ビルド時に定義ファイルを検査. 誤りがあれば app のビルドが失敗
+# Check tree definition files at build time. app fails to build if they contain errors
 kodama_check_trees(app FILES trees.xml)
 ```
 
-## ベンチマーク
+## Benchmark
 
-`bench/` に BehaviorTree.CPP との比較ベンチが存在（`behaviortree_cpp` が必要）
+`bench/` contains a comparison benchmark against BehaviorTree.CPP (requires `behaviortree_cpp`).
 
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
@@ -56,7 +58,7 @@ cmake -S bench -B build-bench && cmake --build build-bench
 python3 bench/plot.py bench/results/latest.csv bench/results
 ```
 
-## 使い方
+## Usage
 
 ```cpp
 #include <kodama/kodama.hpp>
@@ -68,10 +70,10 @@ struct IsTargetVisible : Condition {
 };
 
 struct Approach : Action {
-  In<double> speed{this, "speed", 0.5};  // 省略したら 0.5
-  void on_start() override { /* 入ったときに1回: 目標を決める */ }
-  Status on_tick() override { /* 指令を出す */ return Status::Running; }
-  void on_halt() override { /* 停止 */ }
+  In<double> speed{this, "speed", 0.5};  // 0.5 if omitted
+  void on_start() override { /* once on entry: pick a target */ }
+  Status on_tick() override { /* send commands */ return Status::Running; }
+  void on_halt() override { /* stop */ }
 };
 
 int main() {
@@ -79,27 +81,27 @@ int main() {
   builder.register_condition<IsTargetVisible>("IsTargetVisible");
   builder.register_node<Approach>("Approach");
 
-  // 定義ファイルの検査・葉の生成・ポートの解決は、ここですべて終わる
+  // Checking the definition, creating leaves and resolving ports all happen here
   auto blackboard = std::make_shared<Blackboard>();
   blackboard->set("target_visible", false);
-  // text は trees.xml の中身。ファイルの読み込みはアプリ側で行う。最後の引数はエラーメッセージに出す名前
+  // text is the content of trees.xml. The application reads the file. The last argument is the name used in error messages
   auto tree = builder.build(text, "Main", blackboard, "trees.xml");
 
-  // センサのコールバック（別スレッド）から
+  // From a sensor callback (another thread)
   //   tree->post<bool>("target_visible", true);
   //   tree->wake();
 
-  // 根は build で用意され、最初の tick で入る。終わったツリーは止まったままなので、やり直すときは initialize() する
+  // build prepares the root, which is entered on the first tick. A finished tree stays stopped; call initialize() to restart it
   while (true) {
     if (tree->tick() != Status::Running) tree->initialize();
-    tree->sleep(std::chrono::milliseconds(10));  // wake() で即座に起きる
+    tree->sleep(std::chrono::milliseconds(10));  // wake() returns immediately
   }
 }
 ```
 
-具体例は [example/](example/).
+See [example/](example/) for a complete example.
 
-### ツリー定義ファイル
+### Tree definition file
 
 ```xml
 <Kodama>
@@ -116,22 +118,22 @@ int main() {
 </Kodama>
 ```
 
-定義ファイルから以下のようにして Tree を構築し、実行する.
+Rebuild a Tree from the definition file and swap it in as follows.
 
 ```cpp
-auto next = builder.build(text, "Main", blackboard, "trees.xml");  // 失敗したら例外。古い方はそのまま
+auto next = builder.build(text, "Main", blackboard, "trees.xml");  // throws on failure; the old tree is kept
 tree->halt();
-tree = std::move(next);  // Blackboard は同じものを渡したので引き継がれる
+tree = std::move(next);  // the same Blackboard is passed, so its values carry over
 ```
 
-### スクリプト
+### Script
 
-条件と代入を小さな式言語で書ける。
+Conditions and assignments are written in a small expression language.
 
 ```xml
 <Kodama>
   <Tree id="Main">
-     <!-- 外部から操作するなど、型を推論できない変数を宣言する -->
+    <!-- declare variables whose type cannot be inferred, e.g. ones set from outside -->
     <Variable name="detected_count" type="int"/>
     <Variable name="holding" type="bool"/>
 
@@ -147,10 +149,10 @@ tree = std::move(next);  // Blackboard は同じものを渡したので引き�
 </Kodama>
 ```
 
-## ドキュメント
+## Documentation
 
-設計と内部構造は [docs/](docs/README.md).
+Design and internals: [docs/](docs/README.md).
 
-## ライセンス
+## License
 
 [MIT](LICENSE)

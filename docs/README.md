@@ -1,10 +1,12 @@
-# ドキュメント
+# Documentation
 
-| ドキュメント | 内容 |
+English | [日本語](README_ja.md)
+
+| Document | Content |
 | --- | --- |
-| [design.md](design.md) | アーキテクチャの概要・実行モデル・スレッドモデル・既知の制約 |
-| [build_pipeline.md](build_pipeline.md) | 定義ファイルから `Tree` を生成する流れ |
-| [optimization.md](optimization.md) | 構築時の最適化 |
-| [coding_style.md](coding_style.md) | コーディング規約 |
+| [design.md](design.md) | Architecture overview, execution model, threading model, known limitations |
+| [build_pipeline.md](build_pipeline.md) | How a `Tree` is built from a definition file |
+| [optimization.md](optimization.md) | Build-time optimization |
+| [coding_style.md](coding_style.md) | Coding style |
 
-ベンチマークは [`bench/README.md`](../bench/README.md)、使用例は [`example/`](../example/).
+Benchmark: [`bench/README.md`](../bench/README.md). Example: [`example/`](../example/).

@@ -1,65 +1,67 @@
-# 設計
+# Design
 
-kodama のアーキテクチャの概要.
+English | [日本語](design_ja.md)
 
-## 目的と前提
+An overview of kodama's architecture.
 
-- 汎用的なロボット向け Behavior Tree. BehaviorTree.CPP（以下 BT.CPP）との互換性は対象外
-- 実行環境は Linux PC + ROS 2 Jazzy（Ubuntu 24.04 / GCC 13）. C++20
-- 1 tick のコストを制御周期（〜1kHz）に対して無視できる大きさに
-- Groot2 非互換. 可視化は独自に用意
+## Goals and assumptions
 
-### BT.CPP のボトルネックと kodama での対応
+- A general-purpose behavior tree for robots. Compatibility with BehaviorTree.CPP (BT.CPP) is out of scope
+- Target environment: Linux PC + ROS 2 Jazzy (Ubuntu 24.04 / GCC 13). C++20
+- Keep the cost of a tick negligible relative to the control period (up to ~1 kHz)
+- Not compatible with Groot2. Visualization will be provided separately
 
-BT.CPP 4.11.1 の実測で判明したボトルネックと対応.
+### BT.CPP bottlenecks and kodama's approach
 
-| BT.CPP の問題 | 実測 | kodama での対応 |
+Bottlenecks found by measuring BT.CPP 4.11.1, and how kodama addresses them.
+
+| BT.CPP issue | Measured | kodama |
 | --- | --- | --- |
-| ノード毎の固定費（時刻取得4回・mutex 約5回・状態変化の通知） | 空ノードで約180ns/tick | ノードの tick は仮想関数1回. ノード毎の mutex・時刻取得・状態変化の通知なし |
-| Reactive 系が毎 tick 全条件をノードとして再評価 | 条件256個で約200倍 | Reactive 系は廃止し、毎 tick 確認する条件は `While` の式に集約. 条件はコンパイル済みの式の木で評価 |
-| `getInput` が毎回ポートを解決し、リテラルを毎 tick パース | リテラル読み込みで毎回ヒープ確保 | ポートは生成時に解決し、リテラルは生成時に1回だけ変換 |
-| `Timeout`・`Delay`・`Sleep` がノード毎にスレッドを保持 | `Timeout` 約7.6μs/tick | スレッドを使わず時刻の比較のみ |
-| 毎 tick ルートから実行中のノードまで走査 | 深さ200で約24μs/tick | 実行中のノードを strand に積み、次の tick は先端から再開 |
+| Fixed cost per node (4 clock reads, ~5 mutex locks, state-change notifications) | ~180 ns/tick for an empty node | A node tick is one virtual call. No per-node mutex, clock read or notification |
+| Reactive nodes re-evaluate every condition as a node on every tick | ~200x with 256 conditions | No reactive nodes. Conditions checked every tick are combined into a `While` expression and evaluated as a compiled expression tree |
+| `getInput` resolves the port every call and parses literals every tick | Heap allocation on every literal read | Ports are resolved at creation; literals are converted once at creation |
+| `Timeout`, `Delay` and `Sleep` each own a thread | `Timeout` ~7.6 μs/tick | No threads; only clock comparisons |
+| Every tick walks from the root to the running node | ~24 μs/tick at depth 200 | Running nodes are kept on a strand; the next tick resumes from its tip |
 
-## 全体像
+## Overview
 
 ```mermaid
 flowchart LR
-  subgraph other["他スレッド（ROS コールバックなど）"]
-    sensor_callback[センサのコールバック]
+  subgraph other["Other threads (ROS callbacks, etc.)"]
+    sensor_callback[Sensor callback]
   end
-  subgraph tickthread["tick スレッド（1本）"]
+  subgraph tickthread["Tick thread (single)"]
     inbox[(inbox)]
     tick["Tree::tick()"]
-    strand["Strand::tick<br/>先端から再開"]
+    strand["Strand::tick<br/>resume from tip"]
     nodes["Node<br/>tick / next / halt"]
-    actions["Action::on_start() / on_tick() / on_halt()<br/>ユーザー実装"]
-    conditions["Condition::evaluate()<br/>If / While などの式の中"]
-    blackboard[(Blackboard<br/>型付きスロット)]
+    actions["Action::on_start() / on_tick() / on_halt()<br/>user code"]
+    conditions["Condition::evaluate()<br/>inside If / While expressions"]
+    blackboard[(Blackboard<br/>typed slots)]
   end
   sensor_callback -- "post&lt;T&gt;(key, value)" --> inbox
   sensor_callback -- "wake()" --> tick
-  inbox -- "tick の先頭で反映" --> blackboard
+  inbox -- "applied at the start of a tick" --> blackboard
   tick --> strand --> nodes
   nodes --> actions
   nodes --> conditions
-  actions -- "In&lt;T&gt; でポインタ参照 / Out&lt;T&gt;::set()" --> blackboard
-  conditions -- "In&lt;T&gt; でポインタ参照" --> blackboard
+  actions -- "In&lt;T&gt; pointer / Out&lt;T&gt;::set()" --> blackboard
+  conditions -- "In&lt;T&gt; pointer" --> blackboard
 ```
 
-## 層構成
+## Layers
 
-コアは静的ライブラリ `libkodama`. 公開ヘッダは `include/kodama/`（API ではない部品は `include/kodama/detail/`）、実装と内部ヘッダは `src/`. 依存は下から上への一方向.
+The core is a static library, `libkodama`. Public headers live in `include/kodama/` (non-API parts in `include/kodama/detail/`); implementation and internal headers in `src/`. Dependencies point one way, from top to bottom.
 
 ```mermaid
 flowchart BT
-  core["core<br/>Status・Error・parse"]
-  blackboard["blackboard<br/>Slot・Blackboard"]
-  component["component<br/>Component・In / Out・Context・Condition"]
-  runtime["runtime<br/>Node・Strand・Tree・Inbox・Waker<br/>Action・Decorator・Control"]
-  script["script<br/>パーサ・意味解析・コンパイル"]
-  builtin["builtin<br/>組み込みの制御ノード・Action"]
-  builder["builder<br/>TreeBuilder・Analyzer・Optimizer・Generator・XML パーサ"]
+  core["core<br/>Status, Error, parse"]
+  blackboard["blackboard<br/>Slot, Blackboard"]
+  component["component<br/>Component, In / Out, Context, Condition"]
+  runtime["runtime<br/>Node, Strand, Tree, Inbox, Waker<br/>Action, Decorator, Control"]
+  script["script<br/>parser, semantic analysis, compiler"]
+  builtin["builtin<br/>built-in control nodes and Actions"]
+  builder["builder<br/>TreeBuilder, Analyzer, Optimizer, Generator, XML parser"]
   blackboard --> core
   component --> blackboard
   runtime --> component
@@ -69,107 +71,107 @@ flowchart BT
   builder --> builtin
 ```
 
-- **component**: ポートの宣言と、式の中で呼ぶ `Condition`. 実行の仕組みに非依存
-- **runtime**: strand に積まれて実行されるもの（`Node`・`Action`・`Decorator`・`Control`）と、それを動かす `Strand`・`Tree`
-- **builtin**: 組み込みノード. runtime の上の実装で、使うのは builder のみ
-- **builder**: 定義ファイルから `Tree` を生成. 中間表現は builder 内部のみで、実行時には残らない
+- **component**: Port declarations and `Condition`, which is called inside expressions. Independent of how execution works
+- **runtime**: What runs on a strand (`Node`, `Action`, `Decorator`, `Control`) and what drives it (`Strand`, `Tree`)
+- **builtin**: Built-in nodes, implemented on top of runtime. Used only by builder
+- **builder**: Builds a `Tree` from a definition file. The intermediate representation stays inside builder and does not exist at runtime
 
-層の境界は「strand 上で実行されるか」. そのため `Condition` は component、`Action` は runtime.
+The layer boundary is "does it run on a strand". So `Condition` belongs to component and `Action` to runtime.
 
-## 構築と実行の分離
+## Separation of build and execution
 
-定義ファイルの解析・検査・最適化・葉の生成・ポートの解決は、すべて `TreeBuilder::build` で完了. tick 中には名前の検索・型の検査・ヒープ確保・エラーが発生しない.
+Parsing, checking and optimizing the definition, creating leaves and resolving ports all finish in `TreeBuilder::build`. A tick performs no name lookups, type checks, heap allocations or error reporting.
 
 ```mermaid
 flowchart LR
-  x["trees.xml"] --> p["XML パーサ"] --> a["Analyzer<br/>SubTree 展開・検査・型推論"] --> o["Optimizer"] --> g["Generator"] --> t["Tree"]
+  x["trees.xml"] --> p["XML parser"] --> a["Analyzer<br/>SubTree expansion, checks, type inference"] --> o["Optimizer"] --> g["Generator"] --> t["Tree"]
 ```
 
-- 各段階は [build_pipeline.md](build_pipeline.md)、最適化は [optimization.md](optimization.md)
-- 構築は起動時に1回のみ（38ノードのツリーで約 0.2 ms）. C++ コード生成による事前ビルドは tick 性能に差がなく未採用
-- 定義の読み直しは `build` の再呼び出しと `Tree` の差し替え. タイミングはアプリ側で決定（実行中の自動切り替えは実機で危険なため）
-- `kodama_check_trees()` で、ビルド時に定義ファイルの構文・構造・スクリプトを検査
+- Stages: [build_pipeline.md](build_pipeline.md). Optimization: [optimization.md](optimization.md)
+- Building runs once at startup (~0.2 ms for a 38-node tree). Ahead-of-time C++ code generation showed no difference in tick performance and is not used
+- To reload a definition, call `build` again and swap the `Tree`. The application decides when (switching automatically during execution is dangerous on real hardware)
+- `kodama_check_trees()` checks syntax, structure and scripts of definition files at build time
 
-### ツリーの静的な型付け
+### Static typing of trees
 
-各ツリーは自身のキーだけで閉じ、他のツリーの中身を見ずに全キーの型を確定. 型はポート・`<Variable>`・スクリプトの代入から推論. SubTree の呼び出し側は呼び出し先のシグネチャ（キーの型と書き込みの有無）のみで引数を検査.
+Each tree is closed over its own keys, and the types of all keys are fixed without looking into other trees. Types are inferred from ports, `<Variable>` and script assignments. A SubTree call checks its arguments only against the callee's signature (key types and whether each key is written).
 
-- 型の誤りは構築時に定義ファイルの位置付きで検出
-- 実行時は型が確定済みのため、Blackboard の値はキャストなしでポインタ経由で参照
-- SubTree は構築時に展開. 実行系は SubTree に非依存
+- Type errors are reported at build time with the location in the definition file
+- At runtime types are already fixed, so blackboard values are read through pointers without casts
+- SubTrees are expanded at build time. The executor knows nothing about SubTrees
 
-## 葉: Action と Condition
+## Leaves: Action and Condition
 
 | | `Action` | `Condition` |
 | --- | --- | --- |
-| 記述場所 | XML の要素 | `If`・`While` などの式の中 |
-| フック | `on_start`・`on_tick`・`on_halt` | `bool evaluate()` |
-| Running | 返せる | 返さない |
-| strand | 積む | 積まない |
+| Written as | an XML element | a call inside `If` / `While` expressions |
+| Hooks | `on_start`, `on_tick`, `on_halt` | `bool evaluate()` |
+| Running | can return | never returns |
+| Strand | pushed | not pushed |
 
-条件を木のノードではなく式の中の呼び出しにすることで、毎 tick の条件確認がノードの出入りなしの関数呼び出しの列になる. Optimizer は式に副作用がない前提で畳み込むため、Condition に副作用を持たせないこと.
+Because conditions are calls inside expressions rather than tree nodes, checking conditions every tick is a sequence of function calls without entering or leaving nodes. The optimizer folds expressions assuming they have no side effects, so a Condition must not have side effects.
 
-## Blackboard とポート
+## Blackboard and ports
 
-- Blackboard はキー名 → 型付きスロットの表. 名前での検索は構築時のみ
-- ポート `In<T>` / `Out<T>` はスロットへのポインタ1つ. 読み込みはポインタを1回たどるのみ
-- リテラルは構築時に1回だけ変換し、名前のないスロットに格納
-- 未作成のキーのスロットは構築時に1つの領域へまとめて確保
+- The blackboard maps key names to typed slots. Lookups by name happen only at build time
+- Ports `In<T>` / `Out<T>` are a single pointer to a slot. A read follows one pointer
+- Literals are converted once at build time and stored in unnamed slots
+- Slots for new keys are allocated together in one region at build time
 
-## 実行モデル
+## Execution model
 
-### strand
+### Strand
 
-実行中のノードを **strand**（ルート側が先頭の stack）に積み、次の tick は先端から再開. Running 継続中のコストは「経路上の監視ノードの数 + 先端の tick」で、ツリーの深さに非依存.
+Running nodes are kept on a **strand** (a stack with the root at the bottom), and the next tick resumes from its tip. While running, the cost is "number of guarding nodes on the path + tick of the tip", independent of tree depth.
 
-- ノードは `tick()`・`next(Status)`・`halt()` を持ち、戻り値は「子を積む」「Running で留まる」「Status で終了」のいずれか. 再帰呼び出しはなく、strand の積み下ろしのループで実行
-- 毎 tick 確認が必要なノード（`Timeout`・`While`）は、先端より先に根に近い順で確認. 終了ならその上を halt
-- `Parallel` は子毎に別の strand を保持
-- strand の容量はツリーの最大深さで固定. tick 中のヒープ確保なし
-- ノードは `Tree` の単一領域に前順で配置し、親子をメモリ上でも近くに
+- A node has `tick()`, `next(Status)` and `halt()`, which return one of "push a child", "stay Running" or "finish with a Status". There is no recursion; execution is a loop of pushes and pops on the strand
+- Nodes that must check every tick (`Timeout`, `While`) are checked before the tip, from the root outward. If one finishes, everything above it is halted
+- `Parallel` keeps a separate strand per child
+- Strand capacity is fixed to the maximum tree depth. No heap allocation during a tick
+- Nodes are placed in pre-order in a single region owned by `Tree`, so parents and children are close in memory
 
-### 1 tick に Action は1つ
+### One Action per tick
 
-1本の strand で `tick()` する Action は 1 tick に1つまで. 1 tick を制御周期1回分として扱い、tick 毎の仕事量を揃えるため. 2つめの Action は積むだけで、次の tick に開始. `Script` と最適化でできた定数は数えない.
+A strand ticks at most one Action per tick. A tick is treated as one control period, which keeps the work per tick even. A second Action is only pushed and starts on the next tick. `Script` and constants produced by the optimizer do not count.
 
-### 時刻
+### Time
 
-`Context::now()` は tick 中の最初の呼び出し時のみ時刻を取得し、以降はキャッシュ. `Timeout`・`Delay` はスレッドを使わず時刻の比較のみ.
+`Context::now()` reads the clock only on the first call in a tick and caches it afterwards. `Timeout` and `Delay` use no threads, only clock comparisons.
 
-### 実行方式の比較
+### Execution model comparison
 
-現在の実行系の前に、旧実行系で4方式を比較した記録（2026-12-02、`bench/results/2026-12-02_engine_comparison.csv`）. 旧実行系での採用は「混合」. 現在の実行系は初めて入る部分も再帰せず strand に積む、「ストランド」に近い方式.
+A record of four execution models compared on the previous executor (2026-12-02, `bench/results/2026-12-02_engine_comparison.csv`). The previous executor adopted "hybrid". The current executor pushes even newly entered parts onto the strand without recursion, close to "strand".
 
-| 方式 | 内容 | 結果 |
+| Model | Description | Result |
 | --- | --- | --- |
-| 再帰 | 毎 tick ルートから再帰 | 即座に終わるツリーは最速. Running 中も深さに比例（深さ200で約1.5μs） |
-| SuperNode | Reactive・Timeout・Parallel がそれぞれスタックを持ち、その間のみ再帰 | Parallel は最速. チェックポイントが多いと低速（100個で約1.2μs）. 即座に終わるツリーは再帰の約3倍低速 |
-| ストランド | 経路を1本のスタックで保持し、チェックポイントは目印. 初めて入る部分もスタック操作 | Running 中はほぼ最速. 即座に終わるツリーは再帰の約3倍低速 |
-| 混合 | 初めて入る部分は再帰、Running なら経路を記録してストランドで再開 | 即座に終わるツリーは再帰並み（+5〜10%）、Running 中はストランド並み（深さ200で約7ns） |
+| Recursive | Recurse from the root every tick | Fastest for trees that finish immediately. Proportional to depth even while running (~1.5 μs at depth 200) |
+| SuperNode | Reactive, Timeout and Parallel each own a stack; recursion only between them | Fastest for Parallel. Slow with many checkpoints (~1.2 μs with 100). ~3x slower than recursive for trees that finish immediately |
+| Strand | The path is one stack with checkpoints as markers. Newly entered parts are stack operations too | Nearly fastest while running. ~3x slower than recursive for trees that finish immediately |
+| Hybrid | Recurse into newly entered parts; when Running, record the path and resume as a strand | On par with recursive for trees that finish immediately (+5–10%), on par with strand while running (~7 ns at depth 200) |
 
-## スレッドモデル
+## Threading model
 
-- tick を実行するのは1スレッドのみ. Blackboard に tick スレッド以外から直接触れることは禁止
-- 他スレッドからは `Tree::post<T>(key, value)` で書き込みを送信し、次の tick の先頭で反映. 受付の `Inbox` はロックなし（送信側 lock-free、tick 側 wait-free）
-- `Tree::wake()` で `Tree::sleep(duration)` 中のループを即座に起床
+- Only one thread ticks. The blackboard must not be accessed directly from other threads
+- Other threads send writes with `Tree::post<T>(key, value)`, applied at the start of the next tick. The `Inbox` is lock-free (lock-free senders, wait-free tick side)
+- `Tree::wake()` immediately wakes a loop waiting in `Tree::sleep(duration)`
 
-## 性能
+## Performance
 
-[`bench/README.md`](../bench/README.md).
+See [`bench/README.md`](../bench/README.md).
 
-## 既知の制約・未実装
+## Known limitations
 
-### 未実装
+### Not implemented
 
 - `WhileDoElse`
-- Pre/Post 条件の属性（`_skipIf` など）. `If`・`While` で代用
-- 制御ノードのパラメータ（`milliseconds` など）は整数リテラルのみ
-- 複数の定義ファイルの `TreeBuilder` からの読み込み
-- ROS 2 連携（`kodama_ros`）
-- 可視化
+- Pre/post condition attributes (`_skipIf`, etc.). Use `If` / `While` instead
+- Control node parameters (`milliseconds`, etc.) accept integer literals only
+- Loading multiple definition files through `TreeBuilder`
+- ROS 2 integration (`kodama_ros`)
+- Visualization
 
-### 実装上の制約
+### Implementation limits
 
-- Action・Condition が投げた例外は、そのまま `Tree::tick()` の外へ伝播. 状態の整合性は保証しない
-- `post()` は送信毎にヒープ確保1回
-- `Tree` はコピー・ムーブ不可. 持ち回す場合は `std::unique_ptr<Tree>`
+- Exceptions thrown by an Action or Condition propagate out of `Tree::tick()`. State consistency is not guaranteed
+- `post()` allocates once on the heap per call
+- `Tree` is neither copyable nor movable. Use `std::unique_ptr<Tree>` to pass it around
