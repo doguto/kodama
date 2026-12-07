@@ -1,4 +1,4 @@
-"""ベンチマークのグループごとに1枚。サイズのあるケースは N を横軸にした線グラフ、ないケースは縦軸を分けた棒グラフ"""
+"""ベンチマークのグループごとに1枚。木の幅・深さを変えるケースは N を横軸にした線グラフ、ほかは縦軸を分けた棒グラフ"""
 import re
 
 import matplotlib.pyplot as plt
@@ -133,11 +133,15 @@ def scaling(title: str, subtitle: str, sizes, kodama_times, btcpp_times, destina
     save(figure, destination)
 
 
-# サイズのあるケース: (group, label) -> (タイトル, サブタイトル)。charts/<group>_<label>.svg にサイズごとのパネルを並べる
-SIZED_TITLES = {
+# N に対する伸び方を見せるケース: (group, label) -> (タイトル, サブタイトル)。charts/<group>_<label>.svg に線グラフを描く
+SCALING_TITLES = {
     ("traverse", "Wide"): ("Sequence with N Noop leaves", "1 tick, per N. Not equal work: kodama ticks one Noop per tick, BT.CPP ticks all N"),
     ("traverse", "Deep"): ("Nested Sequences of depth N, Noop leaf", "1 tick, per depth"),
     ("resume", "Deep"): ("Nested Sequences of depth N, leaf keeps Running", "1 tick in steady state, per depth"),
+}
+
+# ほかのサイズのあるケース: (group, label) -> (タイトル, サブタイトル)。charts/<group>_<label>.svg にサイズごとのパネルを並べる
+SIZED_TITLES = {
     ("guard", "Sequence"): ("Sequence (BT.CPP) / If (kodama): N conditions, then a Running action", "1 tick in steady state, per N"),
     ("guard", "ReactivePure"): (
         "ReactiveSequence (BT.CPP) / While (kodama): N conditions, then a Running action",
@@ -169,7 +173,7 @@ def group_charts(rows, output_directory: str) -> None:
     operations = [row for row in rows if row["group"] != "robot"]
     timing = lambda row: (float(row["kodama_ns"]), float(row["btcpp_ns"]))
 
-    for (group, label), (title, subtitle) in SIZED_TITLES.items():
+    for (group, label), (title, subtitle) in SCALING_TITLES.items():
         cases = [row for row in operations if row["group"] == group and row["label"] == label]
         scaling(
             title,
@@ -179,6 +183,14 @@ def group_charts(rows, output_directory: str) -> None:
             [float(row["btcpp_ns"]) for row in cases],
             f"{output_directory}/{group}_{snake_case(label)}.svg",
         )
+
+    for (group, label), (title, subtitle) in SIZED_TITLES.items():
+        cases = [
+            (f"N = {row['n']}", *timing(row))
+            for row in operations
+            if row["group"] == group and row["label"] == label
+        ]
+        panels(title, subtitle, cases, f"{output_directory}/{group}_{snake_case(label)}.svg")
 
     for group, (title, subtitle) in UNSIZED_TITLES.items():
         cases = [(row["label"], *timing(row)) for row in operations if row["group"] == group and row["n"] == "0"]
