@@ -34,9 +34,9 @@
     <Variable name="c19" type="int" initial_value="1"/>
 
     <Fallback>
-      <!-- メインの作業: 緊急停止が立っておらず、c* がすべて正の間だけ続ける。c* はすべて正なので、条件は通り続ける。30 ステップをそれぞれ 10 tick かけて終え、終わったら最初からやり直す -->
-      <While if="!(IsPositive(x: e0) &amp;&amp; IsPositive(x: e1) &amp;&amp; IsPositive(x: e2) &amp;&amp; IsPositive(x: e3) &amp;&amp; IsPositive(x: e4) &amp;&amp; IsPositive(x: e5) &amp;&amp; IsPositive(x: e6) &amp;&amp; IsPositive(x: e7) &amp;&amp; IsPositive(x: e8) &amp;&amp; IsPositive(x: e9))">
-        <While if="IsPositive(x: c0) &amp;&amp; IsPositive(x: c1) &amp;&amp; IsPositive(x: c2) &amp;&amp; IsPositive(x: c3) &amp;&amp; IsPositive(x: c4) &amp;&amp; IsPositive(x: c5) &amp;&amp; IsPositive(x: c6) &amp;&amp; IsPositive(x: c7) &amp;&amp; IsPositive(x: c8) &amp;&amp; IsPositive(x: c9) &amp;&amp; IsPositive(x: c10) &amp;&amp; IsPositive(x: c11) &amp;&amp; IsPositive(x: c12) &amp;&amp; IsPositive(x: c13) &amp;&amp; IsPositive(x: c14) &amp;&amp; IsPositive(x: c15) &amp;&amp; IsPositive(x: c16) &amp;&amp; IsPositive(x: c17) &amp;&amp; IsPositive(x: c18) &amp;&amp; IsPositive(x: c19)">
+      <!-- メインの作業: 緊急停止が立っておらず、c* がすべて正の間だけ続ける。c* はすべて正なので、条件は通り続ける。30 ステップをそれぞれ 10 tick かけて終え、終わったら Success を返し、根から最初からやり直す -->
+      <While if="!(IsPositive(x: e0) &amp;&amp; IsPositive(x: e1) &amp;&amp; IsPositive(x: e2) &amp;&amp; IsPositive(x: e3) &amp;&amp; IsPositive(x: e4) &amp;&amp; IsPositive(x: e5) &amp;&amp; IsPositive(x: e6) &amp;&amp; IsPositive(x: e7) &amp;&amp; IsPositive(x: e8) &amp;&amp; IsPositive(x: e9))" loop_count="1">
+        <While if="IsPositive(x: c0) &amp;&amp; IsPositive(x: c1) &amp;&amp; IsPositive(x: c2) &amp;&amp; IsPositive(x: c3) &amp;&amp; IsPositive(x: c4) &amp;&amp; IsPositive(x: c5) &amp;&amp; IsPositive(x: c6) &amp;&amp; IsPositive(x: c7) &amp;&amp; IsPositive(x: c8) &amp;&amp; IsPositive(x: c9) &amp;&amp; IsPositive(x: c10) &amp;&amp; IsPositive(x: c11) &amp;&amp; IsPositive(x: c12) &amp;&amp; IsPositive(x: c13) &amp;&amp; IsPositive(x: c14) &amp;&amp; IsPositive(x: c15) &amp;&amp; IsPositive(x: c16) &amp;&amp; IsPositive(x: c17) &amp;&amp; IsPositive(x: c18) &amp;&amp; IsPositive(x: c19)" loop_count="1">
           <Sequence>
             <Counter limit="10"/>
             <Counter limit="10"/>

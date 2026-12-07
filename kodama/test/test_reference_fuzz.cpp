@@ -144,7 +144,8 @@ struct RandomTree {
     } else {
       description.kind = decorators[random_below(11)];
 
-      if (description.kind == Kind::Repeat || description.kind == Kind::Retry) description.first_parameter = 1 + random_below(3);
+      // While を無限にすると、Script だけの子が1 tick の中で回りきらない
+      if (description.kind == Kind::Repeat || description.kind == Kind::Retry || description.kind == Kind::While) description.first_parameter = 1 + random_below(3);
 
       if (description.kind == Kind::If || description.kind == Kind::While) {
         description.condition = condition();
@@ -256,7 +257,8 @@ static std::string kodama_xml(const Description& description) {
   if (description.kind == Kind::If || description.kind == Kind::While) {
     const std::string tag = kind_name(description.kind);
     const std::string otherwise = description.second_parameter == 1 ? "Success" : "Failure";
-    return "<" + tag + " if='" + condition_xml(description.condition) + "' else='" + otherwise + "'>" + kodama_xml(description.children[0]) +
+    const std::string loop_count = description.kind == Kind::While ? " loop_count='" + std::to_string(description.first_parameter) + "'" : "";
+    return "<" + tag + " if='" + condition_xml(description.condition) + "'" + loop_count + " else='" + otherwise + "'>" + kodama_xml(description.children[0]) +
            "</" + tag + ">";
   }
 
@@ -314,7 +316,7 @@ struct ReferenceNode {
   // Sequence 系: 再開する子, IfElse・Switch: 選んだ子
   size_t position = 0;
 
-  // Repeat/Retry の回数, スクリプトのパターン位置
+  // Repeat/Retry/While の回数, スクリプトのパターン位置
   int count = 0, step = 0;
 
   // Delay: 待っている / 子に入った, Delay・Timeout の期限
@@ -542,13 +544,21 @@ struct ReferenceNode {
         if (entering && !evaluate(description.condition)) return otherwise;
         return children[0]->tick(action_used);
 
-      // 子が実行中の間も、子より先に毎 tick 評価する
-      case Kind::While:
+      // 子が実行中の間も、子より先に毎 tick 評価する。子が Success なら、条件が真のうちは loop_count 回まで入り直す
+      case Kind::While: {
+        if (entering) count = 0;
         if (!evaluate(description.condition)) {
           children[0]->halt();
           return otherwise;
         }
-        return children[0]->tick(action_used);
+
+        for (;;) {
+          Status status = children[0]->tick(action_used);
+          if (status != Status::Success) return status;
+          if (description.first_parameter >= 0 && ++count >= description.first_parameter) return Status::Success;
+          if (!evaluate(description.condition)) return otherwise;
+        }
+      }
 
       case Kind::IfElse:
         if (entering) position = evaluate(description.condition) ? 0 : 1;

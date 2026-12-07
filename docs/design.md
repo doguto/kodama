@@ -89,12 +89,13 @@ flowchart BT
 | `component/condition.hpp` | 式の中で呼ぶ条件 `Condition : Component`（`evaluate`）。strand には積まないので `Node` ではない |
 | `src/component/port_declaration_scope.hpp` | builder が `Component` を作る間だけ立てる、ポートの宣言の受け皿 `PortDeclarationScope` |
 | `detail/runtime/node.hpp` | strand に積まれるものの基底 `Node : Component`（`tick`・`next`・`halt`、`need_check`・`used_action`）と `NodeResult` |
+| `detail/runtime/checkpoint_node.hpp` | strand に載っている間、毎 tick 先端より先に検査されるノードの基底 `CheckpointNode : Node`（`check`）。`need_check` を立てる |
 | `runtime/action.hpp` | XML の要素として書く葉 `Action : Node`（`on_start`・`on_tick`・`on_halt`） |
 | `runtime/decorator.hpp` | 独自デコレータの基底 `Decorator : Node` と、子の操作 `Child` |
 | `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
 | `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
-| `src/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysAction`：`AlwaysSuccess`・`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）。1クラス1ファイル |
+| `src/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`FallbackNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysSuccessAction`：`AlwaysSuccess`、`AlwaysFailureAction`：`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）。1クラス1ファイル |
 | `tree.hpp` | `Tree`：実行時ノードの配列・Blackboard・メインの `Strand` を持つ実行インスタンス。上の部品を束ねる窓口 |
 | `tree_builder.hpp` | `TreeBuilder`：Action・独自デコレータ・Condition の登録と、定義ファイルから `Tree` を作る入口 |
 | `src/builder/parser/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
@@ -250,10 +251,11 @@ struct FlatNode {
 | 置き場所 | 中身 |
 | --- | --- |
 | `SequenceNode` | 次に入る子の位置（`SequenceWithMemory` は失敗した子の位置を残す） |
+| `FallbackNode` | 次に入る子の位置 |
 | `ParallelNode` | 子ごとの結果（Idle・Running・Success・Failure） |
-| `RepeatNode` | 子が完了した回数 |
-| `TimeoutNode`・`DelayNode` | 期限と、待っているか |
-| `WhileNode`・`TimeoutNode` | 子に入っているか |
+| `RepeatNode`・`RetryNode`・`WhileNode` | 子が完了した回数 |
+| `TimeoutNode` | 期限 |
+| `DelayNode` | 期限と、待っているか |
 | `Action`・`Decorator` | 開始済みか（`on_start` を呼んだか） |
 | `Strand`（`Tree::main_`・`ParallelNode`・`Decorator`） | 実行中のノードの stack（後述） |
 
@@ -321,13 +323,13 @@ tick のたびにルートからたどり直すと、深さに比例したコス
 
 - どのノードも `Node` で、`tick()`・`next(Status)`・`halt()` を持つ。`tick()` と `next()` は「この子を積む」「Running のまま留まる」「この Status で終わる」のどれかを返す（`NodeResult`）
 - 積んだノードはすぐ `tick()` する。子を返されたら積んで `tick()`、終わったら pop して親の `next()` に結果を渡す。これを Running が出るまで繰り返す
-- 経路の途中で毎 tick 確認が必要なノード（`need_check`：`Timeout`・`While`）は、先端より先に確認する
+- 経路の途中で毎 tick 確認が必要なノード（`CheckpointNode`：`Timeout`・`While`）は、先端より先に `check()` で確認する。`tick()` は入るときだけ呼ばれる
 - 1本の strand で `tick()` する Action は 1 tick に1つまで（`uses_action`：`Action`・`Parallel`・`ParallelAll`・独自デコレータ）
 - 経路が枝分かれする `Parallel` と、子を自分で進める独自デコレータは、子ごとに別の strand を持つ
 
 ```mermaid
 flowchart TD
-  tick["Strand::tick()"] --> check["need_check のノードを根に近い順に tick()<br/>Timeout の期限 / While の条件"]
+  tick["Strand::tick()"] --> check["CheckpointNode を根に近い順に check()<br/>Timeout の期限 / While の条件"]
   check -- "終わった" --> cut["その上を halt して外し、<br/>そのノードの結果を下に渡す"]
   check -- "全部通過" --> top["先端を tick()"]
   top --> result{"結果"}
@@ -348,23 +350,23 @@ flowchart TD
 ```cpp
 class Strand {
  public:
-  Strand(Tree& tree, uint32_t root);
-  void start();      // root を積む。tick() はしない
-  Status tick();     // 積まれている先端から 1 tick 進める
-  void halt();       // 全部外す
-  bool running() const;
+  explicit Strand(Tree& tree);
+  void start(uint32_t root);  // 次の tick() の最初に root を積んで入る
+  Status tick();              // 積まれている先端から 1 tick 進める
+  void halt();                // 全部外す
+  bool is_running() const;    // 積まれているか、start() されてまだ積んでいない
 
  private:
   Tree& tree_;                         // ノードと Context、状態の記録
-  uint32_t root_;
   std::vector<uint32_t> path_;         // 実行中のノード。ルート側が先頭で、back() が次に tick される
-  std::vector<uint32_t> checkpoints_;  // path_ の中の need_check なノードの位置
+  std::vector<uint32_t> checkpoints_;  // path_ の中の CheckpointNode の位置
+  uint32_t pending_root_;              // start() されてまだ積んでいない根
 };
 ```
 
 - 持ち主がそれぞれ持つ。メインの1本は `Tree`、Parallel の子ごとの1本は `ParallelNode`、独自デコレータの1本は `Decorator`
 - 容量はツリーの最大の深さぶんを事前に確保するので、tick 中にヒープ確保は起きない
-- 積むときに `need_check` なら `checkpoints` に位置を記録し、pop で外す
+- 積むときに `need_check`（`CheckpointNode`）なら `checkpoints` に位置を記録し、pop で外す
 
 ### tick の流れ
 
@@ -372,13 +374,14 @@ class Strand {
 2. `context_.new_tick()`：tick 番号を進め、時刻のキャッシュを無効にする
 3. `main_.tick()`：メインの strand を 1 tick 進める
 
-ツリーは1本で、終わったらそれで終わり。根は build の最後に `Tree::initialize()`（`main_.start()`）が tick() せずに積むので、`Strand::tick()` は空でない strand だけを受け取る。終わって空になったツリーをやり直すときは、呼び出し側が `Tree::initialize()` で根を積み直す。Parallel は子をまだ始めていなければ（結果が Idle）`start()` してから `tick()` する。独自デコレータの `Child::tick()` は、子の strand が動いていなければ `start()` してから `tick()` する。
+ツリーは1本で、終わったらそれで終わり。根は build の最後に `Tree::initialize()`（`main_.start(0)`）が予約し、最初の `Strand::tick()` の最初に積んで入る。`Strand::tick()` は、積まれているか根を予約した strand だけを受け取る。終わって空になったツリーをやり直すときは、呼び出し側が `Tree::initialize()` で根を予約し直す。Parallel は子をまだ始めていなければ（結果が Idle）`start()` してから `tick()` する。独自デコレータの `Child::tick()` は、子の strand が動いていなければ `start()` してから `tick()` する。
 
-積まれただけでまだ tick() されていないノードも、`Strand::tick()` からは先端として再開するノードと同じに見える。need_check のノードなら検査として呼ばれる最初の `tick()` が入るときの `tick()` になり、子を返すので検査はそこで打ち切られる。
+根を `start()` ですぐ積まないのは、入る前の `CheckpointNode` を検査しないため。根も子と同じく、積んですぐ `tick()` して入る。strand に載っているのに入っていないノードは、Action の枠を待つ Action（下の「1 tick に Action は1つ」）だけになる。`CheckpointNode` の `tick()` と `next()` は子を積むか終わるかで、子を積まずに Running で留まらないので、入ったあとに先端になることはない。
 
 `run` の中身：
 
-1. **need_check のノードを根に近い順に `tick()` する**。Running のまま留まれば通過。終わったら、その上を先端から halt して外し、そのノードの結果を下に渡す（3 へ）。外が偽なら内は確かめない
+0. **根を予約していれば**、それを積んで `tick()` する（3 へ）。1・2 は行わない
+1. **`CheckpointNode` を根に近い順に `check()` する**。Running なら通過。終わったら、その上を先端から halt して外し、そのノードの結果を下に渡す（3 へ）。外が偽なら内は確かめない
    - **Timeout**：期限を過ぎていたら Failure。期限は子より先に確認するので、期限切れの tick に子は tick されない
    - **While**：条件が偽なら `else`（既定 Failure）。偽になった tick に子は tick されない
 2. **先端を `tick()` する**：Action なら `Action::tick`、Parallel なら子の strand を回す、待機中の `Delay` なら期限を確かめて子に入る、`KeepRunningUntilFailure` なら子に入り直す
@@ -388,7 +391,7 @@ class Strand {
    - strand が空になったら、それがこの strand の結果
    - Running が出たら、この tick は終わり
 
-Running が続く間のコストは「need_check のノードの数 + 先端の tick」で、ツリーの深さには関係しない。
+Running が続く間のコストは「`CheckpointNode` の数 + 先端の tick」で、ツリーの深さには関係しない。
 
 ### 1 tick に Action は1つ
 
@@ -397,8 +400,8 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 - `run` は、この tick に `uses_action` のノードを `tick()` したかを覚えておく。2つめの Action に進んだら、積むだけでこの tick を終える。その Action は次の tick に先端として `start` → `tick` される
 - `Script` と、Optimizer が作った定数（`ConstantNode`）は Action に数えない。どちらも Blackboard のほかに作用せず、すぐ終わる
 - `AlwaysSuccess`・`AlwaysFailure`・`Sleep` は組み込みの Action なので数える。最適化すると `AlwaysSuccess`・`AlwaysFailure` は定数になり、数えなくなる。そのため最適化で、終わるまでの tick 数が減ることがある（Action の呼ばれる順序と Blackboard への書き込みは変わらない）
-- need_check のノードが終わって halt したときは、この tick に Action を `tick()` していないので、同じ tick に次の Action へ進める
-- `Repeat`・`Retry` の子が Action なら、2回目以降は次の tick に回る。子が `Script` だけなら、1 tick の中で回りきる
+- `CheckpointNode` が終わって halt したときは、この tick に Action を `tick()` していないので、同じ tick に次の Action へ進める
+- `Repeat`・`Retry`・`While` の子が Action なら、2回目以降は次の tick に回る。子が `Script` だけなら、1 tick の中で回りきる
 
 ### 制御ノード
 
@@ -415,7 +418,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 | `Timeout` | 入ったときに期限を決める。Running 中は、子より先に期限を確認する。`milliseconds <= 0` なら子を実行せずに Failure |
 | `Delay` | `parameter` ミリ秒のあいだ先端で Running を返してから、子に入る |
 | `If` | 子に入るときだけ条件を評価し、偽なら子を実行せず `second_parameter` の Status（既定 Success）を返す |
-| `While` | 子に入るときと、子が Running の間は毎 tick 子より先に条件を評価する。偽なら子を halt して `second_parameter` の Status（既定 Failure）を返す。子が終わればその結果を返す |
+| `While` | 子に入るときと、子が Running の間は毎 tick 子より先に条件を評価する。偽なら子を halt して `second_parameter` の Status（既定 Failure）を返す。子が Success なら、条件が真のうちは `parameter`（`loop_count`）回まで入り直し、回数に達すれば Success。`-1`（既定）で無限。子が Failure なら Failure |
 | `Switch` | 子に入るときだけ case の条件を前から評価し、最初に真の case の子、なければ最後の子（default）を実行する |
 | `IfElse` | 子に入るときだけ条件を評価し、真なら 1 番目、偽なら 2 番目の子を実行する |
 
@@ -426,7 +429,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 ```
 親の strand:     path = [0, 1]                       ← Parallel(1) は親の strand の先端
 子の strand #0:  path = [2, 3]                       ← 子 2 の経路
-子の strand #1:  path = [5, 6, 7], checkpoints = [1] ← 子 5 の経路（6 の Timeout が need_check）
+子の strand #1:  path = [5, 6, 7], checkpoints = [1] ← 子 5 の経路（6 の Timeout が CheckpointNode）
 ```
 
 - Parallel は親の strand では先端（Action と同じ扱い）で、親の strand からは Parallel 全体で Action 1つに数える

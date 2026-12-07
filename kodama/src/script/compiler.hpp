@@ -11,7 +11,6 @@
 namespace kodama::script {
 
 // 型の決まった式の木。スロットの型による分岐はコンパイルで済ませ、評価中は型を調べず確保もしない
-// （文字列の代入を除く）。命令列を解釈するより 2〜5 倍速かった。
 // int は int64_t、float は double で計算する
 struct BooleanExpression {
   virtual ~BooleanExpression() = default;

@@ -3,7 +3,7 @@
 namespace kodama {
 
 Status Child::tick() const {
-  if (!strand_.is_running()) strand_.set_root_node(root_);
+  if (!strand_.is_running()) strand_.start(root_);
   return strand_.tick();
 }
 

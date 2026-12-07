@@ -9,19 +9,24 @@
 #include "kodama/component/condition.hpp"
 #include "kodama/runtime/decorator.hpp"
 #include "component/port_declaration_scope.hpp"
-#include "builtin/constant_node.hpp"
-#include "builtin/delay_node.hpp"
-#include "builtin/if_else_node.hpp"
-#include "builtin/if_node.hpp"
-#include "builtin/keep_running_until_failure_node.hpp"
-#include "builtin/parallel_node.hpp"
-#include "builtin/repeat_node.hpp"
-#include "builtin/script_node.hpp"
-#include "builtin/sequence_node.hpp"
-#include "builtin/status_map_node.hpp"
-#include "builtin/switch_node.hpp"
-#include "builtin/timeout_node.hpp"
-#include "builtin/while_node.hpp"
+#include "builtin/control/fallback_node.hpp"
+#include "builtin/control/if_else_node.hpp"
+#include "builtin/control/parallel_all_node.hpp"
+#include "builtin/control/parallel_node.hpp"
+#include "builtin/control/sequence_node.hpp"
+#include "builtin/control/switch_node.hpp"
+#include "builtin/decorator/delay_node.hpp"
+#include "builtin/decorator/force_failure_node.hpp"
+#include "builtin/decorator/force_success_node.hpp"
+#include "builtin/decorator/if_node.hpp"
+#include "builtin/decorator/inverter_node.hpp"
+#include "builtin/decorator/keep_running_until_failure_node.hpp"
+#include "builtin/decorator/repeat_node.hpp"
+#include "builtin/decorator/retry_node.hpp"
+#include "builtin/decorator/timeout_node.hpp"
+#include "builtin/decorator/while_node.hpp"
+#include "builtin/leaf/constant_node.hpp"
+#include "builtin/leaf/script_node.hpp"
 #include "script/compiler.hpp"
 
 namespace kodama::builder {
@@ -164,20 +169,26 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Sequence:
       case Kind::SequenceWithMemory:
+        created = place<builtin::SequenceNode>(node_memory, std::move(children), node.kind == Kind::SequenceWithMemory);
+        break;
+
       case Kind::Fallback:
-        created = place<builtin::SequenceNode>(node_memory, std::move(children), continue_status_of(node.kind), node.kind == Kind::SequenceWithMemory);
+        created = place<builtin::FallbackNode>(node_memory, std::move(children));
         break;
 
       case Kind::Parallel:
-      case Kind::ParallelAll:
-        created = place<builtin::ParallelNode>(node_memory, *out, node.kind == Kind::ParallelAll, children, control->parameter, control->second_parameter);
+        created = place<builtin::ParallelNode>(node_memory, *out, children, control->parameter, control->second_parameter);
         break;
 
-      case Kind::Inverter: created = place<builtin::StatusMapNode>(node_memory, first, Status::Failure, Status::Success); break;
-      case Kind::ForceSuccess: created = place<builtin::StatusMapNode>(node_memory, first, Status::Success, Status::Success); break;
-      case Kind::ForceFailure: created = place<builtin::StatusMapNode>(node_memory, first, Status::Failure, Status::Failure); break;
-      case Kind::Repeat: created = place<builtin::RepeatNode>(node_memory, first, true, decorator->parameter); break;
-      case Kind::Retry: created = place<builtin::RepeatNode>(node_memory, first, false, decorator->parameter); break;
+      case Kind::ParallelAll:
+        created = place<builtin::ParallelAllNode>(node_memory, *out, children, control->second_parameter);
+        break;
+
+      case Kind::Inverter: created = place<builtin::InverterNode>(node_memory, first); break;
+      case Kind::ForceSuccess: created = place<builtin::ForceSuccessNode>(node_memory, first); break;
+      case Kind::ForceFailure: created = place<builtin::ForceFailureNode>(node_memory, first); break;
+      case Kind::Repeat: created = place<builtin::RepeatNode>(node_memory, first, decorator->parameter); break;
+      case Kind::Retry: created = place<builtin::RetryNode>(node_memory, first, decorator->parameter); break;
       case Kind::Timeout: created = place<builtin::TimeoutNode>(node_memory, first, decorator->parameter); break;
       case Kind::Delay: created = place<builtin::DelayNode>(node_memory, first, decorator->parameter); break;
       case Kind::KeepRunningUntilFailure: created = place<builtin::KeepRunningUntilFailureNode>(node_memory, first); break;
@@ -187,7 +198,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         break;
 
       case Kind::While:
-        created = place<builtin::WhileNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
+        created = place<builtin::WhileNode>(node_memory, condition(*decorator->condition), first, decorator->parameter, static_cast<Status>(decorator->second_parameter));
         break;
 
       case Kind::IfElse:

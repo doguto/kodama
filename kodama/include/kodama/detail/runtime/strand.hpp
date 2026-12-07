@@ -14,8 +14,8 @@ class Strand {
  public:
   explicit Strand(Tree& tree);
 
-  // root を積む。tick() はしない
-  void set_root_node(uint32_t root);
+  // 次の tick() の最初に root を積んで入る。入る前に検査されないよう、ここでは積まない
+  void start(uint32_t root);
 
   Status tick();
 
@@ -34,8 +34,11 @@ class Strand {
   Tree& tree_;
   std::vector<uint32_t> path_;
 
-  // need_check なノード（Timeout・While）の path_ 内の位置
+  // CheckpointNode（Timeout・While）の path_ 内の位置
   std::vector<uint32_t> checkpoints_;
+
+  // start() されてまだ積んでいない根。無ければ UINT32_MAX
+  uint32_t pending_root_ = UINT32_MAX;
 };
 
 }  // namespace kodama

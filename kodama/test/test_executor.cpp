@@ -125,7 +125,7 @@ int main() {
     Fixture fixture;
     auto blackboard = std::make_shared<Blackboard>();
     blackboard->set("x", 1);
-    auto tree = fixture.build("<While if='IsPositive(x: x)' else='Success'><S/></While>", blackboard);
+    auto tree = fixture.build("<While if='IsPositive(x: x)' loop_count='1' else='Success'><S/></While>", blackboard);
     Script& action = *fixture.scripts[0];
     IsPositive& condition = *fixture.conditions[0];
     action.behavior = [] { return Status::Running; };
@@ -140,7 +140,7 @@ int main() {
     CHECK(tree->tick() == Status::Success);
     CHECK(action.ticks == 3 && action.halts == 1);  // 偽になった tick では子を tick しない
 
-    // 子が終われば、その結果を返す（else ではない）
+    // loop_count='1' なら、子が終わればその結果を返す（else ではない）
     blackboard->set("x", 1);
     action.behavior = [] { return Status::Failure; };
     tree->initialize();
@@ -149,6 +149,49 @@ int main() {
     tree->initialize();
     CHECK(tree->tick() == Status::Success);
     CHECK(action.halts == 1);
+  }
+
+  // While: 子が Success なら、条件が真のうちは loop_count 回まで入り直す。子が Failure なら Failure
+  {
+    Fixture fixture;
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("x", 1);
+    auto tree = fixture.build("<While if='IsPositive(x: x)' loop_count='3'><S/></While>", blackboard);
+    Script& action = *fixture.scripts[0];
+
+    // Action は 1 tick に 1 回なので、入り直しは次の tick に回る
+    CHECK(tree->tick() == Status::Running);
+    CHECK(tree->tick() == Status::Running);
+    CHECK(tree->tick() == Status::Success);
+    CHECK(action.ticks == 3);
+
+    tree->initialize();
+    CHECK(tree->tick() == Status::Running);
+    action.behavior = [] { return Status::Failure; };
+    CHECK(tree->tick() == Status::Failure);
+    CHECK(action.ticks == 5);
+
+    // 入り直す前に偽になれば else
+    action.behavior = [&] {
+      blackboard->set("x", -1);
+      return Status::Success;
+    };
+    tree->initialize();
+    CHECK(tree->tick() == Status::Failure);
+    CHECK(action.ticks == 6 && action.halts == 0);
+  }
+
+  // While: loop_count を書かなければ無限
+  {
+    Fixture fixture;
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("x", 1);
+    auto tree = fixture.build("<While if='IsPositive(x: x)'><S/></While>", blackboard);
+    for (int tick = 0; tick < 100; tick++) CHECK(tree->tick() == Status::Running);
+    CHECK(fixture.scripts[0]->ticks == 100);
+
+    blackboard->set("x", -1);
+    CHECK(tree->tick() == Status::Failure);
   }
 
   // While は根に近いものから評価し、外が偽なら内は評価しない。内が偽で終われば、同じ tick に次の Action へ進む
@@ -258,6 +301,64 @@ int main() {
     fixture.scripts[0]->behavior = [] { return Status::Success; };
     CHECK(tip.tick() == Status::Failure);
     CHECK(fixture.scripts[0]->ticks == 0);
+  }
+
+  // 根の Timeout: 入る前に検査されず、やり直すと新しい期限で入る
+  {
+    Fixture fixture;
+    auto tree = fixture.build("<Timeout milliseconds='10'><S/></Timeout>");
+    static Clock::time_point virtual_time = Clock::time_point{} + std::chrono::seconds(1);
+    tree->set_clock([](void*) { return virtual_time; }, nullptr);
+    Script& action = *fixture.scripts[0];
+    action.behavior = [] { return Status::Running; };
+
+    CHECK(tree->tick() == Status::Running && action.ticks == 1);
+    virtual_time += std::chrono::milliseconds(10);
+    CHECK(tree->tick() == Status::Failure && action.halts == 1);
+
+    tree->initialize();
+    CHECK(tree->tick() == Status::Running && action.ticks == 2);
+    virtual_time += std::chrono::milliseconds(9);
+    CHECK(tree->tick() == Status::Running && action.ticks == 3);
+    virtual_time += std::chrono::milliseconds(1);
+    CHECK(tree->tick() == Status::Failure && action.halts == 2);
+  }
+
+  // Parallel の子の根が While・Timeout でも、最初の tick に入る。While の条件はその tick に1回だけ評価する
+  {
+    Fixture fixture;
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("x", 1);
+    auto tree = fixture.build(
+        "<Parallel><While if='IsPositive(x: x)'><S/></While><Timeout milliseconds='10'><S/></Timeout></Parallel>", blackboard);
+    static Clock::time_point virtual_time = Clock::time_point{} + std::chrono::seconds(1);
+    tree->set_clock([](void*) { return virtual_time; }, nullptr);
+    fixture.scripts[0]->behavior = [] { return Status::Running; };
+    fixture.scripts[1]->behavior = [] { return Status::Running; };
+
+    CHECK(tree->tick() == Status::Running);
+    CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 1);
+    CHECK(fixture.conditions[0]->evaluations == 1);
+
+    CHECK(tree->tick() == Status::Running);
+    CHECK(fixture.conditions[0]->evaluations == 2);
+
+    virtual_time += std::chrono::milliseconds(10);
+    tree->tick();
+    CHECK(fixture.scripts[1]->halts == 1 && fixture.scripts[1]->ticks == 2);
+  }
+
+  // start() した strand は最初の tick の前でも実行中。tick の前に halt() すれば何も始めない
+  {
+    Fixture fixture;
+    auto tree = fixture.build("<S/>");
+    Strand strand(*tree);
+    strand.start(0);
+    CHECK(strand.is_running() && strand.path().empty());
+
+    strand.halt();
+    CHECK(!strand.is_running());
+    CHECK(fixture.scripts[0]->starts == 0 && fixture.scripts[0]->halts == 0);
   }
 
   // 実行中パスは途中のノードも含む
@@ -556,7 +657,7 @@ int main() {
     Fixture fixture;
     TestTree tip(fixture);
     tip.blackboard().set("ok", 1);
-    tip.begin("While", { { "if", "IsPositive(x: ok)" } });
+    tip.begin("While", { { "if", "IsPositive(x: ok)" }, { "loop_count", "1" } });
       tip.leaf("S", {});
     tip.end();
     tip.finalize();

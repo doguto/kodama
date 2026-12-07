@@ -99,7 +99,7 @@ Condition（`register_condition` で登録した種別）は IR のノードに�
 | `Retry`・`RetryUntilSuccessful` | `Retry` | `attempts` | | |
 | `Timeout`・`Delay` | 同名 | `milliseconds` | | |
 | `If` | `If` | | `else`（条件が偽のときの `Status`。既定 Success） | `condition`：`if` の条件 |
-| `While` | `While` | | `else`（条件が偽のときの `Status`。既定 Failure） | `condition`：`if` の条件 |
+| `While` | `While` | `loop_count`（既定 -1 で無限） | `else`（条件が偽のときの `Status`。既定 Failure） | `condition`：`if` の条件 |
 | `IfElse` | `IfElse` | | | `cases`：`if` の条件 1 つ。`children`：真のとき + 偽のとき |
 | 子を 1 つ持つ登録されたノード | `CustomDecorator` | | | `type`（要素名）・`ports` |
 
@@ -132,7 +132,7 @@ IR を行きがけ順にたどり、`FlatTree`（`FlatNode{kind, end, source}` �
 | `Script` | `Script` | `ScriptNode`（`script::compile_script` の代入の列） |
 | `Constant` | `Constant` | `ConstantNode`（いつも同じ Status） |
 | `Decorator` | `kind` | `If`・`While` は条件の式の木を持つ `IfNode`・`WhileNode`、独自デコレータは登録された種別のインスタンス（`Decorator : Node`）そのもので、作ったあとに子の strand を持たせる。ほかは種類ごとのノード |
-| `Control` | `kind` | `Switch`・`IfElse` は `cases` の式の木を持つ `SwitchNode`・`IfElseNode`。ほかは `SequenceNode`・`ParallelNode` |
+| `Control` | `kind` | `Switch`・`IfElse` は `cases` の式の木を持つ `SwitchNode`・`IfElseNode`。ほかは `SequenceNode`・`FallbackNode`・`ParallelNode` |
 
 - `parameter`・`second_parameter` は `FlatNode::source` の IR から読み、実行時ノードを作るときに渡す。Parallel のしきい値は Analyzer が確定した値
 - `end` は部分木の終わり（最後の子孫の次の位置）

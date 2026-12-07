@@ -168,7 +168,9 @@ int main() {
     check("<If if='true'><S/></If>", "S");
     check("<If if='1 &gt; 2'><S/></If>", "Success");
     check("<If if='!(1 &lt; 2)' else='Failure'><S/></If>", "Failure");
-    check("<While if='2 * 3 == 6'><S/></While>", "S");
+    check("<While if='2 * 3 == 6' loop_count='1'><S/></While>", "S");
+    check("<While if='true' loop_count='2'><S/></While>", "Repeat(S)");
+    check("<While if='true'><S/></While>", "Repeat(S)");
     check("<While if='false'><S/></While>", "Failure");
     check("<While if='false' else='Success'><S/></While>", "Success");
     check("<Sequence><While if='false' else='Success'><S/></While><S/></Sequence>", "S");
@@ -177,7 +179,7 @@ int main() {
     // 条件の中の定数も畳む。Condition の呼び出しは実行時に評価するので残す
     check("<If if='a &gt; 0 &amp;&amp; true'><S/></If>", "If[(a > 0)|Success](S)", ab);
     check("<While if='IsPositive(x: a) &amp;&amp; 1 &lt; 2'><S/></While>", "While[IsPositive(x: a)|Failure](S)", ab);
-    check("<While if='IsPositive(x: -1) || 2 &gt; 1'><S/></While>", "S");
+    check("<While if='IsPositive(x: -1) || 2 &gt; 1' loop_count='1'><S/></While>", "S");
     check("<If if='false &amp;&amp; IsPositive(x: a)' else='Failure'><S/></If>", "Failure", ab);
 
     // 条件を持つノードはまとめない（隣り合っても、Inverter で包んでも）
@@ -353,7 +355,7 @@ int main() {
     const std::string optimized = builder.dump_ir(xml, "T", nullptr, "t.xml");
     CHECK(has(optimized, "a: int = \"1\""));
     CHECK(has(optimized, "Sequence  \"Sequence\"  (t.xml:1:"));
-    CHECK(has(optimized, "    While [IsPositive(x: a)] else=Success"));
+    CHECK(has(optimized, "    While [IsPositive(x: a)] loop_count=-1 else=Success"));
     CHECK(has(optimized, "\n      Action S  \"S\""));
     CHECK(has(optimized, "Script { a += 6 }"));
     CHECK(has(optimized, "then [a > 0]: Action S"));
@@ -364,7 +366,7 @@ int main() {
     builder.set_optimization(false);
     const std::string original = builder.dump_ir(xml, "T", nullptr, "t.xml");
     CHECK(has(original, "      Inverter"));
-    CHECK(has(original, "[IsPositive(x: a) && true] else=Success"));
+    CHECK(has(original, "[IsPositive(x: a) && true] loop_count=-1 else=Success"));
     CHECK(has(original, "Script { a += 2 * 3 }"));
     CHECK(has(original, "else: Action AlwaysFailure"));
   }
