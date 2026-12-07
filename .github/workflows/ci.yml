@@ -9,12 +9,15 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
+        compiler: [gcc, clang]
         sanitize: ["", "address,undefined"]
     steps:
       - uses: actions/checkout@v4
       - name: Configure
         run: |
+          if [ "${{ matrix.compiler }}" = clang ]; then export CC=clang CXX=clang++; else export CC=gcc CXX=g++; fi
           FLAGS=""
           if [ -n "${{ matrix.sanitize }}" ]; then FLAGS="-fsanitize=${{ matrix.sanitize }} -fno-omit-frame-pointer -g"; fi
           cmake -S kodama -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="$FLAGS"
@@ -22,3 +25,34 @@ jobs:
         run: cmake --build build -j
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  # インストールしたパッケージを find_package で使えることを example で確かめる
+  install:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: |
+          cmake -S kodama -B build -DCMAKE_BUILD_TYPE=Release -DKODAMA_BUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/prefix"
+          cmake --build build -j
+          cmake --install build
+      - name: Build example
+        run: |
+          cmake -S example -B build-example -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix"
+          grep -q "kodama_DIR:PATH=$RUNNER_TEMP/prefix" build-example/CMakeCache.txt
+          cmake --build build-example -j
+
+  colcon:
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src/kodama
+      - name: Build and test
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --packages-select kodama --event-handlers console_direct+
+          colcon test --packages-select kodama --event-handlers console_direct+
+          colcon test-result --verbose

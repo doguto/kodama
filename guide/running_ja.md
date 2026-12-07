@@ -1,5 +1,7 @@
 # 実行
 
+[English](running.md) | 日本語
+
 ## tick ループ
 
 ```cpp

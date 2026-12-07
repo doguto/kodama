@@ -1,5 +1,7 @@
 # 定義ファイル
 
+[English](tree_definition.md) | 日本語
+
 ## 構成
 
 ```xml

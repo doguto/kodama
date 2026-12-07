@@ -20,7 +20,7 @@ Details: [bench/README.md](bench/README.md)
 
 ## Requirements
 
-- C++20 (GCC 13 or later)
+- C++20 (GCC 13 or later, Clang 18 or later)
 - CMake 3.16 or later
 - No ROS dependency. Also builds with colcon
 
@@ -160,6 +160,8 @@ Conditions and assignments are written in a small expression language.
 ```
 
 ## Documentation
+
+Usage: [guide/](guide/README.md).
 
 Design and internals: [docs/](docs/README.md).
 

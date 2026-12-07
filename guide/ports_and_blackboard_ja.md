@@ -1,5 +1,7 @@
 # ポートと Blackboard
 
+[English](ports_and_blackboard.md) | 日本語
+
 ノード間の値の受け渡しは Blackboard（キーと値の表）経由. ノードはポートを宣言し、定義ファイルでポートとキーを結ぶ.
 
 ## ポートの宣言

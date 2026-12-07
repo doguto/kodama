@@ -1,5 +1,7 @@
 # 組み込みノード
 
+[English](builtin_nodes.md) | 日本語
+
 登録せずに使えるノード. 数値の属性は整数リテラルのみ.
 
 ## Control
