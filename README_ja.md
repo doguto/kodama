@@ -39,7 +39,7 @@ cmake -S kodama -B build -DKODAMA_BUILD_TESTS=OFF && cmake --build build && cmak
 ```
 
 ```cmake
-find_package(kodama 1.0 REQUIRED)
+find_package(kodama 0.1 REQUIRED)
 target_link_libraries(app PRIVATE kodama::kodama)
 
 # ビルド時に定義ファイルを検査. 誤りがあれば app のビルドが失敗

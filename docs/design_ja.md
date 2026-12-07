@@ -166,7 +166,6 @@ flowchart LR
 - `WhileDoElse`
 - Pre/Post 条件の属性（`_skipIf` など）. `If`・`While` で代用
 - 制御ノードのパラメータ（`milliseconds` など）は整数リテラルのみ
-- 複数の定義ファイルの `TreeBuilder` からの読み込み
 - ROS 2 連携（`kodama_ros`）
 - 可視化
 

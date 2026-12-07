@@ -166,7 +166,6 @@ See [`bench/README.md`](../bench/README.md).
 - `WhileDoElse`
 - Pre/post condition attributes (`_skipIf`, etc.). Use `If` / `While` instead
 - Control node parameters (`milliseconds`, etc.) accept integer literals only
-- Loading multiple definition files through `TreeBuilder`
 - ROS 2 integration (`kodama_ros`)
 - Visualization
 
