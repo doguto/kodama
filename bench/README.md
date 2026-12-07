@@ -1,139 +1,161 @@
 # ベンチマーク
 
-kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの中で同じツリーを使って比べた結果。数値は 1 tick あたりの時間（`bench/results/latest.csv`）。WSL2（Intel Core i7-13700H、GCC 15.2）で計測している。WSL の VM（`vmmemWSL`）を P コア5個（各物理コアのスレッド1つずつ）に固定し、WSL の中でも `taskset` で 1 vCPU に固定したうえで、10回実行した中央値。10回の四分位範囲は、ケースの中央値で 3%、大きいものでも 10%（`delivery`・`robot` の p99 以上を除く）。
+Kodama と BehaviorTree.CPP 4.11.1 の比較ベンチマーク
 
-木の幅・深さ N を変えるケース（`traverse` の `Wide`・`Deep`、`resume` の `Deep`）は、N を横軸にした両対数の線グラフにしている。線の傾きが N に対する伸び方（傾き1なら N に比例、水平なら一定）を、2本の線の縦の間隔が速度比を表す。ほかは棒グラフで、ケースごとに縦軸を分けている。差の大きさは、棒の高さではなく、上の「× faster」と数値で比べてほしい。
+同一バイナリ内で同じ動作のツリーを両エンジンで実行し、1 tick あたりの時間を比較. 葉の処理は最小限とし、エンジン自体のコストを計測. 数値は [`results/latest.csv`](results/latest.csv).
 
-ベンチマークは2種類ある。
+## 計測環境
 
-- **特定の操作**（`trees/*/operations/`）: 操作を1つに絞った小さなツリーで、1 tick の時間を比べる
-- **ツリー全体**（`trees/*/scenarios/`）: ロボットのツリーを20万 tick 回し、tick 時間の分布を比べる
+OS: Windows 11 Pro 22H2 22621.2215、WSL2 Ubuntu 22.04.3 LTS
+CPU: Intel Core i7-13700H（Pコア6、Eコア8、12コア20スレッド）
+コンパイラ: GCC 15.2（Release）
 
-どちらも葉の処理は軽くして、エンジン側のコストを測る。
+CPU を固定し 10回実行した中での中央値.
 
-kodama は構築時に木を最適化する（[`docs/optimization.md`](../docs/optimization.md)）。`results/` の結果は最適化なしで計測した値。最適化すると、子が1つの `Sequence` を入れ子にしただけの `traverse.xml` の `Wide1`・`Deep<N>`、`resume.xml` の `Deep<N>` は葉1個（`Deep` は先端の葉）になる。ほかのツリーは書き換える所がなく、結果は変わらない。エンジンの素の走査コストを比べたいときは、`src/engines/kodama/tree.cpp` で `set_optimization(false)` にする。
+## 計測ケース
 
-## ツリー全体
+| 種類 | ツリー | 計測対象 |
+| --- | --- | --- |
+| [単一処理系](#単一処理系) | `trees/*/operations/` | 操作を1つに絞った小さなツリーの 1 tick 時間 |
+| [シナリオ系](#シナリオ系) | `trees/*/scenarios/` | ロボットのツリーを20万 tick 実行した際の tick 時間分布 |
 
-### 配達ロボット（`scenarios/delivery.xml`）
+### 単一処理系
 
-[`example/trees/delivery.xml`](../example/trees/delivery.xml) と同じ形の、普通のツリー。コンベアで荷物を拾って棚へ運び、電池が減ったら途中でも充電に割り込む。SubTree（引数のリマップ）・`Timeout`・`Retry`・`Script`・出力ポートを使い、毎 tick 確かめる条件は電池の1つだけ。kodama の `While` は BT.CPP では `ReactiveSequence` + `Inverter`、`If` は `_skipIf` で書いている。
+#### ツリーをたどる
 
-- 移動は `MoveTo` が `ticks` tick かけて終わる（コンベアと棚へ40 tick、充電場所へ30 tick）
-- センサ（10 tick に1回）：電池は1減る（充電中は3増える）。荷物は120 tick に1個コンベアに届き、つかむと消える
-- `Grasp` は1回おきに失敗し、`Retry` でつかみ直す
-- 電池が30を下回ると作業を中断して充電に向かい、90まで充電する。荷物を持ったまま中断したときは、拾い直さずに運ぶ
+`operations/traverse.xml`
 
-![delivery](results/charts/delivery.svg)
-
-kodama は 1 tick に Action を1つしか進めないので、Action が切り替わるたびに BT.CPP より 1 tick 遅れる。そのため、20万 tick の間の配達数は BT.CPP が 1191 個、kodama が 1363 個と一致しない（充電サイクルの長さがずれ、荷物の届く時刻との位置関係が変わる）。1 tick の仕事量はそろっていないが、配達1個あたりの時間（平均の tick 時間 × 20万 ÷ 配達数）で比べても、BT.CPP 175 μs、kodama 4.0 μs で 43倍になり、1 tick あたりの比較と変わらない。
-
-### 条件30個の Reactive なツリー（`scenarios/robot.xml`）
-
-BT.CPP の苦手な所（毎 tick 評価する条件ノードの多さ）に寄せたストレステスト。BT.CPP は66ノード（Reactive の条件30個、30ステップの作業、待機）、kodama は同じ動きを `While` と式の中の条件で書いた38ノードの木を、20万 tick 回したときの tick 時間のパーセンタイル。1 tick のコストのほとんどが条件20個の評価なので、[条件の評価](#条件の評価operationsguardxml) の `Reactive<N>` に近い結果になる。
-
-- 作業の各ステップは10 tick で終わり、30ステップ終えると最初からやり直す
-- センサ値（`c*`）が10 tick に1回変わる
-- 1000 tick に1回、緊急停止（`e*`）が50 tick の間立ち、作業を中断する。解除されると作業は最初からやり直す
-
-![robot](results/charts/robot.svg)
-
-## 特定の操作
-
-### ツリーをたどる（`operations/traverse.xml`）
-
-| id | 中身 |
+| id | 内容 |
 | --- | --- |
-| `Leaf` | 葉1個だけ |
-| `Wide<N>` | Sequence の下に Noop を N 個。kodama は 1 tick にアクションを1つしか tick しないので、1 tick で進むのは Noop 1個（BT.CPP は N 個すべて）。1 tick の時間は同じ仕事量の比較にならない |
-| `Deep<N>` | Sequence を N 段入れ子にし、先端が Noop |
+| `Leaf` | 葉1個のみ |
+| `Wide<N>` | Sequence 下に Noop を N 個. kodama は 1 tick に Action を1つしか tick しないため、1 tick で進むのは Noop 1個（BT.CPP は N 個すべて）. 同一仕事量の比較ではない |
+| `Deep<N>` | Sequence を N 段入れ子にし、先端に Noop. kodama では最適化により葉1個に |
 
 ![traverse](results/charts/traverse.svg)
 ![traverse wide](results/charts/traverse_wide.svg)
 ![traverse deep](results/charts/traverse_deep.svg)
 
-### Running からの再開（`operations/resume.xml`）
+#### Running からの再開
 
-| id | 中身 |
+`operations/resume.xml`
+
+| id | 内容 |
 | --- | --- |
 | `Deep<N>` | Sequence を N 段入れ子にし、先端の葉が Running を返し続ける |
 
-kodama は実行中の経路の先端から再開するので、深さに関係なく一定になる。
+kodama は実行中経路の先端から再開するため、深さによらず一定.
 
 ![resume deep](results/charts/resume_deep.svg)
 
-### 条件の評価（`operations/guard.xml`）
+#### 条件の評価
 
-N 個の条件のあとに Running のアクションを置く。kodama では条件を木の葉にせず、`If`・`While` の式の中で `IsPositive(x: x) && ...` と呼ぶ。
+`operations/guard.xml`
+
+N 個の条件の後に Running の Action を配置. kodama では条件を葉にせず、`If`・`While` の式中で `IsPositive(x: x) && ...` と呼ぶ.
 
 | id | BT.CPP | kodama |
 | --- | --- | --- |
-| `Sequence<N>` | Sequence（入るときだけ評価） | `If` |
-| `ReactivePure<N>` | ReactiveSequence、純粋な条件（入力に変化なし） | `While`（毎 tick 評価する。kodama に純粋な条件の区別はない） |
+| `Sequence<N>` | Sequence（入るときのみ評価） | `If` |
+| `ReactivePure<N>` | ReactiveSequence、純粋な条件（入力変化なし） | `While`（毎 tick 評価. kodama に純粋な条件の区別はない） |
 | `ReactiveImpure<N>` | ReactiveSequence、純粋でない条件（毎 tick 評価が必要） | `While`（`ReactivePure<N>` と同じ木） |
 
 ![guard sequence](results/charts/guard_sequence.svg)
 ![guard reactive pure](results/charts/guard_reactive_pure.svg)
 ![guard reactive impure](results/charts/guard_reactive_impure.svg)
 
-### ポートの読み書き（`operations/port.xml`）
+#### ポートの読み書き
 
-| id | 中身 |
+`operations/port.xml`
+
+| id | 内容 |
 | --- | --- |
-| `ReadBlackboard` | ブラックボードのキー（`{k}`）から読む |
-| `ReadLiteral` | リテラルから読む |
-| `Write` | 出力ポートに書く |
+| `ReadBlackboard` | ブラックボードのキー（`{k}`）から読み込み |
+| `ReadLiteral` | リテラルから読み込み |
+| `Write` | 出力ポートへ書き込み |
 
 ![port](results/charts/port.svg)
 
-### 葉の開始・終了と中断（`operations/lifecycle.xml`）
+#### 葉の開始・終了と中断
 
-| id | 中身 |
+`operations/lifecycle.xml`
+
+| id | 内容 |
 | --- | --- |
-| `StartAndSucceed` | 毎 tick 葉に入り、1 tick で Success になる |
-| `Halt` | 条件が1 tick おきに偽になり、Running の作業がそのたびに中断される（BT.CPP は ReactiveSequence、kodama は `While`） |
+| `StartAndSucceed` | 毎 tick 葉に入り、1 tick で Success |
+| `Halt` | 条件が1 tick おきに偽となり、Running の作業を毎回中断（BT.CPP は ReactiveSequence、kodama は `While`） |
 
 ![lifecycle](results/charts/lifecycle.svg)
 
-### デコレータ（`operations/decorator.xml`）
+#### デコレータ
 
-| id | 中身 |
+`operations/decorator.xml`
+
+| id | 内容 |
 | --- | --- |
 | `TimeoutNoop` | Noop を Timeout で包む |
 
 ![decorator](results/charts/decorator.svg)
 
+### シナリオ系
+
+#### 配達ロボット
+
+`scenarios/delivery.xml`
+
+[`example/trees/delivery.xml`](../example/trees/delivery.xml) と同じ構成のツリー. コンベアで荷物を拾って棚へ運搬し、電池が減ると作業を中断して充電. SubTree（引数リマップ）・`Timeout`・`Retry`・`Script`・出力ポートを使用し、毎 tick 確認する条件は電池のみ. kodama の `While` は BT.CPP では `ReactiveSequence` + `Inverter`、`If` は `_skipIf` で記述.
+
+- `MoveTo` は `ticks` tick で完了（コンベア・棚へ40 tick、充電場所へ30 tick）
+- センサ更新は10 tick 毎. 電池は1減少（充電中は3増加）. 荷物は120 tick 毎にコンベアに到着し、掴むと消える
+- `Grasp` は1回おきに失敗し、`Retry` で再試行
+- 電池が30未満で作業を中断し、90まで充電. 荷物を保持したまま中断した場合は拾い直さず運搬
+
+![delivery](results/charts/delivery.svg)
+
+kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に BT.CPP より 1 tick 遅れる. そのため20万 tick 中の配達数は BT.CPP 1191 個、kodama 1363 個で一致しない（充電サイクルがずれ、荷物の到着時刻との関係が変わる）. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）でも BT.CPP 175 μs、kodama 4.0 μs で 43倍となり、1 tick あたりの比較と同等.
+
+#### 条件30個の Reactive なツリー
+
+`scenarios/robot.xml`
+
+BT.CPP の苦手な所（毎 tick 評価する条件ノードが多い）に寄せたストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半が条件20個の評価のため、[条件の評価](#条件の評価) の `Reactive<N>` に近い結果.
+
+- 作業の各ステップは10 tick で完了し、30ステップ後に最初から再開
+- センサ値（`c*`）は10 tick 毎に変化
+- 1000 tick 毎に緊急停止（`e*`）が50 tick 間立ち、作業を中断. 解除後は最初からやり直し
+
+![robot](results/charts/robot.svg)
+
 ## ツリーの定義
 
-kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動きをする。kodama は条件を `If`・`While` の式の中で呼ぶので、条件を使うツリー（`guard`・`lifecycle` の `Halt`・`robot`）は構造が違う。BT.CPP の XML には変数の宣言がないので、初期値は kodama 側の `<Variable>` を読んで BT.CPP のブラックボードに入れる。
+kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`guard`・`lifecycle` の `Halt`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定.
 
-CSV の `group` はファイル名、`label` はツリーの id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）。グラフは、サイズのあるケースが `charts/<group>_<label>.svg`、サイズのないケースが `charts/<group>.svg` にまとまる。
+CSV の `group` はファイル名、`label` はツリー id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）. グラフはサイズのあるケースが `charts/<group>_<label>.svg`、ないケースが `charts/<group>.svg`.
 
-葉ノードは両エンジンに同じ名前で登録してある（1ファイル1ノードで `src/engines/*/nodes/`）。kodama では、条件（`Alternate`・`IsPositive`・`IsBatteryLow`）は `Condition` として登録する。
+葉ノードは両エンジンに同名で登録（1ファイル1ノード、`src/engines/*/nodes/`）. kodama では条件（`Alternate`・`IsPositive`・`IsBatteryLow`）を `Condition` として登録.
 
-| ノード | 動き |
+| ノード | 動作 |
 | --- | --- |
-| `Noop` | 毎回 Success |
-| `Running` | 毎回 Running |
-| `Counter` | 入ってから `limit` 回目の tick で Success、それまでは Running |
-| `Alternate` | Success と Failure を交互に返す（kodama では評価のたびに真と偽を交互に返す条件） |
-| `IsPositive` | 入力 `x` > 0 なら Success（kodama では真になる条件） |
-| `IsPositiveImpure` | BT.CPP のみ。`IsPositive` と同じ |
+| `Noop` | 常に Success |
+| `Running` | 常に Running |
+| `Counter` | 入ってから `limit` 回目の tick で Success、それまで Running |
+| `Alternate` | Success と Failure を交互に返す（kodama では評価毎に真偽が交互の条件） |
+| `IsPositive` | 入力 `x` > 0 で Success（kodama では真） |
+| `IsPositiveImpure` | BT.CPP のみ. `IsPositive` と同じ |
 | `ReadInteger` | 入力 `in` を読んで Success |
-| `WriteInteger` | 出力 `out` に毎回違う値を書いて Success |
-| `IsBatteryLow` | 入力 `battery` < `threshold` なら Success（kodama では真になる条件） |
-| `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまでは Running |
-| `WaitForItem` | 入力 `visible` > 0 なら Success、それまでは Running |
-| `Grasp` | 1回おきに Failure。成功したら出力 `holding` に 1 を書く |
-| `Charge` | 入力 `battery` が `target` になるまで Running で、出力 `charging` に 1 を書く。終わったときと halt で 0 |
+| `WriteInteger` | 出力 `out` に毎回異なる値を書いて Success |
+| `IsBatteryLow` | 入力 `battery` < `threshold` で Success（kodama では真） |
+| `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまで Running |
+| `WaitForItem` | 入力 `visible` > 0 で Success、それまで Running |
+| `Grasp` | 1回おきに Failure. 成功時は出力 `holding` に 1 |
+| `Charge` | 入力 `battery` が `target` に達するまで Running、出力 `charging` に 1. 終了時と halt で 0 |
 
 ## 計測とグラフの作り直し
 
-`results/latest.csv` は、次の状態で `bench_compare` を10回走らせ、ケースごとに各列の中央値を取ったもの（`speedup` は中央値どうしの比）。
+`behaviortree_cpp` が必要. `results/latest.csv` は以下の状態で `bench_compare` を10回実行し、ケース毎に各列の中央値を取ったもの（`speedup` は中央値同士の比）.
 
-- Windows 側：WSL を起動したまま、管理者権限で `(Get-Process vmmemWSL).ProcessorAffinity = [IntPtr]0x554` を実行し、VM を P コア（LP2/4/6/8/10）に固定する。`wsl --shutdown` で元に戻る
-- WSL 側：`taskset -c 2` で 1 vCPU に固定する
-- ほかに重い処理を動かさない
+- Windows 側: WSL 起動中に管理者権限で `(Get-Process vmmemWSL).ProcessorAffinity = [IntPtr]0x554` を実行し、VM を P コア（LP2/4/6/8/10）に固定. `wsl --shutdown` で解除
+- WSL 側: `taskset -c 2` で 1 vCPU に固定
+- 他の重い処理は動かさない
 
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
@@ -141,4 +163,4 @@ taskset -c 2 ./build-bench/bench_compare > bench/results/latest.csv
 python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg（トップの README 用）と charts/（このページ用）
 ```
 
-`results/2026-12-02_engine_comparison.csv` は、kodama の実行方式を決めるときに4方式（再帰 / SuperNode / ストランド / 混合）を比べた記録。詳しくは [`docs/design.md`](../docs/design.md) の「実行方式の比較」を参照。
+`results/2026-12-02_engine_comparison.csv` は kodama の実行方式（再帰 / SuperNode / ストランド / 混合）選定時の比較記録. 詳細は [`docs/design.md`](../docs/design.md) の「実行方式の比較」.
