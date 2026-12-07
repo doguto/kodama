@@ -64,6 +64,7 @@ add_library(kodama
   src/builtin/if_node.cpp
   src/builtin/inverter_node.cpp
   src/builtin/keep_running_until_failure_node.cpp
+  src/builtin/parallel_all_node.cpp
   src/builtin/parallel_node.cpp
   src/builtin/repeat_node.cpp
   src/builtin/retry_node.cpp

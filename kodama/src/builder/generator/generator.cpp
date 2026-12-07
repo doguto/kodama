@@ -18,6 +18,7 @@
 #include "builtin/if_node.hpp"
 #include "builtin/inverter_node.hpp"
 #include "builtin/keep_running_until_failure_node.hpp"
+#include "builtin/parallel_all_node.hpp"
 #include "builtin/parallel_node.hpp"
 #include "builtin/repeat_node.hpp"
 #include "builtin/retry_node.hpp"
@@ -176,8 +177,11 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         break;
 
       case Kind::Parallel:
+        created = place<builtin::ParallelNode>(node_memory, *out, children, control->parameter, control->second_parameter);
+        break;
+
       case Kind::ParallelAll:
-        created = place<builtin::ParallelNode>(node_memory, *out, node.kind == Kind::ParallelAll, children, control->parameter, control->second_parameter);
+        created = place<builtin::ParallelAllNode>(node_memory, *out, children, control->second_parameter);
         break;
 
       case Kind::Inverter: created = place<builtin::InverterNode>(node_memory, first); break;
