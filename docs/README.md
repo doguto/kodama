@@ -7,4 +7,4 @@
 | [optimization.md](optimization.md) | 構築時の最適化 |
 | [coding_style.md](coding_style.md) | コーディング規約 |
 
-ベンチマークは [`bench/README.md`](../bench/README.md)、使用例は [`example/`](../example/README.md).
+ベンチマークは [`bench/README.md`](../bench/README.md)、使用例は [`example/`](../example/).

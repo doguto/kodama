@@ -16,6 +16,12 @@ BehaviorTree.CPP に対して **約50倍** の tick 性能.
 - 初期化時の最適化による高速化
 
 
+## 要件
+
+- C++20（GCC 13 以降）
+- CMake 3.16 以降
+- ROS 非依存. colcon でのビルドにも対応
+
 ## ビルド
 
 ```bash
@@ -24,6 +30,20 @@ cmake -S kodama -B build && cmake --build build && ctest --test-dir build
 
 # colcon（ROS 2 Jazzy ワークスペース内）
 colcon build --packages-select kodama
+```
+
+## プロジェクトへの組み込み
+
+```bash
+cmake -S kodama -B build -DKODAMA_BUILD_TESTS=OFF && cmake --build build && cmake --install build
+```
+
+```cmake
+find_package(kodama 1.0 REQUIRED)
+target_link_libraries(app PRIVATE kodama::kodama)
+
+# ビルド時に定義ファイルを検査. 誤りがあれば app のビルドが失敗
+kodama_check_trees(app FILES trees.xml)
 ```
 
 ## ベンチマーク
@@ -77,7 +97,7 @@ int main() {
 }
 ```
 
-具体例は [example/](example/README.md).
+具体例は [example/](example/).
 
 ### ツリー定義ファイル
 
@@ -126,3 +146,11 @@ tree = std::move(next);  // Blackboard は同じものを渡したので引き�
   </Tree>
 </Kodama>
 ```
+
+## ドキュメント
+
+設計と内部構造は [docs/](docs/README.md).
+
+## ライセンス
+
+[MIT](LICENSE)
