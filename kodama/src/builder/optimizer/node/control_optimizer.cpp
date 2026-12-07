@@ -67,6 +67,23 @@ void remove_constants(Kind kind, Children& children) {
   }
 }
 
+void merge_scripts(Children& children) {
+  Children merged;
+  for (auto& child : children) {
+    auto* script = ir::as<ir::Script>(*child);
+    auto* previous = merged.empty() ? nullptr : ir::as<ir::Script>(*merged.back());
+    if (!script || !previous) {
+      merged.push_back(std::move(child));
+      continue;
+    }
+
+    previous->statements.insert(previous->statements.end(), std::make_move_iterator(script->statements.begin()),
+                                std::make_move_iterator(script->statements.end()));
+  }
+
+  children = std::move(merged);
+}
+
 bool returns_only_child(const ir::Control& control) {
   if (control.children.size() != 1) return false;
   if (is_sequential(control.kind)) return true;
@@ -82,6 +99,7 @@ std::unique_ptr<ir::Node> ControlOptimizer::optimize(std::unique_ptr<ir::Control
   if (is_sequential(node->kind)) {
     flatten_same_kind(node->kind, node->children);
     remove_constants(node->kind, node->children);
+    if (node->kind != Kind::Fallback) merge_scripts(node->children);
 
     if (node->children.empty()) return replace_with_constant_node(continue_status_of(node->kind), *node);
   }

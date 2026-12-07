@@ -95,7 +95,8 @@ class NodeOptimizer {
 | | `Inverter(Success)` → `Failure`、`ForceSuccess(Failure)` → `Success` など | 定数は副作用がなく Running を返さない |
 | `ControlOptimizer` | 1. `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback` の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が変わらない |
 | | 2. `Sequence` 系・`Fallback` から続行の定数を消し、止める定数より後ろを消す。子がなくなれば続行の定数 | 続行の定数は何もしない子で、止める定数より後ろの子には届かない |
-| | 3. 子が1つの `Sequence` 系・`Fallback` → 子。`Parallel` / `ParallelAll` も、子が1つならしきい値は成功・失敗とも 1（構築時に検査する）なので外せる | 子の結果をそのまま返す |
+| | 3. `Sequence` 系の中で隣り合う `<Script>` を1つにまとめる。`Sequence(Script a, Script b, x)` → `Sequence(Script a; b, x)`。`Fallback` ではまとめない | Script は Action の枠を使わずいつも Success を返すので、同じ tick のうちに続けて実行され、間に check も halt も入らない |
+| | 4. 子が1つの `Sequence` 系・`Fallback` → 子。`Parallel` / `ParallelAll` も、子が1つならしきい値は成功・失敗とも 1（構築時に検査する）なので外せる | 子の結果をそのまま返す |
 | `SlotLayoutOptimizer` | `Blackboard` にまだないキーを、アラインメントの大きい型から1つの領域に並べる | Generator が確保する場所が変わるだけ |
 
 例：SubTree の引数で動作を切り替えるツリー（`test/test_optimizer.cpp` の「いくつもの書き換えが重なる例」）
