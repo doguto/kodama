@@ -15,7 +15,7 @@ NodeResult ParallelNode::tick(Context&) {
   for (size_t child_index = 0; child_index < strands_.size(); child_index++) {
     Status& result = results_[child_index];
     // しきい値で打ち切られて届かなかった子は積まない
-    if (result == Status::Idle) strands_[child_index].set_root_node(children_[child_index]);
+    if (result == Status::Idle) strands_[child_index].start(children_[child_index]);
     if (result == Status::Idle || result == Status::Running) result = strands_[child_index].tick();
 
     if (result == Status::Success) successes++;

@@ -20,8 +20,7 @@ struct NodeResult {
 // strand に積まれて実行されるもの。Action・Decorator・組み込みの制御ノードの基底
 class Node : public Component {
  public:
-  // 積んだ直後と、先端として再開するときに呼ばれる。need_check なら strand に載っている間、毎 tick の検査でも呼ばれ、
-  // そのときは stay() が「通過」
+  // 積んだ直後と、先端として再開するときに呼ばれる
   virtual NodeResult tick(Context& context) = 0;
 
   // 積んだ子が終わったときに呼ばれる
@@ -30,6 +29,7 @@ class Node : public Component {
   // 終わる前に strand から外されるときに呼ばれる。入る前の状態に戻す
   virtual void halt() {}
 
+  // CheckpointNode だけが立てる
   bool need_check = false;
 
   // tick() するとこの tick の Action の枠を使う（Action・Parallel・Decorator）

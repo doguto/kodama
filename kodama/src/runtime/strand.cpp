@@ -1,6 +1,6 @@
 #include "kodama/detail/runtime/strand.hpp"
 
-#include "kodama/detail/runtime/node.hpp"
+#include "kodama/detail/runtime/checkpoint_node.hpp"
 #include "kodama/tree.hpp"
 
 namespace kodama {
@@ -13,33 +13,45 @@ Strand::Strand(Tree& tree) : tree_(tree) {
   checkpoints_.reserve(tree.max_depth_);
 }
 
-void Strand::set_root_node(const uint32_t root) { push(root); }
+void Strand::start(const uint32_t root) { pending_root_ = root; }
 
-void Strand::halt() { truncate(0); }
+void Strand::halt() {
+  pending_root_ = no_child;
+  truncate(0);
+}
 
-bool Strand::is_running() const { return !path_.empty(); }
+bool Strand::is_running() const { return !path_.empty() || pending_root_ != no_child; }
 
 Status Strand::tick() {
   NodeResult result{};
   bool is_action_ticked = false;
-  bool interrupted = false;
 
-  // Stack 上の Checkpoint を tick() し、前提条件を確認する
-  const size_t checkpoints_size = checkpoints_.size();
-  for (size_t checkpoint_index = 0; checkpoint_index < checkpoints_size; checkpoint_index++) {
-    const uint32_t position = checkpoints_[checkpoint_index];
-    result = tree_.nodes_[path_[position]]->tick(tree_.context_);
-    if (result.status == Status::Running && result.next_child == no_child) continue;
+  if (pending_root_ != no_child) {
+    // 根も子と同じく、下のループで積んですぐ tick() して入る
+    result = {Status::Running, pending_root_};
+    pending_root_ = no_child;
+  } else {
+    bool interrupted = false;
 
-    truncate(position + 1);
-    interrupted = true;
-    break;
-  }
+    // Stack 上の Checkpoint を根に近い順に check() し、前提条件を確認する
+    const size_t checkpoints_size = checkpoints_.size();
+    for (size_t checkpoint_index = 0; checkpoint_index < checkpoints_size; checkpoint_index++) {
+      const uint32_t position = checkpoints_[checkpoint_index];
+      // need_check を立てるのは CheckpointNode だけ
+      const Status status = static_cast<CheckpointNode&>(*tree_.nodes_[path_[position]]).check(tree_.context_);
+      if (status == Status::Running) continue;
 
-  if (!interrupted) {
-    Node& head_node = *tree_.nodes_[path_.back()];
-    is_action_ticked = head_node.used_action;
-    result = head_node.tick(tree_.context_);
+      truncate(position + 1);
+      result = {status};
+      interrupted = true;
+      break;
+    }
+
+    if (!interrupted) {
+      Node& head_node = *tree_.nodes_[path_.back()];
+      is_action_ticked = head_node.used_action;
+      result = head_node.tick(tree_.context_);
+    }
   }
 
   for (;;) {

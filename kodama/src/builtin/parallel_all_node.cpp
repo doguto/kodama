@@ -16,7 +16,7 @@ NodeResult ParallelAllNode::tick(Context&) {
   const size_t strands_size = strands_.size();
   for (size_t child_index = 0; child_index < strands_size; child_index++) {
     Status& result = results_[child_index];
-    if (result == Status::Idle) strands_[child_index].set_root_node(children_[child_index]);
+    if (result == Status::Idle) strands_[child_index].start(children_[child_index]);
     if (result == Status::Idle || result == Status::Running) result = strands_[child_index].tick();
 
     if (result == Status::Success || result == Status::Failure) finished++;

@@ -15,7 +15,7 @@ Tree::Tree(const size_t node_count, const uint32_t max_depth, std::shared_ptr<Bl
       max_depth_(max_depth),
       main_(*this) {}
 
-void Tree::initialize() { main_.set_root_node(0); }
+void Tree::initialize() { main_.start(0); }
 
 void Tree::halt() { main_.halt(); }
 

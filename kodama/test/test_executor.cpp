@@ -303,6 +303,64 @@ int main() {
     CHECK(fixture.scripts[0]->ticks == 0);
   }
 
+  // 根の Timeout: 入る前に検査されず、やり直すと新しい期限で入る
+  {
+    Fixture fixture;
+    auto tree = fixture.build("<Timeout milliseconds='10'><S/></Timeout>");
+    static Clock::time_point virtual_time = Clock::time_point{} + std::chrono::seconds(1);
+    tree->set_clock([](void*) { return virtual_time; }, nullptr);
+    Script& action = *fixture.scripts[0];
+    action.behavior = [] { return Status::Running; };
+
+    CHECK(tree->tick() == Status::Running && action.ticks == 1);
+    virtual_time += std::chrono::milliseconds(10);
+    CHECK(tree->tick() == Status::Failure && action.halts == 1);
+
+    tree->initialize();
+    CHECK(tree->tick() == Status::Running && action.ticks == 2);
+    virtual_time += std::chrono::milliseconds(9);
+    CHECK(tree->tick() == Status::Running && action.ticks == 3);
+    virtual_time += std::chrono::milliseconds(1);
+    CHECK(tree->tick() == Status::Failure && action.halts == 2);
+  }
+
+  // Parallel の子の根が While・Timeout でも、最初の tick に入る。While の条件はその tick に1回だけ評価する
+  {
+    Fixture fixture;
+    auto blackboard = std::make_shared<Blackboard>();
+    blackboard->set("x", 1);
+    auto tree = fixture.build(
+        "<Parallel><While if='IsPositive(x: x)'><S/></While><Timeout milliseconds='10'><S/></Timeout></Parallel>", blackboard);
+    static Clock::time_point virtual_time = Clock::time_point{} + std::chrono::seconds(1);
+    tree->set_clock([](void*) { return virtual_time; }, nullptr);
+    fixture.scripts[0]->behavior = [] { return Status::Running; };
+    fixture.scripts[1]->behavior = [] { return Status::Running; };
+
+    CHECK(tree->tick() == Status::Running);
+    CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 1);
+    CHECK(fixture.conditions[0]->evaluations == 1);
+
+    CHECK(tree->tick() == Status::Running);
+    CHECK(fixture.conditions[0]->evaluations == 2);
+
+    virtual_time += std::chrono::milliseconds(10);
+    tree->tick();
+    CHECK(fixture.scripts[1]->halts == 1 && fixture.scripts[1]->ticks == 2);
+  }
+
+  // start() した strand は最初の tick の前でも実行中。tick の前に halt() すれば何も始めない
+  {
+    Fixture fixture;
+    auto tree = fixture.build("<S/>");
+    Strand strand(*tree);
+    strand.start(0);
+    CHECK(strand.is_running() && strand.path().empty());
+
+    strand.halt();
+    CHECK(!strand.is_running());
+    CHECK(fixture.scripts[0]->starts == 0 && fixture.scripts[0]->halts == 0);
+  }
+
   // 実行中パスは途中のノードも含む
   {
     Fixture fixture;
