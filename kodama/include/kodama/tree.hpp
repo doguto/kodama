@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "kodama/blackboard/blackboard.hpp"
-#include "kodama/node/context.hpp"
+#include "kodama/component/context.hpp"
 #include "kodama/detail/runtime/inbox.hpp"
-#include "kodama/node/node.hpp"
+#include "kodama/detail/runtime/node.hpp"
 #include "kodama/detail/runtime/strand.hpp"
 #include "kodama/detail/runtime/waker.hpp"
 #include "kodama/detail/tree/definition.hpp"

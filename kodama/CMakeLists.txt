@@ -56,12 +56,12 @@ add_library(kodama
   src/builder/type_name.cpp
   src/core/location.cpp
   src/helper/node_kind_helper.cpp
-  src/node/action.cpp
+  src/runtime/action.cpp
   src/node/builtin.cpp
-  src/node/component.cpp
-  src/node/context.cpp
-  src/node/decorator.cpp
-  src/node/node.cpp
+  src/component/component.cpp
+  src/component/context.cpp
+  src/runtime/decorator.cpp
+  src/runtime/node.cpp
   src/runtime/inbox.cpp
   src/runtime/node/builtin/constant_node.cpp
   src/runtime/node/builtin/delay_node.cpp

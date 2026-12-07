@@ -2,7 +2,7 @@
 #include <chrono>
 #include <cstdint>
 
-#include "kodama/node/node.hpp"
+#include "kodama/detail/runtime/node.hpp"
 
 namespace kodama::runtime {
 

@@ -2,7 +2,7 @@
 
 #include <new>
 
-#include "node/port_declaration_scope.hpp"
+#include "component/port_declaration_scope.hpp"
 
 namespace kodama {
 

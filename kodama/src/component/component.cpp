@@ -1,6 +1,6 @@
-#include "kodama/node/component.hpp"
+#include "kodama/component/component.hpp"
 
-#include "node/port_declaration_scope.hpp"
+#include "component/port_declaration_scope.hpp"
 
 namespace kodama {
 

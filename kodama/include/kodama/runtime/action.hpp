@@ -1,7 +1,7 @@
 #pragma once
 #include "kodama/core/status.hpp"
-#include "kodama/node/context.hpp"
-#include "kodama/node/node.hpp"
+#include "kodama/component/context.hpp"
+#include "kodama/detail/runtime/node.hpp"
 
 namespace kodama {
 

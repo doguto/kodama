@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "kodama/blackboard/slot.hpp"
-#include "kodama/node/component.hpp"
+#include "kodama/component/component.hpp"
 
 namespace kodama {
 

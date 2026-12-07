@@ -1,4 +1,4 @@
-#include "kodama/node/context.hpp"
+#include "kodama/component/context.hpp"
 
 namespace kodama {
 

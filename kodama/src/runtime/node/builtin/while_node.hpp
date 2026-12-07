@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <memory>
 
-#include "kodama/node/node.hpp"
+#include "kodama/detail/runtime/node.hpp"
 #include "script/compiler.hpp"
 
 namespace kodama::runtime {

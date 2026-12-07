@@ -3,8 +3,8 @@
 #include <memory>
 
 #include "kodama/core/status.hpp"
-#include "kodama/node/component.hpp"
-#include "kodama/node/context.hpp"
+#include "kodama/component/component.hpp"
+#include "kodama/component/context.hpp"
 
 namespace kodama {
 

@@ -5,10 +5,10 @@
 #include <utility>
 
 #include "builder/generator/layout.hpp"
-#include "kodama/node/action.hpp"
-#include "kodama/node/condition.hpp"
-#include "kodama/node/decorator.hpp"
-#include "node/port_declaration_scope.hpp"
+#include "kodama/runtime/action.hpp"
+#include "kodama/component/condition.hpp"
+#include "kodama/runtime/decorator.hpp"
+#include "component/port_declaration_scope.hpp"
 #include "runtime/node/builtin/constant_node.hpp"
 #include "runtime/node/builtin/delay_node.hpp"
 #include "runtime/node/builtin/if_else_node.hpp"

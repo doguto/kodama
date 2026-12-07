@@ -2,8 +2,8 @@
 
 #include <chrono>
 
-#include "kodama/blackboard/port.hpp"
-#include "kodama/node/action.hpp"
+#include "kodama/component/port.hpp"
+#include "kodama/runtime/action.hpp"
 
 namespace kodama {
 

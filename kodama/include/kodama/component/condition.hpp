@@ -1,6 +1,6 @@
 #pragma once
-#include "kodama/node/context.hpp"
-#include "kodama/node/component.hpp"
+#include "kodama/component/context.hpp"
+#include "kodama/component/component.hpp"
 
 namespace kodama {
 

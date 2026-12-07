@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "kodama/blackboard/slot.hpp"
-#include "kodama/node/component.hpp"
+#include "kodama/component/component.hpp"
 #include "kodama/tree_builder.hpp"
 
 namespace kodama {

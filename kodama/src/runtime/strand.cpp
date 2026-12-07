@@ -1,6 +1,6 @@
 #include "kodama/detail/runtime/strand.hpp"
 
-#include "kodama/node/node.hpp"
+#include "kodama/detail/runtime/node.hpp"
 #include "kodama/tree.hpp"
 
 namespace kodama {

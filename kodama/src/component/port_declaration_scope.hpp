@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
 
-#include "kodama/node/component.hpp"
+#include "kodama/component/component.hpp"
 
 namespace kodama {
 

@@ -10,9 +10,9 @@
 #include <utility>
 
 #include "kodama/blackboard/blackboard.hpp"
-#include "kodama/node/action.hpp"
-#include "kodama/node/condition.hpp"
-#include "kodama/node/decorator.hpp"
+#include "kodama/runtime/action.hpp"
+#include "kodama/component/condition.hpp"
+#include "kodama/runtime/decorator.hpp"
 #include "kodama/tree.hpp"
 
 namespace kodama {
