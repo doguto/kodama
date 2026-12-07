@@ -1,6 +1,6 @@
-#include "runtime/node/builtin/delay_node.hpp"
+#include "builtin/delay_node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 NodeResult DelayNode::tick(Context& context) {
   if (!waiting_) {
@@ -16,4 +16,4 @@ NodeResult DelayNode::tick(Context& context) {
 
 void DelayNode::halt() { waiting_ = false; }
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

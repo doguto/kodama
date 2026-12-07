@@ -49,7 +49,7 @@ flowchart LR
 
 ## 構成と責務
 
-コアは静的ライブラリ（`libkodama`）。公開ヘッダは `include/kodama/`（そのうち `Tree` のインラインの `tick` やユーザーが継承するクラスから使うだけで API ではない部分は `include/kodama/detail/`）、実装と内部ヘッダ（XML パーサ・式言語・構築の各段階・組み込みのノード）は `src/` に置く。依存は下から上への一方向で、下の層は上の層を知らない。`src/` にしかない内部のものは、ディレクトリと同じ名前空間（`kodama::builder`・`kodama::script`・`kodama::runtime`）に置く。
+コアは静的ライブラリ（`libkodama`）。公開ヘッダは `include/kodama/`（そのうち `Tree` のインラインの `tick` やユーザーが継承するクラスから使うだけで API ではない部分は `include/kodama/detail/`）、実装と内部ヘッダ（XML パーサ・式言語・構築の各段階・組み込みのノード）は `src/` に置く。依存は下から上への一方向で、下の層は上の層を知らない。`src/` にしかない内部のものは、ディレクトリと同じ名前空間（`kodama::builder`・`kodama::script`・`kodama::builtin`）に置く。
 
 層は「strand の上で実行されるか」で分ける。ポートを持つことと、strand に積まれて動くことは別の話なので、`Condition` は component に、`Action`・`Decorator` は runtime に置く。
 
@@ -58,19 +58,22 @@ flowchart BT
   core["core<br/>Status・Error・parse"]
   blackboard["blackboard<br/>Slot・Blackboard"]
   component["component<br/>Component・In / Out・Context・Condition"]
-  runtime["runtime<br/>Node・Strand・Tree・Inbox・Waker<br/>Action・Decorator・組み込みノード"]
+  runtime["runtime<br/>Node・Strand・Tree・Inbox・Waker<br/>Action・Decorator"]
   script["script<br/>パーサ・意味解析・コンパイル"]
+  builtin["builtin<br/>組み込みの制御ノード・Action"]
   builder["builder<br/>TreeBuilder・catalog・Kind<br/>Analyzer・Optimizer・Generator・XML パーサ"]
   blackboard --> core
   component --> blackboard
   runtime --> component
   script --> blackboard
-  builder --> runtime
-  builder --> script
+  builtin --> runtime
+  builtin --> script
+  builder --> builtin
 ```
 
 - **component**：ユーザーが書くものの部品。ポートの宣言と、式の中で呼ぶ `Condition`。実行の仕組み（strand・tick の順序）を知らない
 - **runtime**：strand に積まれて実行されるもの。約束事の `Node`（`tick`・`next`・`halt`）と、それを動かす `Strand`・`Tree`。ユーザーが継承する `Action`・`Decorator` も `Node` なのでここに置く。`Node` はユーザーが直接継承しないので `detail/` に置く
+- **builtin**：組み込みのノード。runtime の約束事（`Node`・`Action`）の上に作った実装で、条件は script の式の木で持つ。基盤の runtime はこれを知らず、使うのは builder だけ
 - **builder**：定義ファイルから `Tree` を作る。ノードの種類 `Kind` や平らにした木は builder の中だけで使い、実行時には残らない
 
 | ファイル | 責務 |
@@ -91,7 +94,7 @@ flowchart BT
 | `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
 | `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
-| `src/runtime/node/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysAction`：`AlwaysSuccess`・`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）。1クラス1ファイル |
+| `src/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysAction`：`AlwaysSuccess`・`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）。1クラス1ファイル |
 | `tree.hpp` | `Tree`：実行時ノードの配列・Blackboard・メインの `Strand` を持つ実行インスタンス。上の部品を束ねる窓口 |
 | `tree_builder.hpp` | `TreeBuilder`：Action・独自デコレータ・Condition の登録と、定義ファイルから `Tree` を作る入口 |
 | `src/builder/parser/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |

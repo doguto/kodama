@@ -1,6 +1,6 @@
-#include "runtime/node/builtin/sequence_node.hpp"
+#include "builtin/sequence_node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 SequenceNode::SequenceNode(std::vector<uint32_t> children, const Status continue_status, const bool memory)
     : children_(std::move(children)),
@@ -27,4 +27,4 @@ NodeResult SequenceNode::next(const Status child_status) {
 
 void SequenceNode::halt() { position_ = 0; }
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

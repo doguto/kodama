@@ -4,7 +4,7 @@
 
 #include "kodama/detail/runtime/node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 // Sequence / SequenceWithMemory / Fallback
 class SequenceNode final : public Node {
@@ -25,4 +25,4 @@ class SequenceNode final : public Node {
   bool memory_;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

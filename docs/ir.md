@@ -124,7 +124,7 @@ Condition（`register_condition` で登録した種別）は IR のノードに�
 
 ## Generator での対応
 
-IR を行きがけ順にたどり、`FlatTree`（`FlatNode{kind, end, source}` の配列と最長チェーン。`src/builder/generator/flat_tree.hpp`）にする。そのあと各ノードに、種類ごとのノード（`Node` の派生。組み込みは `src/runtime/node/builtin/`）を1つ作る。`FlatTree` は構築が終わると捨て、`Tree` には実行時ノードの配列と最長チェーンだけが残る。
+IR を行きがけ順にたどり、`FlatTree`（`FlatNode{kind, end, source}` の配列と最長チェーン。`src/builder/generator/flat_tree.hpp`）にする。そのあと各ノードに、種類ごとのノード（`Node` の派生。組み込みは `src/builtin/`）を1つ作る。`FlatTree` は構築が終わると捨て、`Tree` には実行時ノードの配列と最長チェーンだけが残る。
 
 | IR | `FlatNode::kind` | ノード |
 | --- | --- | --- |

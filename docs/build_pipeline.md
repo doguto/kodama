@@ -113,7 +113,7 @@ Optimizer(catalog, blackboard).optimize(tree);
 
 1. IR を行きがけ順の配列（`FlatTree`）に平坦化し、根から葉までの最長チェーンを数える
 2. スロット配置に従って、まだないスロットを確保し、`<Variable>` の初期値を入れる。型は Analyzer で検査済み
-3. 各ノードに種類ごとのノードを作る。組み込みのノードは `src/runtime/node/builtin/` のもの。登録された Action・独自デコレータはそれ自体が `Node` なので、生成して各ポートにスロットへのポインタを入れ、そのまま使う。リテラルとデフォルト値は名前のないスロットに入れる
+3. 各ノードに種類ごとのノードを作る。組み込みのノードは `src/builtin/` のもの。登録された Action・独自デコレータはそれ自体が `Node` なので、生成して各ポートにスロットへのポインタを入れ、そのまま使う。リテラルとデフォルト値は名前のないスロットに入れる
 4. 条件を `script::compile_condition`、スクリプトを `script::compile_script` で型の決まった式の木にする。Condition の呼び出しは、そのたびに Condition を生成してポートをつなぎ、式の木の葉にする
 5. 実行時ノードを `Tree` に渡し、`Tree::initialize()` で根を積む
 

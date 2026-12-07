@@ -5,7 +5,7 @@
 #include "kodama/detail/runtime/node.hpp"
 #include "script/compiler.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 // Script。黒板のほかに作用しないので Action に数えない
 class ScriptNode final : public Node {
@@ -18,4 +18,4 @@ class ScriptNode final : public Node {
   std::vector<std::unique_ptr<script::Assignment>> assignments_;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

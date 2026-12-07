@@ -1,7 +1,7 @@
 #pragma once
 #include "kodama/detail/runtime/node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 class ConstantNode final : public Node {
  public:
@@ -13,4 +13,4 @@ class ConstantNode final : public Node {
   Status status_;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

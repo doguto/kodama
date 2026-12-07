@@ -1,6 +1,6 @@
-#include "runtime/node/builtin/timeout_node.hpp"
+#include "builtin/timeout_node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 TimeoutNode::TimeoutNode(const uint32_t child, const int32_t milliseconds) : child_(child), duration_(milliseconds) { need_check = true; }
 
@@ -25,4 +25,4 @@ NodeResult TimeoutNode::next(const Status child_status) {
 
 void TimeoutNode::halt() { active_ = false; }
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

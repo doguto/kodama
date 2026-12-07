@@ -1,10 +1,10 @@
-#include "runtime/node/builtin/script_node.hpp"
+#include "builtin/script_node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 NodeResult ScriptNode::tick(Context&) {
   for (auto& assignment : assignments_) assignment->execute();
   return done(Status::Success);
 }
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

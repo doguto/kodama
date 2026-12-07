@@ -3,7 +3,7 @@
 
 #include "kodama/detail/runtime/node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 // Repeat は Success の間、Retry は Failure の間、子に入り直す
 class RepeatNode final : public Node {
@@ -20,4 +20,4 @@ class RepeatNode final : public Node {
   int64_t count_ = 0;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

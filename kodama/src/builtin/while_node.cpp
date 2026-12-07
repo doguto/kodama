@@ -1,6 +1,6 @@
-#include "runtime/node/builtin/while_node.hpp"
+#include "builtin/while_node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 WhileNode::WhileNode(std::unique_ptr<script::BooleanExpression> condition, const uint32_t child, const Status otherwise)
     : condition_(std::move(condition)), child_(child), otherwise_(otherwise) {
@@ -29,4 +29,4 @@ NodeResult WhileNode::next(const Status child_status) {
 
 void WhileNode::halt() { active_ = false; }
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

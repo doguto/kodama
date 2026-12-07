@@ -5,7 +5,7 @@
 #include "kodama/detail/runtime/node.hpp"
 #include "script/compiler.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 class IfElseNode final : public Node {
  public:
@@ -20,4 +20,4 @@ class IfElseNode final : public Node {
   uint32_t else_child_;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

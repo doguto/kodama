@@ -1,6 +1,6 @@
-#include "runtime/node/builtin/repeat_node.hpp"
+#include "builtin/repeat_node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 NodeResult RepeatNode::tick(Context&) {
   count_ = 0;
@@ -15,4 +15,4 @@ NodeResult RepeatNode::next(const Status child_status) {
   return push_child(child_);
 }
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

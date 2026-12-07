@@ -55,6 +55,20 @@ add_library(kodama
   src/builder/parser/xml.cpp
   src/builder/tree_builder.cpp
   src/builder/type_name.cpp
+  src/builtin/constant_node.cpp
+  src/builtin/delay_node.cpp
+  src/builtin/if_else_node.cpp
+  src/builtin/if_node.cpp
+  src/builtin/keep_running_until_failure_node.cpp
+  src/builtin/parallel_node.cpp
+  src/builtin/repeat_node.cpp
+  src/builtin/script_node.cpp
+  src/builtin/sequence_node.cpp
+  src/builtin/sleep_action.cpp
+  src/builtin/status_map_node.cpp
+  src/builtin/switch_node.cpp
+  src/builtin/timeout_node.cpp
+  src/builtin/while_node.cpp
   src/component/component.cpp
   src/component/context.cpp
   src/core/location.cpp
@@ -62,20 +76,6 @@ add_library(kodama
   src/runtime/decorator.cpp
   src/runtime/inbox.cpp
   src/runtime/node.cpp
-  src/runtime/node/builtin/constant_node.cpp
-  src/runtime/node/builtin/delay_node.cpp
-  src/runtime/node/builtin/if_else_node.cpp
-  src/runtime/node/builtin/if_node.cpp
-  src/runtime/node/builtin/keep_running_until_failure_node.cpp
-  src/runtime/node/builtin/parallel_node.cpp
-  src/runtime/node/builtin/repeat_node.cpp
-  src/runtime/node/builtin/script_node.cpp
-  src/runtime/node/builtin/sequence_node.cpp
-  src/runtime/node/builtin/sleep_action.cpp
-  src/runtime/node/builtin/status_map_node.cpp
-  src/runtime/node/builtin/switch_node.cpp
-  src/runtime/node/builtin/timeout_node.cpp
-  src/runtime/node/builtin/while_node.cpp
   src/runtime/strand.cpp
   src/runtime/tree.cpp
   src/runtime/waker.cpp

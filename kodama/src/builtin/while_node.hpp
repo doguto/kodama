@@ -5,7 +5,7 @@
 #include "kodama/detail/runtime/node.hpp"
 #include "script/compiler.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 // 子が Running の間も毎 tick 条件を評価し、偽になったら子を halt して otherwise を返す
 class WhileNode final : public Node {
@@ -23,4 +23,4 @@ class WhileNode final : public Node {
   bool active_ = false;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

@@ -3,7 +3,7 @@
 
 #include "kodama/detail/runtime/node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 // Inverter / ForceSuccess / ForceFailure
 class StatusMapNode final : public Node {
@@ -19,4 +19,4 @@ class StatusMapNode final : public Node {
   Status on_failure_;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

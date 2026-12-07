@@ -1,6 +1,6 @@
-#include "runtime/node/builtin/parallel_node.hpp"
+#include "builtin/parallel_node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 ParallelNode::ParallelNode(
     Tree& tree, const bool wait_for_all, const std::vector<uint32_t>& children, const int32_t success_threshold, const int32_t failure_threshold)
@@ -50,4 +50,4 @@ void ParallelNode::halt() {
   }
 }
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

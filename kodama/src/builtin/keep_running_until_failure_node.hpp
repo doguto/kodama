@@ -3,7 +3,7 @@
 
 #include "kodama/detail/runtime/node.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 // 子が Success なら先端に留まり、次の tick で子に入り直す
 class KeepRunningUntilFailureNode final : public Node {
@@ -17,4 +17,4 @@ class KeepRunningUntilFailureNode final : public Node {
   uint32_t child_;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

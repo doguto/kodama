@@ -5,7 +5,7 @@
 #include "kodama/detail/runtime/node.hpp"
 #include "kodama/detail/runtime/strand.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 // Parallel / ParallelAll。子ごとに strand を持ち、tick ごとにまだ終わっていない子を回す
 class ParallelNode final : public Node {
@@ -24,4 +24,4 @@ class ParallelNode final : public Node {
   int32_t failure_threshold_;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin

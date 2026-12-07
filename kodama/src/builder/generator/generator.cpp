@@ -9,19 +9,19 @@
 #include "kodama/component/condition.hpp"
 #include "kodama/runtime/decorator.hpp"
 #include "component/port_declaration_scope.hpp"
-#include "runtime/node/builtin/constant_node.hpp"
-#include "runtime/node/builtin/delay_node.hpp"
-#include "runtime/node/builtin/if_else_node.hpp"
-#include "runtime/node/builtin/if_node.hpp"
-#include "runtime/node/builtin/keep_running_until_failure_node.hpp"
-#include "runtime/node/builtin/parallel_node.hpp"
-#include "runtime/node/builtin/repeat_node.hpp"
-#include "runtime/node/builtin/script_node.hpp"
-#include "runtime/node/builtin/sequence_node.hpp"
-#include "runtime/node/builtin/status_map_node.hpp"
-#include "runtime/node/builtin/switch_node.hpp"
-#include "runtime/node/builtin/timeout_node.hpp"
-#include "runtime/node/builtin/while_node.hpp"
+#include "builtin/constant_node.hpp"
+#include "builtin/delay_node.hpp"
+#include "builtin/if_else_node.hpp"
+#include "builtin/if_node.hpp"
+#include "builtin/keep_running_until_failure_node.hpp"
+#include "builtin/parallel_node.hpp"
+#include "builtin/repeat_node.hpp"
+#include "builtin/script_node.hpp"
+#include "builtin/sequence_node.hpp"
+#include "builtin/status_map_node.hpp"
+#include "builtin/switch_node.hpp"
+#include "builtin/timeout_node.hpp"
+#include "builtin/while_node.hpp"
 #include "script/compiler.hpp"
 
 namespace kodama::builder {
@@ -154,50 +154,50 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Script: {
         auto& script = static_cast<const ir::Script&>(source);
-        created = place<runtime::ScriptNode>(node_memory, script::compile_script(script.code->statements, tree.environment, *blackboard, call));
+        created = place<builtin::ScriptNode>(node_memory, script::compile_script(script.code->statements, tree.environment, *blackboard, call));
         break;
       }
 
       case Kind::Constant:
-        created = place<runtime::ConstantNode>(node_memory, static_cast<const ir::Constant&>(source).status);
+        created = place<builtin::ConstantNode>(node_memory, static_cast<const ir::Constant&>(source).status);
         break;
 
       case Kind::Sequence:
       case Kind::SequenceWithMemory:
       case Kind::Fallback:
-        created = place<runtime::SequenceNode>(node_memory, std::move(children), continue_status_of(node.kind), node.kind == Kind::SequenceWithMemory);
+        created = place<builtin::SequenceNode>(node_memory, std::move(children), continue_status_of(node.kind), node.kind == Kind::SequenceWithMemory);
         break;
 
       case Kind::Parallel:
       case Kind::ParallelAll:
-        created = place<runtime::ParallelNode>(node_memory, *out, node.kind == Kind::ParallelAll, children, control->parameter, control->second_parameter);
+        created = place<builtin::ParallelNode>(node_memory, *out, node.kind == Kind::ParallelAll, children, control->parameter, control->second_parameter);
         break;
 
-      case Kind::Inverter: created = place<runtime::StatusMapNode>(node_memory, first, Status::Failure, Status::Success); break;
-      case Kind::ForceSuccess: created = place<runtime::StatusMapNode>(node_memory, first, Status::Success, Status::Success); break;
-      case Kind::ForceFailure: created = place<runtime::StatusMapNode>(node_memory, first, Status::Failure, Status::Failure); break;
-      case Kind::Repeat: created = place<runtime::RepeatNode>(node_memory, first, true, decorator->parameter); break;
-      case Kind::Retry: created = place<runtime::RepeatNode>(node_memory, first, false, decorator->parameter); break;
-      case Kind::Timeout: created = place<runtime::TimeoutNode>(node_memory, first, decorator->parameter); break;
-      case Kind::Delay: created = place<runtime::DelayNode>(node_memory, first, decorator->parameter); break;
-      case Kind::KeepRunningUntilFailure: created = place<runtime::KeepRunningUntilFailureNode>(node_memory, first); break;
+      case Kind::Inverter: created = place<builtin::StatusMapNode>(node_memory, first, Status::Failure, Status::Success); break;
+      case Kind::ForceSuccess: created = place<builtin::StatusMapNode>(node_memory, first, Status::Success, Status::Success); break;
+      case Kind::ForceFailure: created = place<builtin::StatusMapNode>(node_memory, first, Status::Failure, Status::Failure); break;
+      case Kind::Repeat: created = place<builtin::RepeatNode>(node_memory, first, true, decorator->parameter); break;
+      case Kind::Retry: created = place<builtin::RepeatNode>(node_memory, first, false, decorator->parameter); break;
+      case Kind::Timeout: created = place<builtin::TimeoutNode>(node_memory, first, decorator->parameter); break;
+      case Kind::Delay: created = place<builtin::DelayNode>(node_memory, first, decorator->parameter); break;
+      case Kind::KeepRunningUntilFailure: created = place<builtin::KeepRunningUntilFailureNode>(node_memory, first); break;
 
       case Kind::If:
-        created = place<runtime::IfNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
+        created = place<builtin::IfNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
         break;
 
       case Kind::While:
-        created = place<runtime::WhileNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
+        created = place<builtin::WhileNode>(node_memory, condition(*decorator->condition), first, static_cast<Status>(decorator->second_parameter));
         break;
 
       case Kind::IfElse:
-        created = place<runtime::IfElseNode>(node_memory, condition(*control->cases.front()), children[0], children[1]);
+        created = place<builtin::IfElseNode>(node_memory, condition(*control->cases.front()), children[0], children[1]);
         break;
 
       case Kind::Switch: {
         std::vector<std::unique_ptr<script::BooleanExpression>> cases;
         for (auto& code : control->cases) cases.push_back(condition(*code));
-        created = place<runtime::SwitchNode>(node_memory, std::move(cases), std::move(children));
+        created = place<builtin::SwitchNode>(node_memory, std::move(cases), std::move(children));
         break;
       }
 

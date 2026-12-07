@@ -6,7 +6,7 @@
 #include "kodama/detail/runtime/node.hpp"
 #include "script/compiler.hpp"
 
-namespace kodama::runtime {
+namespace kodama::builtin {
 
 // 最初に成り立った case の子、なければ最後の default に入る
 class SwitchNode final : public Node {
@@ -21,4 +21,4 @@ class SwitchNode final : public Node {
   std::vector<uint32_t> children_;
 };
 
-}  // namespace kodama::runtime
+}  // namespace kodama::builtin
