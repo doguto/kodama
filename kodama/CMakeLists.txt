@@ -142,12 +142,6 @@ install(TARGETS kodama kodama_check EXPORT kodamaTargets
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(EXPORT kodamaTargets NAMESPACE kodama:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/kodama)
-include(CMakePackageConfigHelpers)
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/kodamaConfig.cmake
-  "include(CMakeFindDependencyMacro)\nfind_dependency(Threads)\ninclude(\"\${CMAKE_CURRENT_LIST_DIR}/kodamaTargets.cmake\")\n")
-write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/kodamaConfigVersion.cmake COMPATIBILITY SameMinorVersion)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/kodamaConfig.cmake ${CMAKE_CURRENT_BINARY_DIR}/kodamaConfigVersion.cmake
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/kodama)
 
 include(CMakePackageConfigHelpers)
 configure_package_config_file(cmake/kodamaConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/kodamaConfig.cmake
