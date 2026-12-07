@@ -57,7 +57,7 @@ Tree::Tree(const std::string& file, const std::string& id) {
   std::ifstream in(path, std::ios::binary);
   std::stringstream text;
   text << in.rdbuf();
-  tree_ = builder().build(text.str(), id, blackboard_, path);
+  tree_ = builder().build({{text.str(), path}}, id, blackboard_);
 
   // tick 前なので、値は <Variable> の初期値。SubTree の非公開キー（名前に / を含む）は除く
   for (const auto& [key, slot] : blackboard_->slots()) {

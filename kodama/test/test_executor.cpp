@@ -749,5 +749,24 @@ int main() {
     }
   }
 
+  // 複数の定義ファイル: SubTree はファイルをまたいで引け、エラーは要素のあるファイルを指す
+  {
+    Fixture fixture;
+    const std::string main_xml = "<Kodama><Tree id='Main'><Sequence><SubTree id='Work'/><S/></Sequence></Tree></Kodama>";
+    const std::string work_xml = "<Kodama><Tree id='Work'><S/></Tree></Kodama>";
+
+    Collector::current = &fixture;
+    auto tree = fixture.builder.build({{main_xml, "main.xml"}, {work_xml, "work.xml"}}, "Main");
+    Collector::current = nullptr;
+    CHECK(fixture.scripts.size() == 2);
+    for (Script* script : fixture.scripts) script->behavior = [] { return Status::Success; };
+    while (tree->tick() == Status::Running) {}
+    CHECK(fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 1);
+
+    CHECK(has(error_of([&] { fixture.builder.build({{main_xml, "main.xml"}}, "Main"); }), "main.xml:1:35: unknown tree 'Work'"));
+    CHECK(has(error_of([&] { fixture.builder.build({{main_xml, "main.xml"}, {"<Kodama><Tree id='Work'><Nope/></Tree></Kodama>", "work.xml"}}, "Main"); }),
+              "work.xml:1:25: unknown node type 'Nope'"));
+  }
+
   return report();
 }

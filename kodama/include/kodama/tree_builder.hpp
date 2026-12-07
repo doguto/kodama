@@ -8,6 +8,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "kodama/blackboard/blackboard.hpp"
 #include "kodama/runtime/action.hpp"
@@ -37,6 +38,12 @@ struct ComponentFactory {
               return new (memory) T(captured...);
             }};
   }
+};
+
+// 定義ファイル 1 つ分。file はエラーメッセージに出す名前
+struct TreeSource {
+  std::string_view text;
+  std::string file = "<string>";
 };
 
 class TreeBuilder {
@@ -77,20 +84,19 @@ class TreeBuilder {
 
   void set_optimization(bool enabled) { enable_optimization_ = enabled; }
 
+  // sources は 1 つの集まりとして扱う。SubTree はファイルをまたいで引け、ツリーの id はすべてのファイルで一意
   std::unique_ptr<Tree> build(
-    std::string_view text,
+    const std::vector<TreeSource>& sources,
     std::string_view id,
-    std::shared_ptr<Blackboard> blackboard = nullptr,
-    const std::string& file = "<string>"
+    std::shared_ptr<Blackboard> blackboard = nullptr
   ) const;
 
   // build が Generator に渡す直前の中間表現（SubTree の展開と最適化を済ませた木）を、人が読む文字列にする。
   // 引数は build と同じ。blackboard は既存のキーの型と、スロット配置から外すキーを決めるためだけに使い、書き換えない
   std::string dump_ir(
-    std::string_view text,
+    const std::vector<TreeSource>& sources,
     std::string_view id,
-    std::shared_ptr<Blackboard> blackboard = nullptr,
-    const std::string& file = "<string>"
+    std::shared_ptr<Blackboard> blackboard = nullptr
   ) const;
 
  private:

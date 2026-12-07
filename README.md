@@ -84,8 +84,8 @@ int main() {
   // Checking the definition, creating leaves and resolving ports all happen here
   auto blackboard = std::make_shared<Blackboard>();
   blackboard->set("target_visible", false);
-  // text is the content of trees.xml. The application reads the file. The last argument is the name used in error messages
-  auto tree = builder.build(text, "Main", blackboard, "trees.xml");
+  // text is the content of trees.xml. The application reads the file. "trees.xml" is the name used in error messages
+  auto tree = builder.build({{text, "trees.xml"}}, "Main", blackboard);
 
   // From a sensor callback (another thread)
   //   tree->post<bool>("target_visible", true);
@@ -121,9 +121,19 @@ See [example/](example/) for a complete example.
 Rebuild a Tree from the definition file and swap it in as follows.
 
 ```cpp
-auto next = builder.build(text, "Main", blackboard, "trees.xml");  // throws on failure; the old tree is kept
+auto next = builder.build({{text, "trees.xml"}}, "Main", blackboard);  // throws on failure; the old tree is kept
 tree->halt();
 tree = std::move(next);  // the same Blackboard is passed, so its values carry over
+```
+
+Trees can be split across files. The files passed together form one set: SubTree can refer to a tree in another file, and tree ids must be unique across all files.
+
+```cpp
+auto tree = builder.build({{main_text, "main.xml"}, {approach_text, "approach.xml"}}, "Main", blackboard);
+```
+
+```cmake
+kodama_check_trees(app FILES main.xml approach.xml)  # checks the files built together as one set
 ```
 
 ### Script

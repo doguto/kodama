@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<Kodama>
+  <Tree id="PickUp">
+    <Sequence>
+      <MoveTo goal="conveyor" duration_milliseconds="400"/>
+      <Timeout milliseconds="3000">
+        <WaitForItem visible="{item_visible}"/>
+      </Timeout>
+      <Retry attempts="3">
+        <Grasp holding="{holding}"/>
+      </Retry>
+    </Sequence>
+  </Tree>
+</Kodama>

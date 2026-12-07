@@ -360,10 +360,10 @@ int main() {
 
     TreeBuilder builder;
     builder.register_node<Script>("S");
-    CHECK(builder.build(xml, "T")->size() == 3);
+    CHECK(builder.build({{xml}}, "T")->size() == 3);
 
     builder.set_optimization(false);
-    CHECK(builder.build(xml, "T")->size() == 6);
+    CHECK(builder.build({{xml}}, "T")->size() == 6);
   }
 
   // TreeBuilder::dump_ir: Generator に渡す直前の木。最適化の有無に従う
@@ -377,7 +377,7 @@ int main() {
     builder.register_node<Script>("S");
     builder.register_condition<IsPositive>("IsPositive");
 
-    const std::string optimized = builder.dump_ir(xml, "T", nullptr, "t.xml");
+    const std::string optimized = builder.dump_ir({{xml, "t.xml"}}, "T");
     CHECK(has(optimized, "a: int = \"1\""));
     CHECK(has(optimized, "Sequence  \"Sequence\"  (t.xml:1:"));
     CHECK(has(optimized, "    While [IsPositive(x: a)] loop_count=-1 else=Success"));
@@ -389,7 +389,7 @@ int main() {
     CHECK(optimized.find("Inverter") == std::string::npos);
 
     builder.set_optimization(false);
-    const std::string original = builder.dump_ir(xml, "T", nullptr, "t.xml");
+    const std::string original = builder.dump_ir({{xml, "t.xml"}}, "T");
     CHECK(has(original, "      Inverter"));
     CHECK(has(original, "[IsPositive(x: a) && true] loop_count=-1 else=Success"));
     CHECK(has(original, "Script { a += 2 * 3 }"));

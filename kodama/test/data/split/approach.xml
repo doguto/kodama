@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<Kodama>
+  <Tree id="Approach">
+    <Timeout milliseconds="1000">
+      <Copy in="{goal}" out="{last_goal}"/>
+    </Timeout>
+  </Tree>
+</Kodama>

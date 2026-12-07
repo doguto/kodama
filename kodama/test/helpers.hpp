@@ -140,7 +140,7 @@ struct Fixture : Collector {
     Collector* previous = Collector::current;
     Collector::current = this;
     try {
-      auto tree = builder.build(xml, id, std::move(blackboard), "t.xml");
+      auto tree = builder.build({{xml, "t.xml"}}, id, std::move(blackboard));
       Collector::current = previous;
       return tree;
     } catch (...) {

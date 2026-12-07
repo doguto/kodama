@@ -82,8 +82,8 @@ int main() {
   // 定義ファイルの検査・葉の生成・ポートの解決は、ここですべて終わる
   auto blackboard = std::make_shared<Blackboard>();
   blackboard->set("target_visible", false);
-  // text は trees.xml の中身。ファイルの読み込みはアプリ側で行う。最後の引数はエラーメッセージに出す名前
-  auto tree = builder.build(text, "Main", blackboard, "trees.xml");
+  // text は trees.xml の中身。ファイルの読み込みはアプリ側で行う。"trees.xml" はエラーメッセージに出す名前
+  auto tree = builder.build({{text, "trees.xml"}}, "Main", blackboard);
 
   // センサのコールバック（別スレッド）から
   //   tree->post<bool>("target_visible", true);
@@ -119,9 +119,19 @@ int main() {
 定義ファイルから以下のようにして Tree を構築し、実行する.
 
 ```cpp
-auto next = builder.build(text, "Main", blackboard, "trees.xml");  // 失敗したら例外。古い方はそのまま
+auto next = builder.build({{text, "trees.xml"}}, "Main", blackboard);  // 失敗したら例外。古い方はそのまま
 tree->halt();
 tree = std::move(next);  // Blackboard は同じものを渡したので引き継がれる
+```
+
+ツリーはファイルに分けて書ける. 渡したファイルは 1 つの集まりとして扱い、SubTree はファイルをまたいで参照可能. ツリーの id は全ファイルで一意.
+
+```cpp
+auto tree = builder.build({{main_text, "main.xml"}, {approach_text, "approach.xml"}}, "Main", blackboard);
+```
+
+```cmake
+kodama_check_trees(app FILES main.xml approach.xml)  # 一緒に build するファイルをまとめて検査
 ```
 
 ### スクリプト

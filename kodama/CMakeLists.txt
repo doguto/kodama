@@ -128,6 +128,11 @@ if(KODAMA_BUILD_TESTS)
   add_test(NAME check_ok COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/robot.xml)
   add_test(NAME check_bad COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/broken.xml)
   set_tests_properties(check_bad PROPERTIES WILL_FAIL TRUE)
+  add_test(NAME check_split COMMAND kodama_check
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/data/split/main.xml ${CMAKE_CURRENT_SOURCE_DIR}/test/data/split/approach.xml)
+  # 呼び出し先のファイルを渡さなければ、SubTree が見つからない
+  add_test(NAME check_split_missing COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/split/main.xml)
+  set_tests_properties(check_split_missing PROPERTIES WILL_FAIL TRUE)
 endif()
 
 include(GNUInstallDirs)
