@@ -7,7 +7,7 @@ SequenceNode::SequenceNode(std::vector<uint32_t> children, const bool memory)
 
 NodeResult SequenceNode::tick(Context&) {
   if (children_.empty()) return done(Status::Success);
-  return push_child(children_[position_]);
+  return running_child(children_[position_]);
 }
 
 NodeResult SequenceNode::next(const Status child_status) {
@@ -16,7 +16,7 @@ NodeResult SequenceNode::next(const Status child_status) {
     return done(Status::Failure);
   }
 
-  if (++position_ < children_.size()) return push_child(children_[position_]);
+  if (++position_ < children_.size()) return running_child(children_[position_]);
 
   position_ = 0;
   return done(Status::Success);

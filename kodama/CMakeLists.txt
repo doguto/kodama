@@ -58,15 +58,18 @@ add_library(kodama
   src/builtin/constant_node.cpp
   src/builtin/delay_node.cpp
   src/builtin/fallback_node.cpp
+  src/builtin/force_failure_node.cpp
+  src/builtin/force_success_node.cpp
   src/builtin/if_else_node.cpp
   src/builtin/if_node.cpp
+  src/builtin/inverter_node.cpp
   src/builtin/keep_running_until_failure_node.cpp
   src/builtin/parallel_node.cpp
   src/builtin/repeat_node.cpp
+  src/builtin/retry_node.cpp
   src/builtin/script_node.cpp
   src/builtin/sequence_node.cpp
   src/builtin/sleep_action.cpp
-  src/builtin/status_map_node.cpp
   src/builtin/switch_node.cpp
   src/builtin/timeout_node.cpp
   src/builtin/while_node.cpp

@@ -3,7 +3,9 @@
 namespace kodama::builtin {
 
 NodeResult ScriptNode::tick(Context&) {
-  for (auto& assignment : assignments_) assignment->execute();
+  for (const auto& assignment : assignments_) {
+    assignment->execute();
+  }
   return done(Status::Success);
 }
 

@@ -8,7 +8,7 @@ namespace kodama::builtin {
 // 子が Success なら先端に留まり、次の tick で子に入り直す
 class KeepRunningUntilFailureNode final : public Node {
  public:
-  explicit KeepRunningUntilFailureNode(uint32_t child) : child_(child) {}
+  explicit KeepRunningUntilFailureNode(const uint32_t child) : child_(child) {}
 
   NodeResult tick(Context&) override;
   NodeResult next(Status child_status) override;

@@ -5,7 +5,7 @@ namespace kodama::builtin {
 
 class ConstantNode final : public Node {
  public:
-  explicit ConstantNode(Status status) : status_(status) {}
+  explicit ConstantNode(const Status status) : status_(status) {}
 
   NodeResult tick(Context&) override;
 

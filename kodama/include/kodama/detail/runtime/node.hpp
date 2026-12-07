@@ -36,8 +36,8 @@ class Node : public Component {
   bool used_action = false;
 
  protected:
-  static constexpr NodeResult push_child(uint32_t child) { return {Status::Running, child}; }
-  static constexpr NodeResult done(Status status) { return {status, NodeResult::no_child}; }
+  static constexpr NodeResult running_child(const uint32_t child) { return {Status::Running, child}; }
+  static constexpr NodeResult done(const Status status) { return {status, NodeResult::no_child}; }
   static constexpr NodeResult stay() { return {Status::Running, NodeResult::no_child}; }
 };
 

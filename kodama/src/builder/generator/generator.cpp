@@ -12,14 +12,17 @@
 #include "builtin/constant_node.hpp"
 #include "builtin/delay_node.hpp"
 #include "builtin/fallback_node.hpp"
+#include "builtin/force_failure_node.hpp"
+#include "builtin/force_success_node.hpp"
 #include "builtin/if_else_node.hpp"
 #include "builtin/if_node.hpp"
+#include "builtin/inverter_node.hpp"
 #include "builtin/keep_running_until_failure_node.hpp"
 #include "builtin/parallel_node.hpp"
 #include "builtin/repeat_node.hpp"
+#include "builtin/retry_node.hpp"
 #include "builtin/script_node.hpp"
 #include "builtin/sequence_node.hpp"
-#include "builtin/status_map_node.hpp"
 #include "builtin/switch_node.hpp"
 #include "builtin/timeout_node.hpp"
 #include "builtin/while_node.hpp"
@@ -177,11 +180,11 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         created = place<builtin::ParallelNode>(node_memory, *out, node.kind == Kind::ParallelAll, children, control->parameter, control->second_parameter);
         break;
 
-      case Kind::Inverter: created = place<builtin::StatusMapNode>(node_memory, first, Status::Failure, Status::Success); break;
-      case Kind::ForceSuccess: created = place<builtin::StatusMapNode>(node_memory, first, Status::Success, Status::Success); break;
-      case Kind::ForceFailure: created = place<builtin::StatusMapNode>(node_memory, first, Status::Failure, Status::Failure); break;
-      case Kind::Repeat: created = place<builtin::RepeatNode>(node_memory, first, true, decorator->parameter); break;
-      case Kind::Retry: created = place<builtin::RepeatNode>(node_memory, first, false, decorator->parameter); break;
+      case Kind::Inverter: created = place<builtin::InverterNode>(node_memory, first); break;
+      case Kind::ForceSuccess: created = place<builtin::ForceSuccessNode>(node_memory, first); break;
+      case Kind::ForceFailure: created = place<builtin::ForceFailureNode>(node_memory, first); break;
+      case Kind::Repeat: created = place<builtin::RepeatNode>(node_memory, first, decorator->parameter); break;
+      case Kind::Retry: created = place<builtin::RetryNode>(node_memory, first, decorator->parameter); break;
       case Kind::Timeout: created = place<builtin::TimeoutNode>(node_memory, first, decorator->parameter); break;
       case Kind::Delay: created = place<builtin::DelayNode>(node_memory, first, decorator->parameter); break;
       case Kind::KeepRunningUntilFailure: created = place<builtin::KeepRunningUntilFailureNode>(node_memory, first); break;

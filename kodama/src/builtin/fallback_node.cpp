@@ -6,7 +6,7 @@ FallbackNode::FallbackNode(std::vector<uint32_t> children) : children_(std::move
 
 NodeResult FallbackNode::tick(Context&) {
   if (children_.empty()) return done(Status::Failure);
-  return push_child(children_[position_]);
+  return running_child(children_[position_]);
 }
 
 NodeResult FallbackNode::next(const Status child_status) {
@@ -15,7 +15,7 @@ NodeResult FallbackNode::next(const Status child_status) {
     return done(Status::Success);
   }
 
-  if (++position_ < children_.size()) return push_child(children_[position_]);
+  if (++position_ < children_.size()) return running_child(children_[position_]);
 
   position_ = 0;
   return done(Status::Failure);

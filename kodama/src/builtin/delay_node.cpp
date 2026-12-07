@@ -11,7 +11,7 @@ NodeResult DelayNode::tick(Context& context) {
   if (context.now() < deadline_) return stay();
 
   waiting_ = false;
-  return push_child(child_);
+  return running_child(child_);
 }
 
 void DelayNode::halt() { waiting_ = false; }

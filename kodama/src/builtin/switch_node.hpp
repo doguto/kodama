@@ -8,7 +8,6 @@
 
 namespace kodama::builtin {
 
-// 最初に成り立った case の子、なければ最後の default に入る
 class SwitchNode final : public Node {
  public:
   SwitchNode(std::vector<std::unique_ptr<script::BooleanExpression>> cases, std::vector<uint32_t> children)

@@ -9,7 +9,7 @@ namespace kodama::builtin {
 // 期限まで先端で待ってから子に入る
 class DelayNode final : public Node {
  public:
-  DelayNode(uint32_t child, int32_t milliseconds) : child_(child), duration_(milliseconds) {}
+  DelayNode(const uint32_t child, const int32_t milliseconds) : child_(child), duration_(milliseconds) {}
 
   NodeResult tick(Context& context) override;
   void halt() override;

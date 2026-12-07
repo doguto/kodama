@@ -19,7 +19,7 @@ NodeResult WhileNode::tick(Context&) {
   if (!holds) return done(otherwise_);
 
   active_ = true;
-  return push_child(child_);
+  return running_child(child_);
 }
 
 NodeResult WhileNode::next(const Status child_status) {

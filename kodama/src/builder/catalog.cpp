@@ -3,7 +3,8 @@
 #include <new>
 
 #include "component/port_declaration_scope.hpp"
-#include "builtin/always_action.hpp"
+#include "builtin/always_failure_action.hpp"
+#include "builtin/always_success_action.hpp"
 #include "builtin/sleep_action.hpp"
 
 namespace kodama::builder {
@@ -55,8 +56,8 @@ const NodeSchema* NodeCatalog::find(const std::string_view id) const {
 }
 
 void add_builtin_actions(NodeCatalog& catalog) {
-  catalog.add<builtin::AlwaysAction<Status::Success>>("AlwaysSuccess", NodeCategory::Action);
-  catalog.add<builtin::AlwaysAction<Status::Failure>>("AlwaysFailure", NodeCategory::Action);
+  catalog.add<builtin::AlwaysSuccessAction>("AlwaysSuccess", NodeCategory::Action);
+  catalog.add<builtin::AlwaysFailureAction>("AlwaysFailure", NodeCategory::Action);
   catalog.mark_constant("AlwaysSuccess", Status::Success);
   catalog.mark_constant("AlwaysFailure", Status::Failure);
   catalog.add<builtin::SleepAction>("Sleep", NodeCategory::Action);
