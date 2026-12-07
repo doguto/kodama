@@ -5,7 +5,7 @@
 
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/key_type.hpp"
-#include "builder/analyzer/node_copier.hpp"
+#include "builder/analyzer/node_remapper.hpp"
 #include "builder/analyzer/scope.hpp"
 #include "builder/analyzer/tree_analyzer.hpp"
 #include "builder/helper/key_notation_helper.hpp"
@@ -108,8 +108,8 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
     context_.inlined_variables.push_back(std::move(renamed));
   }
 
-  NodeCopier copier([&](const std::string& key) { return scope.resolve(key); }, &callee.signature, *id + "/");
-  return copier.copy(*callee.root);
+  NodeRemapper remapper([&](const std::string& key) { return scope.resolve(key); }, &callee.signature, *id + "/");
+  return remapper.remap(*callee.root);
 }
 
 void SubTreeAnalyzer::add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location) {

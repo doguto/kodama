@@ -26,7 +26,7 @@ add_library(kodama
   src/builder/analyzer/node/subtree_analyzer.cpp
   src/builder/analyzer/node/switch_analyzer.cpp
   src/builder/analyzer/node_analyzer.cpp
-  src/builder/analyzer/node_copier.cpp
+  src/builder/analyzer/node_remapper.cpp
   src/builder/analyzer/scope.cpp
   src/builder/analyzer/script_builder.cpp
   src/builder/analyzer/script_literal.cpp

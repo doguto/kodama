@@ -6,7 +6,7 @@
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/global_context.hpp"
 #include "builder/analyzer/key_type.hpp"
-#include "builder/analyzer/node_copier.hpp"
+#include "builder/analyzer/node_remapper.hpp"
 #include "builder/analyzer/tree_analyzer.hpp"
 #include "builder/helper/key_notation_helper.hpp"
 #include "builder/type_name.hpp"
@@ -33,10 +33,10 @@ ir::Tree Analyzer::analyze(const std::vector<const Element*>& documents, std::st
   const AnalyzedTree& analyzed = context.trees.find(entry_tree_id)->second;
 
   // 入口のツリーは根なので、根に求めるキー "@key" は "key" そのものになる
-  NodeCopier copier([](const std::string& key) { return "{" + strip_root_mark(key) + "}"; }, nullptr, "");
+  NodeRemapper remapper([](const std::string& key) { return "{" + strip_root_mark(key) + "}"; }, nullptr, "");
 
   ir::Tree out;
-  out.root = copier.copy(*analyzed.root);
+  out.root = remapper.remap(*analyzed.root);
   out.variables = analyzed.variables;
 
   std::map<std::string, ir::Signature::Key, std::less<>> keys;

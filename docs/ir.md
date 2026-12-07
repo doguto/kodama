@@ -37,7 +37,7 @@ classDiagram
 
 ### SubTree の展開
 
-`<SubTree>` に当たるノードはない。Analyzer が呼び出し先の `root` を複製し、名前を付け替えて埋め込む（`SubTreeAnalyzer`・`NodeCopier`）。
+`<SubTree>` に当たるノードはない。Analyzer が呼び出し先の `root` を複製し、名前を付け替えて埋め込む（`SubTreeAnalyzer`・`NodeRemapper`）。
 
 ```xml
 <Tree id="Main">
