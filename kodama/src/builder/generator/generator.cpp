@@ -131,7 +131,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     return std::make_unique<ConditionCall>(std::unique_ptr<Condition, ComponentDestroyer>(static_cast<Condition*>(object.release())), context);
   };
 
-  auto condition = [&](const script::Code& code) { return script::compile_condition(code.condition, tree.environment, *blackboard, call); };
+  auto condition = [&](const script::Expression& expression) { return script::compile_condition(expression, tree.environment, *blackboard, call); };
 
   std::vector<NodePointer> nodes(flat.nodes.size());
 
@@ -159,7 +159,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Script: {
         auto& script = static_cast<const ir::Script&>(source);
-        created = place<builtin::ScriptNode>(node_memory, script::compile_script(script.code->statements, tree.environment, *blackboard, call));
+        created = place<builtin::ScriptNode>(node_memory, script::compile_script(script.statements, tree.environment, *blackboard, call));
         break;
       }
 

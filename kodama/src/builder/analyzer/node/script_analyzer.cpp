@@ -12,7 +12,8 @@ std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element) {
   auto ir_script = std::make_unique<ir::Script>();
   ir_script->name = element.name;
   ir_script->location = element.location;
-  ir_script->code = ScriptBuilder(context_).build_code(element, "code", false);
+  ir_script->statements = ScriptBuilder(context_).build_script(element);
+  context_.usage.scripts.push_back(&ir_script->statements);
   return ir_script;
 }
 

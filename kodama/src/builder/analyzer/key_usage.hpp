@@ -30,8 +30,9 @@ struct KeyUsage {
   std::vector<ScriptUse> script_uses;
   std::set<std::string, std::less<>> written;
 
-  // 指す先のスクリプトは、ノードを組み立てた側が生かしておく
-  std::vector<const script::Code*> codes;
+  // 指す先の条件式と文の並びは、ノードを組み立てた側が生かしておく
+  std::vector<const script::Expression*> conditions;
+  std::vector<const std::vector<script::Statement>*> scripts;
 
   std::map<std::string, ir::Signature::Key, std::less<>> root_keys;
 };

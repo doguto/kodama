@@ -19,7 +19,7 @@ std::unique_ptr<ir::Node> NodeRemapper::remap(const ir::Node& node) const {
   if (auto* script = dynamic_cast<const ir::Script*>(&node)) {
     auto out = std::make_unique<ir::Script>();
     copy_base(node, *out);
-    out->code = copy_code(script->code);
+    out->statements = copy_statements(script->statements);
     return out;
   }
 
@@ -29,7 +29,7 @@ std::unique_ptr<ir::Node> NodeRemapper::remap(const ir::Node& node) const {
     out->kind = decorator->kind;
     out->parameter = decorator->parameter;
     out->second_parameter = decorator->second_parameter;
-    if (decorator->condition) out->condition = copy_code(decorator->condition);
+    if (decorator->condition) out->condition = copy_condition(*decorator->condition);
     out->type = decorator->type;
     out->ports = copy_ports(decorator->ports);
     out->child = remap(*decorator->child);
@@ -42,7 +42,7 @@ std::unique_ptr<ir::Node> NodeRemapper::remap(const ir::Node& node) const {
   out->kind = control.kind;
   out->parameter = control.parameter;
   out->second_parameter = control.second_parameter;
-  for (auto& code : control.cases) out->cases.push_back(copy_code(code));
+  for (auto& condition : control.cases) out->cases.push_back(copy_condition(*condition));
   for (auto& child : control.children) out->children.push_back(remap(*child));
   return out;
 }
@@ -61,12 +61,16 @@ ir::Ports NodeRemapper::copy_ports(const ir::Ports& ports) const {
   return out;
 }
 
-std::shared_ptr<script::Code> NodeRemapper::copy_code(const std::shared_ptr<script::Code>& code) const {
-  auto out = std::make_shared<script::Code>(*code);
+std::unique_ptr<script::Expression> NodeRemapper::copy_condition(const script::Expression& condition) const {
+  auto out = std::make_unique<script::Expression>(condition);
+  rename(*out);
+  return out;
+}
 
-  if (out->is_condition) rename(out->condition);
+std::vector<script::Statement> NodeRemapper::copy_statements(const std::vector<script::Statement>& statements) const {
+  std::vector<script::Statement> out = statements;
 
-  for (auto& statement : out->statements) {
+  for (auto& statement : out) {
     rename(statement.value);
 
     std::string resolved = resolve_(statement.variable);

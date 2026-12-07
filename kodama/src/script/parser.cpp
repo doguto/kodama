@@ -37,20 +37,14 @@ class Parser {
     next();
   }
 
-  std::shared_ptr<Code> condition() {
-    auto code = std::make_shared<Code>();
-    code->file = file_;
-    code->is_condition = true;
-    code->condition = expression();
-
+  Expression condition() {
+    Expression result = expression();
     if (token_.kind != TokenKind::End) fail(token_.at, "unexpected '" + token_.text + "'");
-
-    return code;
+    return result;
   }
 
-  std::shared_ptr<Code> script() {
-    auto code = std::make_shared<Code>();
-    code->file = file_;
+  std::vector<Statement> script() {
+    std::vector<Statement> statements;
 
     while (token_.kind != TokenKind::End) {
       if (is(";")) {
@@ -58,13 +52,13 @@ class Parser {
         continue;
       }
 
-      code->statements.push_back(statement());
+      statements.push_back(statement());
       if (token_.kind != TokenKind::End && !is(";")) fail(token_.at, "expected ';'");
     }
 
-    if (code->statements.empty()) fail(0, "empty script");
+    if (statements.empty()) fail(0, "empty script");
 
-    return code;
+    return statements;
   }
 
  private:
@@ -438,11 +432,11 @@ class Parser {
 
 }  // namespace
 
-std::shared_ptr<Code> parse_condition(std::string_view text, const std::string& file, const std::vector<Location>& locations) {
+Expression parse_condition(std::string_view text, const std::string& file, const std::vector<Location>& locations) {
   return Parser(text, file, locations).condition();
 }
 
-std::shared_ptr<Code> parse_script(std::string_view text, const std::string& file, const std::vector<Location>& locations) {
+std::vector<Statement> parse_script(std::string_view text, const std::string& file, const std::vector<Location>& locations) {
   return Parser(text, file, locations).script();
 }
 

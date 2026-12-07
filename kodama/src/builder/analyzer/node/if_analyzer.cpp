@@ -37,7 +37,7 @@ std::unique_ptr<ir::Node> IfAnalyzer::analyze(const xml::Element& element) {
   out->kind = is_while ? Kind::While : Kind::If;
   if (is_while) out->parameter = loop_count;
   out->second_parameter = static_cast<int32_t>(otherwise);
-  out->condition = ScriptBuilder(context_).build_code(element, "if", true);
+  out->condition = ScriptBuilder(context_).build_condition(element);
   out->child = NodeAnalyzer(context_).analyze(element.children[0]);
   return out;
 }

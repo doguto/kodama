@@ -79,12 +79,4 @@ struct Statement {
   Expression value;
 };
 
-// If / While などの条件は式1つ、Script は文の列
-struct Code {
-  std::string file;
-  bool is_condition = false;
-  Expression condition;
-  std::vector<Statement> statements;
-};
-
 }  // namespace kodama::script

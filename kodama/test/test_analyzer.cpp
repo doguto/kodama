@@ -69,7 +69,7 @@ int main() {
     auto* root = dynamic_cast<ir::Decorator*>(tree.root.get());
     CHECK(root && root->kind == Kind::While && root->second_parameter == (int32_t)Status::Success);
 
-    const script::Expression& condition = root->condition->condition;
+    const script::Expression& condition = *root->condition;
     CHECK(condition.operation == script::Operation::And && condition.children.size() == 2);
 
     const script::Expression& call = condition.children[0];
@@ -162,7 +162,7 @@ int main() {
     tree.root->accept(visitor);
     std::vector<std::string> levels;
     for (auto* guard : visitor.guards) {
-      const script::Expression& condition = guard->condition->condition;
+      const script::Expression& condition = *guard->condition;
       if (condition.operation != script::Operation::Or) continue;
 
       const script::CallArgument& level = condition.children[0].arguments[0];

@@ -32,7 +32,6 @@ bool parses_as(const std::string& text, Type type) {
 
 struct Checker {
   const Environment& environment;
-  const Code& code;
 
   // 型の誤りで例外を投げる
   bool strict;
@@ -41,7 +40,7 @@ struct Checker {
   bool final;
 
   [[noreturn]] void fail(Location location, const std::string& message) const {
-    throw Error(code.file + ":" + std::to_string(location.line) + ":" + std::to_string(location.column) + ": " + message);
+    throw Error(to_string(location) + ": " + message);
   }
 
   Type bad(Location location, const std::string& message) const {
@@ -217,33 +216,18 @@ struct Checker {
 }  // namespace
 
 Type type_of(const Expression& expression, const Environment& environment) {
-  static const Code dummy;
-  return Checker{environment, dummy, false, false}.of(expression);
+  return Checker{environment, false, false}.of(expression);
 }
 
-void collect_variables(const Code& code, const std::function<void(const std::string&)>& visit) {
-  std::function<void(const Expression&)> walk = [&](const Expression& expression) {
-    if (expression.operation == Operation::Variable) visit(expression.text);
-    for (auto& child : expression.children) walk(child);
-  };
-
-  if (code.is_condition) walk(code.condition);
-
-  for (auto& statement : code.statements) {
-    visit(statement.variable);
-    walk(statement.value);
-  }
-}
-
-void infer(const std::vector<const Code*>& codes, Environment& environment, bool final) {
+void infer(const std::vector<const Expression*>& conditions, const std::vector<const std::vector<Statement>*>& scripts, Environment& environment,
+           bool final) {
   // 代入の右辺の型で左辺の型を決める。int <- float は float に広げる
   for (bool changed = true; changed;) {
     changed = false;
+    Checker checker{environment, false, false};
 
-    for (const Code* code : codes) {
-      Checker checker{environment, *code, false, false};
-
-      for (auto& statement : code->statements) {
+    for (const std::vector<Statement>* statements : scripts) {
+      for (auto& statement : *statements) {
         Type value_type = checker.of(statement.value);
         if (value_type == Type::Unknown) continue;
 
@@ -268,17 +252,17 @@ void infer(const std::vector<const Code*>& codes, Environment& environment, bool
     }
   }
 
-  for (const Code* code : codes) {
-    Checker checker{environment, *code, true, final};
+  Checker checker{environment, true, final};
 
-    if (code->is_condition) {
-      Type type = checker.of(code->condition);
-      if (type != Type::Unknown && type != Type::Boolean) {
-        checker.fail(code->condition.location, std::string("condition must be bool, got ") + type_name(type));
-      }
+  for (const Expression* condition : conditions) {
+    Type type = checker.of(*condition);
+    if (type != Type::Unknown && type != Type::Boolean) {
+      checker.fail(condition->location, std::string("condition must be bool, got ") + type_name(type));
     }
+  }
 
-    for (auto& statement : code->statements) checker.assign(statement);
+  for (const std::vector<Statement>* statements : scripts) {
+    for (auto& statement : *statements) checker.assign(statement);
   }
 }
 

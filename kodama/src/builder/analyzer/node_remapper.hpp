@@ -20,7 +20,8 @@ class NodeRemapper {
  private:
   void copy_base(const ir::Node& from, ir::Node& to) const;
   ir::Ports copy_ports(const ir::Ports& ports) const;
-  std::shared_ptr<script::Code> copy_code(const std::shared_ptr<script::Code>& code) const;
+  std::unique_ptr<script::Expression> copy_condition(const script::Expression& condition) const;
+  std::vector<script::Statement> copy_statements(const std::vector<script::Statement>& statements) const;
   void rename(script::Expression& expression) const;
 
   std::function<std::string(const std::string&)> resolve_;

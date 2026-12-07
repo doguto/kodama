@@ -66,34 +66,34 @@ ir::Signature SignatureBuilder::build() const {
     declare(use.key, use.type, use.location, "'" + use.key + "' is " + script::type_name(use.type) + " here");
   }
 
-  for (auto* code : usage.codes) {
-    std::function<void(const script::Expression&)> walk;
-    auto check = [&](const std::string& name, Location location) {
-      first_seen.emplace(name, location);
+  auto check = [&](const std::string& name, Location location) {
+    first_seen.emplace(name, location);
 
-      auto found = known.find(name);
-      if (found == known.end()) return;
+    auto found = known.find(name);
+    if (found == known.end()) return;
 
-      script::Type type = script_type_of(*found->second.type);
-      if (type == script::Type::Unknown) {
-        fail(location, "'" + name + "' is " + type_name(*found->second.type) + ", which scripts cannot use");
-      }
-      environment[name] = {type, true};
-    };
+    script::Type type = script_type_of(*found->second.type);
+    if (type == script::Type::Unknown) {
+      fail(location, "'" + name + "' is " + type_name(*found->second.type) + ", which scripts cannot use");
+    }
+    environment[name] = {type, true};
+  };
 
-    walk = [&](const script::Expression& expression) {
-      if (expression.operation == script::Operation::Variable) check(expression.text, expression.location);
-      for (auto& child : expression.children) walk(child);
-    };
+  std::function<void(const script::Expression&)> walk = [&](const script::Expression& expression) {
+    if (expression.operation == script::Operation::Variable) check(expression.text, expression.location);
+    for (auto& child : expression.children) walk(child);
+  };
 
-    if (code->is_condition) walk(code->condition);
-    for (auto& statement : code->statements) {
+  for (auto* condition : usage.conditions) walk(*condition);
+
+  for (auto* statements : usage.scripts) {
+    for (auto& statement : *statements) {
       check(statement.variable, statement.location);
       walk(statement.value);
     }
   }
 
-  script::infer(usage.codes, environment, context_.global.strict);
+  script::infer(usage.conditions, usage.scripts, environment, context_.global.strict);
 
   ir::Signature out;
   auto add = [&](const std::string& key, const SlotType* type, bool exact) {

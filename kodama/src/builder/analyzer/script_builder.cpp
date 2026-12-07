@@ -19,35 +19,41 @@ std::vector<Location> locations(const Element& element, std::string_view key) {
   return {};
 }
 
-}  // namespace
-
-std::shared_ptr<script::Code> ScriptBuilder::build_code(const Element& element, const char* key, const bool condition) {
+const std::string& source_of(const Element& element, const char* key) {
   const std::string* source = element.get_attribute_value(key);
   if (!source) fail(element, "<" + element.name + "> requires '" + key + "'");
+  return *source;
+}
 
-  auto code = condition ? script::parse_condition(*source, file_of(element.location), locations(element, key))
-                        : script::parse_script(*source, file_of(element.location), locations(element, key));
+}  // namespace
 
-  if (condition) check_expression(code->condition);
+std::unique_ptr<script::Expression> ScriptBuilder::build_condition(const Element& element) {
+  auto condition = std::make_unique<script::Expression>(
+      script::parse_condition(source_of(element, "if"), file_of(element.location), locations(element, "if")));
+  check_expression(*condition);
 
-  for (auto& statement : code->statements) {
+  context_.usage.conditions.push_back(condition.get());
+  return condition;
+}
+
+std::vector<script::Statement> ScriptBuilder::build_script(const Element& element) {
+  auto statements = script::parse_script(source_of(element, "code"), file_of(element.location), locations(element, "code"));
+
+  for (auto& statement : statements) {
     if (is_root_key(statement.variable)) fail(statement.location, at_message);
 
     check_expression(statement.value);
     context_.usage.written.insert(statement.variable);
   }
 
-  context_.usage.codes.push_back(code.get());
-  return code;
+  return statements;
 }
 
-std::shared_ptr<script::Code> ScriptBuilder::case_condition(const std::string& variable, const std::string& case_value, const Location& location) {
-  auto code = std::make_shared<script::Code>();
-  code->file = file_of(location);
-  code->is_condition = true;
-  code->condition.operation = script::Operation::Equal;
-  code->condition.location = location;
-  code->condition.children.push_back(operand(variable, location));
+std::unique_ptr<script::Expression> ScriptBuilder::case_condition(const std::string& variable, const std::string& case_value, const Location& location) {
+  auto condition = std::make_unique<script::Expression>();
+  condition->operation = script::Operation::Equal;
+  condition->location = location;
+  condition->children.push_back(operand(variable, location));
 
   // BT.CPP と同じく "1" を string とも int とも比べられるよう、変数の型に合わせて読む
   script::Expression case_expression = operand(case_value, location);
@@ -57,9 +63,9 @@ std::shared_ptr<script::Code> ScriptBuilder::case_condition(const std::string& v
     case_expression.text = case_value;
   }
 
-  code->condition.children.push_back(std::move(case_expression));
-  context_.usage.codes.push_back(code.get());
-  return code;
+  condition->children.push_back(std::move(case_expression));
+  context_.usage.conditions.push_back(condition.get());
+  return condition;
 }
 
 void ScriptBuilder::check_expression(const script::Expression& expression) {
