@@ -20,7 +20,7 @@ class ScriptBuilder {
   std::vector<script::Statement> build_script(const xml::Element& element);
 
   // Switch の1つの case の条件 `variable == case_value`
-  std::unique_ptr<script::Expression> case_condition(const std::string& variable, const std::string& case_value, const Location& location);
+  std::unique_ptr<script::Expression> build_case_condition(const std::string& variable, const std::string& case_value, const Location& location) const;
 
  private:
   // ツリーの中身では '@' を使えない。Condition の呼び出しは、引数をポートとして検査する

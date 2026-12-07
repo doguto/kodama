@@ -8,15 +8,15 @@ namespace {
 
 class Parser {
  public:
-  Parser(std::string_view text, const std::string& file, const std::vector<Location>& locations) : lexer_(text, file, locations) {}
+  Parser(const std::string_view text, const std::string& file, const std::vector<Location>& locations) : lexer_(text, file, locations) {}
 
-  Expression condition() {
+  Expression parse_condition() {
     Expression result = expression();
     if (lexer_.token().kind != TokenKind::End) lexer_.fail(lexer_.token().at, "unexpected '" + lexer_.token().text + "'");
     return result;
   }
 
-  std::vector<Statement> script() {
+  std::vector<Statement> parse_statements() {
     std::vector<Statement> statements;
 
     while (lexer_.token().kind != TokenKind::End) {
@@ -254,11 +254,11 @@ class Parser {
 }  // namespace
 
 Expression parse_condition(std::string_view text, const std::string& file, const std::vector<Location>& locations) {
-  return Parser(text, file, locations).condition();
+  return Parser(text, file, locations).parse_condition();
 }
 
-std::vector<Statement> parse_script(std::string_view text, const std::string& file, const std::vector<Location>& locations) {
-  return Parser(text, file, locations).script();
+std::vector<Statement> parse_statements(std::string_view text, const std::string& file, const std::vector<Location>& locations) {
+  return Parser(text, file, locations).parse_statements();
 }
 
 }  // namespace kodama::script

@@ -21,8 +21,12 @@ using Environment = std::map<std::string, VariableType, std::less<>>;
 //   final = false（登録内容を知らない検査ツール）: 型の決まらない変数は未登録の葉のポート由来かもしれないので保留
 //   final = true : 型の決まらない変数はエラー
 // 推論では int に float を代入すると float に広げる。それ以外の食い違いはエラー。
-void infer(const std::vector<const Expression*>& conditions, const std::vector<const std::vector<Statement>*>& scripts, Environment& environment,
-           bool final);
+void infer(
+  const std::vector<const Expression*>& conditions,
+  const std::vector<const std::vector<Statement>*>& scripts,
+  Environment& environment,
+  bool final
+);
 
 // 検査済みの前提
 Type type_of(const Expression& expression, const Environment& environment);

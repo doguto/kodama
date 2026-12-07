@@ -3,6 +3,7 @@
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/script_literal.hpp"
 #include "builder/helper/key_notation_helper.hpp"
+#include "builder/helper/location_helper.hpp"
 #include "builder/type_name.hpp"
 #include "script/parser.hpp"
 
@@ -10,26 +11,12 @@ namespace kodama::builder {
 
 using xml::Element;
 
-namespace {
-
-std::string file_of(const Location& location) { return location.file ? *location.file : std::string(); }
-
-std::vector<Location> locations(const Element& element, std::string_view key) {
-  if (auto* positions = element.positions_of(key)) return *positions;
-  return {};
-}
-
-const std::string& source_of(const Element& element, const char* key) {
-  const std::string* source = element.get_attribute_value(key);
-  if (!source) fail(element, "<" + element.name + "> requires '" + key + "'");
-  return *source;
-}
-
-}  // namespace
-
 std::unique_ptr<script::Expression> ScriptBuilder::build_condition(const Element& element) {
   auto condition = std::make_unique<script::Expression>(
-      script::parse_condition(source_of(element, "if"), file_of(element.location), locations(element, "if")));
+    script::parse_condition(require_attribute(element, "if"),
+      file_name_of(element.location),
+      attribute_positions(element, "if"))
+  );
   check_expression(*condition);
 
   context_.usage.conditions.push_back(condition.get());
@@ -37,7 +24,11 @@ std::unique_ptr<script::Expression> ScriptBuilder::build_condition(const Element
 }
 
 std::vector<script::Statement> ScriptBuilder::build_script(const Element& element) {
-  auto statements = script::parse_script(source_of(element, "code"), file_of(element.location), locations(element, "code"));
+  auto statements = script::parse_statements(
+    require_attribute(element, "code"),
+    file_name_of(element.location),
+    attribute_positions(element, "code")
+  );
 
   for (auto& statement : statements) {
     if (is_root_key(statement.variable)) fail(statement.location, at_message);
@@ -49,7 +40,7 @@ std::vector<script::Statement> ScriptBuilder::build_script(const Element& elemen
   return statements;
 }
 
-std::unique_ptr<script::Expression> ScriptBuilder::case_condition(const std::string& variable, const std::string& case_value, const Location& location) {
+std::unique_ptr<script::Expression> ScriptBuilder::build_case_condition(const std::string& variable, const std::string& case_value, const Location& location) const {
   auto condition = std::make_unique<script::Expression>();
   condition->operation = script::Operation::Equal;
   condition->location = location;

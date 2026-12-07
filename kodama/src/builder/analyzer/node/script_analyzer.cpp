@@ -5,7 +5,7 @@
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element) {
+std::unique_ptr<ir::Node> ScriptAnalyzer::analyze(const xml::Element& element) const {
   check_attributes(element, {"code"});
   if (!element.children.empty()) fail(element, "<Script> must not have children");
 

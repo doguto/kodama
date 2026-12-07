@@ -10,6 +10,12 @@ void fail(const Location& location, const std::string& message) { throw Error(to
 
 void fail(const xml::Element& element, const std::string& message) { fail(element.location, message); }
 
+const std::string& require_attribute(const xml::Element& element, const std::string_view key) {
+  const std::string* value = element.get_attribute_value(key);
+  if (!value) fail(element, "<" + element.name + "> requires '" + std::string(key) + "'");
+  return *value;
+}
+
 void check_attributes(const xml::Element& element, const std::initializer_list<std::string_view> allowed_keys) {
   for (const auto &attribute_name: element.attributes | std::views::keys) {
     bool ok = false;

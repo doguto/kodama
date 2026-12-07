@@ -8,12 +8,11 @@
 
 namespace kodama::builder {
 
-// <Switch> と <SwitchN>
 class SwitchAnalyzer {
  public:
   explicit SwitchAnalyzer(TreeContext& context) : context_(context) {}
 
-  std::unique_ptr<ir::Node> analyze(const xml::Element& element);
+  std::unique_ptr<ir::Node> analyze(const xml::Element& element) const;
 
  private:
   TreeContext& context_;

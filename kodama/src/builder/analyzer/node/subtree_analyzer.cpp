@@ -15,22 +15,21 @@ namespace kodama::builder {
 using xml::Element;
 
 std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
-  const std::string* id = element.get_attribute_value("id");
-  if (!id) fail(element, "<SubTree> requires 'id'");
+  const std::string& id = require_attribute(element, "id");
   if (!element.children.empty()) fail(element, "<SubTree> must not have children");
 
   GlobalContext& global = context_.global;
   const std::vector<std::string>& call_stack = global.call_stack;
-  if (std::find(call_stack.begin(), call_stack.end(), *id) != call_stack.end()) fail(element, "recursive SubTree '" + *id + "'");
+  if (std::find(call_stack.begin(), call_stack.end(), id) != call_stack.end()) fail(element, "recursive SubTree '" + id + "'");
 
-  auto definition = global.definitions.find(*id);
-  if (definition == global.definitions.end()) fail(element, "unknown tree '" + *id + "'");
+  auto definition = global.definitions.find(id);
+  if (definition == global.definitions.end()) fail(element, "unknown tree '" + id + "'");
 
   const AnalyzedTree& callee = TreeAnalyzer(global).analyze(*definition->second);
 
   // 非公開キーの接頭辞は、id と id ごとの呼び出し回数で作る
   Scope scope;
-  scope.prefix = *id + "#" + std::to_string(++context_.calls[*id]) + "/";
+  scope.prefix = id + "#" + std::to_string(++context_.calls[id]) + "/";
   scope.signature = &callee.signature;
 
   // 引数を呼び出し先のシグネチャと照らし合わせ、呼び出し側のキーの使われ方に加える
@@ -47,7 +46,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
     }
 
     auto found = callee.signature.keys.find(attribute_name);
-    if (found == callee.signature.keys.end()) fail(element, "tree '" + *id + "' has no key '" + attribute_name + "'");
+    if (found == callee.signature.keys.end()) fail(element, "tree '" + id + "' has no key '" + attribute_name + "'");
 
     given.insert(attribute_name);
     scope.arguments.emplace_back(attribute_name, attribute_value);
@@ -68,7 +67,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
       continue;
     }
 
-    const std::string description = "key '" + attribute_name + "' of tree '" + *id + "'";
+    const std::string description = "key '" + attribute_name + "' of tree '" + id + "'";
     if (key.written) fail(element, "cannot pass the literal '" + attribute_value + "' to " + description + ", which the tree writes");
     if (!key.type) continue;
 
@@ -108,7 +107,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
     context_.inlined_variables.push_back(std::move(renamed));
   }
 
-  NodeRemapper remapper([&](const std::string& key) { return scope.resolve(key); }, &callee.signature, *id + "/");
+  NodeRemapper remapper([&](const std::string& key) { return scope.resolve(key); }, &callee.signature, id + "/");
   return remapper.remap(*callee.root);
 }
 

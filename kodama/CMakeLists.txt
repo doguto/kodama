@@ -37,6 +37,7 @@ add_library(kodama
   src/builder/generator/flat_tree.cpp
   src/builder/generator/generator.cpp
   src/builder/helper/key_notation_helper.cpp
+  src/builder/helper/location_helper.cpp
   src/builder/ir.cpp
   src/builder/ir_dump.cpp
   src/builder/kind.cpp
