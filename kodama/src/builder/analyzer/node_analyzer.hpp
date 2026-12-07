@@ -13,7 +13,7 @@ class NodeAnalyzer {
  public:
   explicit NodeAnalyzer(TreeContext& context) : context_(context) {}
 
-  std::unique_ptr<ir::Node> analyze(const xml::Element& element);
+  std::unique_ptr<ir::Node> analyze(const xml::Element& element) const;
 
  private:
   TreeContext& context_;

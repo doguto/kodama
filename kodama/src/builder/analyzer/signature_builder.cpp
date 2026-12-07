@@ -21,28 +21,28 @@ ir::Signature SignatureBuilder::build() const {
   std::map<std::string, Known, std::less<>> known;
   std::map<std::string, Location, std::less<>> first_seen;
 
-  for (auto& use : usage.key_uses) {
-    first_seen.emplace(use.key, use.location);
-    if (!use.type) continue;
+  for (auto& key_use : usage.key_uses) {
+    first_seen.emplace(key_use.key, key_use.location);
+    if (!key_use.type) continue;
 
-    auto found = known.find(use.key);
+    auto found = known.find(key_use.key);
     if (found == known.end()) {
-      known[use.key] = {use.type, use.location};
+      known[key_use.key] = {key_use.type, key_use.location};
       continue;
     }
 
-    if (*found->second.type->type != *use.type->type) {
+    if (*found->second.type->type != *key_use.type->type) {
       fail(
-          use.location,
-          "'" + use.key + "' is " + type_name(*use.type) + " here, but " + type_name(*found->second.type) + " in " +
-              to_string(found->second.location));
+        key_use.location,
+        "'" + key_use.key + "' is " + type_name(*key_use.type) + " here, but " + type_name(*found->second.type) + " in " + to_string(found->second.location)
+      );
     }
   }
 
   script::Environment environment;
 
   // 外からスクリプトの型が決まるキー（<Variable> と、呼び出し先のスクリプトだけが使うキー）
-  auto declare = [&](const std::string& name, script::Type type, Location location, const std::string& head) {
+  auto declare = [&](const std::string& name, const script::Type type, Location location, const std::string& head) {
     first_seen.emplace(name, location);
 
     auto found = known.find(name);

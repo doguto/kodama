@@ -13,6 +13,6 @@ namespace kodama::builder {
 [[noreturn]] void fail(const xml::Element& element, const std::string& message);
 
 // keys 以外の属性をエラーにする
-void allow_attributes(const xml::Element& element, std::initializer_list<std::string_view> keys);
+void check_attributes(const xml::Element& element, std::initializer_list<std::string_view> allowed_keys);
 
 }  // namespace kodama::builder

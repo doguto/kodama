@@ -11,8 +11,8 @@ namespace kodama::builder {
 
 std::unique_ptr<ir::Node> IfAnalyzer::analyze(const xml::Element& element) {
   const bool is_while = element.name == "While";
-  if (is_while) allow_attributes(element, {"if", "else", "loop_count"});
-  else allow_attributes(element, {"if", "else"});
+  if (is_while) check_attributes(element, {"if", "else", "loop_count"});
+  else check_attributes(element, {"if", "else"});
   if (element.children.size() != 1) fail(element, "<" + element.name + "> must have exactly one child");
 
   Status otherwise = is_while ? Status::Failure : Status::Success;
@@ -37,7 +37,7 @@ std::unique_ptr<ir::Node> IfAnalyzer::analyze(const xml::Element& element) {
   out->kind = is_while ? Kind::While : Kind::If;
   if (is_while) out->parameter = loop_count;
   out->second_parameter = static_cast<int32_t>(otherwise);
-  out->condition = ScriptBuilder(context_).code(element, "if", true);
+  out->condition = ScriptBuilder(context_).build_code(element, "if", true);
   out->child = NodeAnalyzer(context_).analyze(element.children[0]);
   return out;
 }
