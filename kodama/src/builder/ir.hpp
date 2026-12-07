@@ -12,7 +12,7 @@
 #include "kodama/blackboard/slot.hpp"
 #include "kodama/core/location.hpp"
 #include "kodama/core/status.hpp"
-#include "kodama/detail/tree/kind.hpp"
+#include "builder/kind.hpp"
 #include "script/ast.hpp"
 #include "script/check.hpp"
 
@@ -86,6 +86,8 @@ class Control final : public Node {
   void accept(Visitor& visitor) override;
 
   Kind kind = Kind::Sequence;
+
+  // Parallel・ParallelAll は Analyzer が確定した成功・失敗のしきい値（どちらも 1 から子の数まで）
   int32_t parameter = 0;
   int32_t second_parameter = 0;
 

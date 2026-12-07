@@ -2,9 +2,11 @@
 
 #include <new>
 
-#include "node/port_declaration_scope.hpp"
+#include "component/port_declaration_scope.hpp"
+#include "builtin/always_action.hpp"
+#include "builtin/sleep_action.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 const NodeSchema::Port* NodeSchema::port(const std::string_view name) const {
   for (auto& port : ports)
@@ -52,4 +54,13 @@ const NodeSchema* NodeCatalog::find(const std::string_view id) const {
   return found == schemas_.end() ? nullptr : &found->second;
 }
 
-}  // namespace kodama
+void add_builtin_actions(NodeCatalog& catalog) {
+  catalog.add<builtin::AlwaysAction<Status::Success>>("AlwaysSuccess", NodeCategory::Action);
+  catalog.add<builtin::AlwaysAction<Status::Failure>>("AlwaysFailure", NodeCategory::Action);
+  catalog.mark_constant("AlwaysSuccess", Status::Success);
+  catalog.mark_constant("AlwaysFailure", Status::Failure);
+  catalog.add<builtin::SleepAction>("Sleep", NodeCategory::Action);
+  catalog.add<builtin::SleepAction>("Wait", NodeCategory::Action);
+}
+
+}  // namespace kodama::builder

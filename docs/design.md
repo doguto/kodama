@@ -1,6 +1,6 @@
 # kodama 設計メモ
 
-2026-12-06 時点の設計と実装のまとめ。
+2026-12-07 時点の設計と実装のまとめ。
 
 ## 目的と前提
 
@@ -49,29 +49,32 @@ flowchart LR
 
 ## 構成と責務
 
-コアは静的ライブラリ（`libkodama`）。公開ヘッダは `include/kodama/`（そのうち `Tree` のインラインの `tick` から使うだけで API ではない部分は `include/kodama/detail/`）、実装と内部ヘッダ（XML パーサ・式言語・構築の各段階・種類ごとの実行時ノード）は `src/` に置く。依存は下から上への一方向で、下の層は上の層を知らない。
+コアは静的ライブラリ（`libkodama`）。公開ヘッダは `include/kodama/`（そのうち `Tree` のインラインの `tick` やユーザーが継承するクラスから使うだけで API ではない部分は `include/kodama/detail/`）、実装と内部ヘッダ（XML パーサ・式言語・構築の各段階・組み込みのノード）は `src/` に置く。依存は下から上への一方向で、下の層は上の層を知らない。`src/` にしかない内部のものは、ディレクトリと同じ名前空間（`kodama::builder`・`kodama::script`・`kodama::builtin`）に置く。
+
+層は「strand の上で実行されるか」で分ける。ポートを持つことと、strand に積まれて動くことは別の話なので、`Condition` は component に、`Action`・`Decorator` は runtime に置く。
 
 ```mermaid
 flowchart BT
   core["core<br/>Status・Error・parse"]
-  blackboard["blackboard<br/>Slot・Blackboard・In / Out"]
-  node["node<br/>Component・Node・Action・Condition・Decorator・Context"]
-  tree["tree<br/>Kind・TreeDefinition"]
-  runtime["runtime<br/>Strand・組み込みノード<br/>Inbox・Waker"]
-  facade["Tree<br/>（tree.hpp）"]
-  xml["xml<br/>XML パーサ"]
-  file["TreeBuilder<br/>Analyzer・Optimizer・Generator"]
+  blackboard["blackboard<br/>Slot・Blackboard"]
+  component["component<br/>Component・In / Out・Context・Condition"]
+  runtime["runtime<br/>Node・Strand・Tree・Inbox・Waker<br/>Action・Decorator"]
   script["script<br/>パーサ・意味解析・コンパイル"]
+  builtin["builtin<br/>組み込みの制御ノード・Action"]
+  builder["builder<br/>TreeBuilder・catalog・Kind<br/>Analyzer・Optimizer・Generator・XML パーサ"]
   blackboard --> core
-  node --> blackboard
-  tree --> node
-  runtime --> tree
-  facade --> runtime
-  file --> facade
-  file --> xml
-  file --> script
+  component --> blackboard
+  runtime --> component
   script --> blackboard
+  builtin --> runtime
+  builtin --> script
+  builder --> builtin
 ```
+
+- **component**：ユーザーが書くものの部品。ポートの宣言と、式の中で呼ぶ `Condition`。実行の仕組み（strand・tick の順序）を知らない
+- **runtime**：strand に積まれて実行されるもの。約束事の `Node`（`tick`・`next`・`halt`）と、それを動かす `Strand`・`Tree`。ユーザーが継承する `Action`・`Decorator` も `Node` なのでここに置く。`Node` はユーザーが直接継承しないので `detail/` に置く
+- **builtin**：組み込みのノード。runtime の約束事（`Node`・`Action`）の上に作った実装で、条件は script の式の木で持つ。基盤の runtime はこれを知らず、使うのは builder だけ
+- **builder**：定義ファイルから `Tree` を作る。ノードの種類 `Kind` や平らにした木は builder の中だけで使い、実行時には残らない
 
 | ファイル | 責務 |
 | --- | --- |
@@ -80,41 +83,39 @@ flowchart BT
 | `core/location.hpp` | 定義ファイルの中の位置 `Location`（行・列） |
 | `blackboard/slot.hpp` | 値1つぶんの箱（値・version）と、型ごとの操作の表 `SlotType` |
 | `blackboard/blackboard.hpp` | キー名 → スロットの表。名前で引くのは構築時だけ |
-| `blackboard/port.hpp` | `In<T>`・`Out<T>`（スロットへのポインタ）。作られるときに、builder が立てた受け皿へ自分を宣言する |
-| `node/context.hpp` | `Context`（tick 番号、遅延取得の時刻） |
-| `node/component.hpp` | すべての基底 `Component`（データを持たない）と、ポートの宣言 `PortDeclaration` |
-| `src/node/port_declaration_scope.hpp` | builder が `Component` を作る間だけ立てる、ポートの宣言の受け皿 `PortDeclarationScope` |
-| `node/node.hpp` | strand に積まれるものの基底 `Node : Component`（`tick`・`next`・`halt`、`need_check`・`used_action`）と `NodeResult` |
-| `node/action.hpp` | XML の要素として書く葉 `Action : Node`（`on_start`・`on_tick`・`on_halt`） |
-| `node/condition.hpp` | 式の中で呼ぶ条件 `Condition : Component`（`evaluate`）。strand には積まないので `Node` ではない |
-| `node/decorator.hpp` | 独自デコレータの基底 `Decorator : Node` と、子の操作 `Child` |
-| `detail/tree/kind.hpp` | ノードの種類 `Kind` と、種類ごとの分類（デコレータ・葉・Parallel） |
-| `detail/tree/definition.hpp` | `TreeDefinition`：平らにしたツリーと、構築時の解析結果。作ったあとは変わらない |
+| `component/component.hpp` | ポートを持つものの基底 `Component`（データを持たない）と、ポートの宣言 `PortDeclaration` |
+| `component/port.hpp` | `In<T>`・`Out<T>`（スロットへのポインタ）。作られるときに、builder が立てた受け皿へ自分を宣言する |
+| `component/context.hpp` | `Context`（tick 番号、遅延取得の時刻） |
+| `component/condition.hpp` | 式の中で呼ぶ条件 `Condition : Component`（`evaluate`）。strand には積まないので `Node` ではない |
+| `src/component/port_declaration_scope.hpp` | builder が `Component` を作る間だけ立てる、ポートの宣言の受け皿 `PortDeclarationScope` |
+| `detail/runtime/node.hpp` | strand に積まれるものの基底 `Node : Component`（`tick`・`next`・`halt`、`need_check`・`used_action`）と `NodeResult` |
+| `runtime/action.hpp` | XML の要素として書く葉 `Action : Node`（`on_start`・`on_tick`・`on_halt`） |
+| `runtime/decorator.hpp` | 独自デコレータの基底 `Decorator : Node` と、子の操作 `Child` |
+| `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
+| `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
+| `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
+| `src/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysAction`：`AlwaysSuccess`・`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）。1クラス1ファイル |
+| `tree.hpp` | `Tree`：実行時ノードの配列・Blackboard・メインの `Strand` を持つ実行インスタンス。上の部品を束ねる窓口 |
 | `tree_builder.hpp` | `TreeBuilder`：Action・独自デコレータ・Condition の登録と、定義ファイルから `Tree` を作る入口 |
 | `src/builder/parser/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
 | `src/builder/tree_builder.cpp` | `TreeBuilder` の実装。XML の読み込み → Analyzer → Optimizer → Generator の順に呼ぶ |
+| `src/builder/kind.hpp` | ノードの種類 `Kind` と、種類ごとの分類（デコレータ・Parallel）、Parallel のしきい値の読み方 |
 | `src/builder/ir.hpp` | Analyzer・Optimizer・Generator の間で渡す中間表現 |
 | `src/builder/ir_dump.hpp` | `TreeBuilder::dump_ir` が使う、IR を人が読む文字列にする関数 |
-| `src/builder/catalog.hpp` | 登録された種別 → 生成関数・分類（Action・Decorator・Condition）・ポートの一覧の `NodeCatalog` |
+| `src/builder/catalog.hpp` | 登録された種別 → 生成関数・分類（Action・Decorator・Condition）・ポートの一覧の `NodeCatalog`。登録不要の Action を入れる `add_builtin_actions` |
 | `src/builder/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
-| `src/builder/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み）と、スロットの配置。詳細は [optimazation.md](optimazation.md) |
-| `src/builder/generator/` | 平坦化、スロットの確保、種類ごとの実行時ノードの生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値） |
-| `src/node/builtin.hpp` | 登録不要の Action（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`・`Wait`） |
+| `src/builder/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み）と、スロットの配置。詳細は [optimization.md](optimization.md) |
+| `src/builder/generator/` | 平坦化（`flat_tree.hpp`）、スロットの確保、種類ごとの実行時ノードの生成とポートの接続、スクリプトのコンパイル |
 | `src/script/ast.hpp` | 式言語の AST（位置付き）と型 |
 | `src/script/parser.hpp` | 字句・構文解析。XML 属性の中の位置までエラーに出す |
 | `src/script/check.hpp` | 意味解析：代入からの型推論と型検査 |
 | `src/script/compiler.hpp` | 型の決まった式の木へのコンパイル（`compile_condition`・`compile_script`）と評価 |
 | `src/script/slot_kind.hpp` | スクリプトから使えるスロットの C++ 型 `SlotKind` |
-| `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
-| `src/runtime/node/builtin/` | 組み込みのノード（`SequenceNode`・`ParallelNode`・`WhileNode` など）。1クラス1ファイル |
-| `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
-| `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
-| `tree.hpp` | `Tree`：`TreeDefinition` から作る実行インスタンス。上の部品を束ねる窓口 |
 
 ### 定義とインスタンス
 
-- **`TreeDefinition`**（定義）：平坦化した構造と、構造だけで決まる解析結果。Generator が作る
-- **`Tree`**（インスタンス）：`TreeDefinition`・Blackboard・種類ごとの実行時ノード・メインの `Strand` を持つ。実行時ノード（組み込み・Action・独自デコレータ）と式の中の Condition は、`Tree` が持つ 1 つの領域（`node_memory_`）に前順で置く。tick で上り下りする親子がメモリ上でも近くなり、ヒープの散らかり具合で配置が変わらない。登録した型は `ComponentFactory` が大きさとアラインメントを持ち、builder が用意した場所に作る。`TreeBuilder::build` で作り、1つの `TreeBuilder` から別々の Blackboard を持つインスタンスをいくつでも作れる
+- **定義**：定義ファイルを解析した IR（`ir::Tree`）。builder の中だけで使い、`Tree` には残らない
+- **`Tree`**（インスタンス）：Blackboard・前順に並べた実行時ノード・最長チェーン（strand の容量）・メインの `Strand` を持つ。実行時ノード（組み込み・Action・独自デコレータ）と式の中の Condition は、`Tree` が持つ 1 つの領域（`node_memory_`）に前順で置く。tick で上り下りする親子がメモリ上でも近くなり、ヒープの散らかり具合で配置が変わらない。登録した型は `ComponentFactory` が大きさとアラインメントを持ち、builder が用意した場所に作る。`TreeBuilder::build` で作り、1つの `TreeBuilder` から別々の Blackboard を持つインスタンスをいくつでも作れる
 
 定義の読み直しは「`build` をもう一度呼んで、`Tree` を差し替える」で済む。
 
@@ -127,8 +128,8 @@ flowchart LR
 
 - **ツリーと変数**：ツリーは自分のキーだけで閉じ、単体で検査できる。根と SubTree に違いはなく、どのツリーも入口にできる（下の節）
 - **SubTree の展開**：呼び出し先の展開済みの木を複製し、呼び出しごとの `Scope`（引数の表・`_autoremap`・非公開キーの接頭辞）で `{key}` とスクリプトの変数を書き換えて埋め込む。展開後は普通のツリーなので、実行系は SubTree を知らない。ノード名は `Approach/Copy` のように呼び出しの経路を付ける
-- **最適化**：Optimizer が、実行結果を変えずに木を書き換える（SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` などの除去、SubTree のリテラルの引数で決まる分岐の畳み込み）。詳細は [optimazation.md](optimazation.md)
-- **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick の速さには関わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
+- **最適化**：Optimizer が、実行結果を変えずに木を書き換える（SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` などの除去、SubTree のリテラルの引数で決まる分岐の畳み込み）。詳細は [optimization.md](optimization.md)
+- **常に実行時に読む**：読み込みから生成までは起動時に1回だけで（典型的なロボットのツリー（38ノード、Condition の呼び出し60個）で約 0.2 ms）、tick の速さには関わらない。C++ を生成する本番ビルドも試したが、tick の速さが変わらないので入れていない
 - **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
 - **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文・構造・スクリプトを検査する。登録される種別は実行時にしか分からないので、未登録の種別（Action・独自デコレータ・Condition）のポートは検査せず、`build` の解析で検査する
 - 各段階の詳細は [build_pipeline.md](build_pipeline.md)
@@ -220,7 +221,7 @@ flowchart LR
   s["code / if 属性"] --> p["parse<br/>位置付き AST"] --> r["SubTree の付け替え<br/>変数名 / リテラル"] --> c["infer<br/>Analyzer"] --> g["compile_condition / compile_script<br/>Generator・スロットに解決"]
 ```
 
-- **ノード**：`Script` は組み込みの葉（IR では `ir::Script`、`Kind::Script`）。`If`・`While` はデコレータ（`Kind::If`・`Kind::While`）、`IfElse`・`Switch` は制御ノードで、どれも条件の式を実行時ノードの中に持つ。条件は木のノードにならない
+- **ノード**：`Script` は組み込みの葉（IR では `ir::Script`、`Kind::Script`。最適化でできた定数は `ir::Constant`、`Kind::Constant`）。`If`・`While` はデコレータ（`Kind::If`・`Kind::While`）、`IfElse`・`Switch` は制御ノードで、どれも条件の式を実行時ノードの中に持つ。条件は木のノードにならない
 - **意味解析は Analyzer でツリーごとに1回**：登録時に読んだポートの型・`<Variable>`・呼び出し先のシグネチャ・Condition の呼び出しの引数を固定の種にして、代入の右辺から左辺の型を不動点まで推論し（int ← float は float に広げる）、全部の式を型検査する。決まらない変数は「何も定義していない」エラー。ポートの型と食い違う代入もここで見つかる。入口かどうかで扱いを変えない
 - **SubTree**：変数名はポートと同じ規則で付け替える。リテラルが渡された変数は定数になり、そこへの代入はエラー。スクリプトの中で `@` は使えない
 - **評価**：式を、型ごとのノード（`BooleanExpression`・`IntegerExpression`・`FloatExpression`・`StringExpression`）の木にして、仮想関数 `evaluate()` で評価する。スロットの C++ 型による分岐は `compile` で済ませるので、評価中に型を調べず、確保もしない。「変数 比較 変数」「変数 比較 定数」は葉ごと 1 つのノードにまとめる。`&&`・`||` は短絡評価。代入は `Assignment` の列。Condition の呼び出しは、Condition のインスタンスと `Tree` の `Context` を持つ `BooleanExpression` になる
@@ -231,19 +232,20 @@ flowchart LR
 
 ### ツリー
 
-ツリーは行きがけ順（pre-order）に並べた配列で持つ。
+ツリーは行きがけ順（pre-order）に並べた配列で持つ。Generator が IR を平らにして（`flatten()`）、各ノードに種類ごとの実行時ノードを1つ作り、同じ順で `Tree` に並べる。
 
 ```cpp
-struct Node {
+// builder の中だけで使う（src/builder/generator/flat_tree.hpp）
+struct FlatNode {
   Kind kind;
   uint32_t end;              // この部分木の最後のノードの次の添字
-  int32_t parameter;         // Timeout のミリ秒、Repeat の回数など
-  int32_t second_parameter;  // Parallel の失敗しきい値、If・While の偽のときの Status
+  const ir::Node* source;    // パラメータ・条件・ポートは元の IR から読む
 };
 ```
 
-- ノード `index` の最初の子は `index + 1`、子 `child` の次の兄弟は `nodes[child].end`。部分木の範囲が `[index, end)` で表せる
-- 構造（`TreeDefinition`）は変わらないデータで、実行状態は添字ごとのノード（`Node`）が持つ。Generator が `TreeDefinition` の各ノードに対して種類ごとのクラスを1つ作り、子の添字・条件の式・Action のインスタンスなどを渡す
+- ノード `index` の最初の子は `index + 1`、子 `child` の次の兄弟は `nodes[child].end`。部分木の範囲が `[index, end)` で表せる。実行時ノードは子を添字で持つ
+- 平らにした木は構築が終わると捨てる。`Tree` に残るのは、実行時ノードの配列と、根から葉までの最長の段数（strand の容量に使う）だけ
+- 実行状態は添字ごとのノード（`Node`）が持つ。Generator が各ノードに対して種類ごとのクラスを1つ作り、子の添字・パラメータ・条件の式・Action のインスタンスなどを渡す
 
 | 置き場所 | 中身 |
 | --- | --- |
@@ -254,13 +256,6 @@ struct Node {
 | `WhileNode`・`TimeoutNode` | 子に入っているか |
 | `Action`・`Decorator` | 開始済みか（`on_start` を呼んだか） |
 | `Strand`（`Tree::main_`・`ParallelNode`・`Decorator`） | 実行中のノードの stack（後述） |
-
-構造側（`TreeDefinition`）の解析結果：
-
-| フィールド | 中身 |
-| --- | --- |
-| `max_depth` | ルートから葉までの最長の段数。strand の容量に使う |
-| `parallel_success_threshold` / `parallel_failure_threshold` | Parallel の成功・失敗しきい値 |
 
 ### 構築 API
 
@@ -424,7 +419,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 | `Switch` | 子に入るときだけ case の条件を前から評価し、最初に真の case の子、なければ最後の子（default）を実行する |
 | `IfElse` | 子に入るときだけ条件を評価し、真なら 1 番目、偽なら 2 番目の子を実行する |
 
-`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。どちらも 1 から子の数までで、範囲の外は構築時エラー（`analyze()` で検査する）。失敗のしきい値は「子の数 − 成功のしきい値 + 1」を上限に切り詰める（成功に届かなくなった時点で Failure にする）。`compute_layout()` で計算しておく（`TreeDefinition::parallel_success_threshold` / `parallel_failure_threshold`）。
+`Parallel` のしきい値は、正の値ならその数、負の値なら「子の数 + 値 + 1」（`-1` で全部）、0 なら成功は全部・失敗は1。どちらも 1 から子の数までで、範囲の外は構築時エラー。失敗のしきい値は「子の数 − 成功のしきい値 + 1」を上限に切り詰める（成功に届かなくなった時点で Failure にする）。子の数は Analyzer のあとで変わらないので、Analyzer が確定した値を `ir::Control` の `parameter`・`second_parameter` に入れ、Generator はそのまま `ParallelNode` に渡す。
 
 ### Parallel
 
@@ -454,7 +449,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 
 ### 実行方式の比較（2026-12-02、旧実行系）
 
-> 以下は旧実行系（Reactive 系・純粋な葉のメモ・Blackboard の変更を起点にした再評価を持ち、制御ノードを switch で実行する `Executor`）のときの記録。今の実行系は、上に書いた `Node` と strand による方式。
+> 以下は旧実行系（Reactive 系・純粋な葉のメモ・Blackboard の変更を起点にした再評価を持ち、制御ノードを switch で実行する `Executor`）を作ったときの記録。そのとき採用したのは「混合」だったが、今の実行系は初めて入る部分も再帰せず strand に積む、表の「ストランド」に近い方式（上の「strand」「tick の流れ」）。
 
 この方式に決める前に、4つの実行方式を実装して比べた（`bench/results/2026-12-02_engine_comparison.csv`）。
 
@@ -463,7 +458,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 | 再帰 | 毎 tick ルートから再帰 | 一瞬で終わるツリーは最速。Running 中も深さに比例する（深さ200で約1.5μs） |
 | SuperNode | Reactive・Timeout・Parallel がそれぞれスタックを持ち、その間だけ再帰 | Parallel は最速。チェックポイントが多いと遅い（100個で約1.2μs）。一瞬で終わるツリーは再帰の約3倍遅い |
 | ストランド | 経路を1本のスタックで持ち、チェックポイントは目印にする。初めて入る部分もスタック操作 | Running 中はほぼ最速。一瞬で終わるツリーは再帰の約3倍遅い |
-| 混合（採用） | 初めて入る部分は再帰、Running なら経路を記録してストランドで再開 | 一瞬で終わるツリーは再帰並み（+5〜10%）、Running 中はストランド並み（深さ200で約7ns） |
+| 混合（旧実行系で採用） | 初めて入る部分は再帰、Running なら経路を記録してストランドで再開 | 一瞬で終わるツリーは再帰並み（+5〜10%）、Running 中はストランド並み（深さ200で約7ns） |
 
 ## スレッドモデル
 
@@ -486,20 +481,21 @@ while (rclcpp::ok()) {
 }
 ```
 
-## 性能（2026-12-02、旧実行系）
+## 性能
 
-> 旧実行系での計測。Reactive 系と純粋な葉のメモは今はない。今の実行系の結果は [`bench/README.md`](../bench/README.md)。
-
-クラウド VM（2 vCPU）で、BT.CPP 4.11.1 と同じバイナリ内で計測。
+WSL2（Intel Core i7-13700H、GCC 15.2）で、BT.CPP 4.11.1 と同じバイナリ内で計測した 1 tick あたりの時間（`bench/results/latest.csv`）。kodama は最適化なし。ケースの中身とグラフは [`bench/README.md`](../bench/README.md)。実行ごとに 10〜20% ほどぶれる。
 
 | ケース | BT.CPP | kodama |
 | --- | --- | --- |
-| Noop 1個 | 178 ns | 8 ns |
-| Sequence + Noop×1024（毎 tick 全部完了） | 188 μs | 6.6 μs |
-| 葉が Running のまま、深さ200 | 23.6 μs | 5 ns |
-| ReactiveSequence 純粋な条件×256 | 67 μs | 8 ns |
-| ReactiveSequence 純粋でない条件×256 | 63 μs | 841 ns |
-| 典型的なロボットのツリー 67ノード p50 / p99 / p99.9 | 8.7 / 23.4 / 39.9 μs | 60 / 201 / 296 ns |
+| 葉1個 | 103 ns | 6 ns |
+| 葉が Running のまま、深さ200 | 15.0 μs | 4 ns |
+| 条件×256（BT.CPP は ReactiveSequence、kodama は `While`） | 36.5 μs | 737 ns |
+| `Timeout` + 葉1個 | 4.1 μs | 29 ns |
+| ポートの読み出し（Blackboard のキー） | 174 ns | 6 ns |
+| 典型的なロボットのツリー p50 / p99 / p99.9 | 5.3 / 8.3 / 20.5 μs | 68 / 150 / 274 ns |
+
+- ロボットのツリーは、BT.CPP が Reactive の条件30個を含む66ノード、kodama が同じ動きを `While` と式の中の条件で書いた38ノード
+- kodama は 1 tick に Action を1つしか進めないので、Sequence の下に葉を並べたケース（`Wide<N>`）は同じ仕事量の比較にならず、表には入れていない
 
 ## 既知の制約・未実装
 

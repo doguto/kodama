@@ -8,10 +8,10 @@
 #include <vector>
 
 #include "kodama/blackboard/slot.hpp"
-#include "kodama/node/component.hpp"
+#include "kodama/component/component.hpp"
 #include "kodama/tree_builder.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 // 登録された種別ごとの、生成関数とポートの型（PortSchema）
 struct NodeSchema {
@@ -54,4 +54,8 @@ class NodeCatalog {
   std::unordered_map<std::string, NodeSchema> schemas_;
 };
 
-}  // namespace kodama
+// 登録しなくても使える葉: AlwaysSuccess / AlwaysFailure / Sleep milliseconds（Wait は別名）。
+// 同じ名前をユーザーが登録した場合はそちらが優先される
+void add_builtin_actions(NodeCatalog& catalog);
+
+}  // namespace kodama::builder

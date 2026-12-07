@@ -14,7 +14,7 @@ flowchart TD
 | --- | --- | --- |
 | XmlParser | テキスト → `xml::Element` | XML の構文解析のみ |
 | KodamaAnalyzer | `xml::Element` → `ir::Tree`（入口のツリー） | 構文・構造の検査、SubTree の展開、組み込みノードの書き換え、スクリプトの構文解析、型推論と型検査 |
-| KodamaOptimizer | `ir::Tree` → `ir::Tree` | 実行結果を変えない最適化（[optimazation.md](optimazation.md)） |
+| KodamaOptimizer | `ir::Tree` → `ir::Tree` | 実行結果を変えない最適化（[optimization.md](optimization.md)） |
 | KodamaGenerator | `ir::Tree` → `Tree` | 平坦化と実行時の配置、実行時ノードと Action・独自デコレータ・Condition の生成、スクリプトのコンパイル |
 
 - エラーはすべて `kodama::Error` で、どの段階でも `file:line:column` を付ける
@@ -40,7 +40,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 - `set_optimization(false)` で Optimizer を止められる。最適化しても実行結果は変わらないが、ノードの数と添字は変わるので、定義ファイルどおりの構造を見たいときに使う
 - `dump_ir(text, id, blackboard, file)` は `build` と同じ引数で XmlParser → Analyzer → Optimizer まで実行し、Generator に渡す直前の `ir::Tree` を人が読む文字列にして返す（`ir::dump`）。最適化の有無は `set_optimization` に従う。形式は固定しない
 - `build` は定義の文字列を受け取り、ファイルは読まない。ゲームエンジンでは資源管理からバイト列で渡されることが多いため。エラーメッセージに出す名前は最後の引数で渡す
-- 読み込みは起動時に十数 µs なので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
+- 読み込みは起動時に1回だけで、典型的なツリーでも 1 ms に満たない（38ノードで約 0.2 ms）ので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
 - C++ で木を組み立てる API は持たない。テストと `kodama_check` は内部のヘッダを使う
 
 ## 中間表現
@@ -65,7 +65,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 - ファイルの検査：`<Kodama>` は属性を持たない。複数の定義ファイルを受け取り、`<Tree>` の id はファイルをまたいで重複できない。入口の id の存在確認
 - ツリーの検査：`<Variable>` は `<Tree>` の先頭に並べ、その後にノードを 1 つ置く。宣言の重複と初期値
 - 解析の順序：各ツリーは 1 回だけ解析し、シグネチャと SubTree を展開した木をキャッシュする。SubTree に当たったとき、呼び出し先がまだ解析されていなければその場で解析する。再帰呼び出しはエラーにする
-- 要素の検査：使える属性、子の数、整数パラメータ。`Parallel`・`ParallelAll` のしきい値は 1 から子の数まで。ツリーの中身で `@` を使うのはエラー
+- 要素の検査：使える属性、子の数、整数パラメータ。`Parallel`・`ParallelAll` のしきい値は 1 から子の数まで（子の数から確定した値を IR に入れる）。ツリーの中身で `@` を使うのはエラー
 - SubTree の引数：呼び出し先のシグネチャと照らし合わせる。呼び出し先の中身は見ない
   - 呼び出し先にないキー名はエラー
   - `{y}` は呼び出し側の `y` に呼び出し先の型を付ける。呼び出し先のキーが `exact` なら C++ の型、そうでなければスクリプトの型を付ける。`{@y}` は呼び出し側のシグネチャの `root_keys` に載せる
@@ -91,7 +91,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 
 ## KodamaOptimizer
 
-入口の `ir::Tree` を、実行結果を変えずに速く動く形にする。Optimizer は誤りを報告しない。何を最適化するか、なぜ結果が変わらないかは [optimazation.md](optimazation.md)。`TreeBuilder::set_optimization(false)` のときは Optimizer を実行しない。
+入口の `ir::Tree` を、実行結果を変えずに速く動く形にする。Optimizer は誤りを報告しない。何を最適化するか、なぜ結果が変わらないかは [optimization.md](optimization.md)。`TreeBuilder::set_optimization(false)` のときは Optimizer を実行しない。
 
 ```cpp
 Optimizer(catalog, blackboard).optimize(tree);
@@ -111,13 +111,13 @@ Optimizer(catalog, blackboard).optimize(tree);
 
 `ir::Tree`・登録された種別・`Blackboard` から `Tree` を作る。IR は読むだけで書き換えない。
 
-1. IR を行きがけ順の配列に平坦化し、最大の深さ・Parallel のしきい値を計算する
+1. IR を行きがけ順の配列（`FlatTree`）に平坦化し、根から葉までの最長チェーンを数える
 2. スロット配置に従って、まだないスロットを確保し、`<Variable>` の初期値を入れる。型は Analyzer で検査済み
-3. 各ノードに種類ごとのノードを作る。組み込みのノードは `src/runtime/node/builtin/` のもの。登録された Action・独自デコレータはそれ自体が `Node` なので、生成して各ポートにスロットへのポインタを入れ、そのまま使う。リテラルとデフォルト値は名前のないスロットに入れる
+3. 各ノードに種類ごとのノードを作る。組み込みのノードは `src/builtin/` のもの。登録された Action・独自デコレータはそれ自体が `Node` なので、生成して各ポートにスロットへのポインタを入れ、そのまま使う。リテラルとデフォルト値は名前のないスロットに入れる
 4. 条件を `script::compile_condition`、スクリプトを `script::compile_script` で型の決まった式の木にする。Condition の呼び出しは、そのたびに Condition を生成してポートをつなぎ、式の木の葉にする
 5. 実行時ノードを `Tree` に渡し、`Tree::initialize()` で根を積む
 
-平坦化した配列は実行用のデータとして `Tree` が持ち、外には公開しない。エラーの位置は IR のノードから取る。
+平坦化した配列は Generator の中だけで使い、構築が終わると捨てる。`Tree` に残るのは実行時ノードの配列と最長チェーンだけ。エラーの位置は IR のノードから取る。
 
 ## ポート
 

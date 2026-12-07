@@ -171,8 +171,8 @@ class Dumper {
     std::string out = kind_name(control.kind);
     switch (control.kind) {
       case Kind::Parallel:
-        return out + " success_count=" + std::to_string(control.parameter) + " failure_count=" + std::to_string(control.second_parameter);
-      case Kind::ParallelAll: return out + " max_failures=" + std::to_string(control.parameter);
+      case Kind::ParallelAll:
+        return out + " success_threshold=" + std::to_string(control.parameter) + " failure_threshold=" + std::to_string(control.second_parameter);
       default: return out;
     }
   }

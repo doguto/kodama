@@ -12,12 +12,12 @@
 
 - 葉は2種類に分ける。XML に要素として書く `Action` と、`If`・`While` などの式の中で `IsBatteryLow(battery: battery, threshold: 0.3)` のように呼ぶ `Condition`
 - 1本の実行の流れ（strand）で `tick()` する Action は 1 tick に1つまで。1 tick を制御周期1回ぶんとして扱い、tick ごとの仕事量をそろえる
-- 構築時に、実行結果を変えずに木を最適化する。SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` や `Repeat(1)` の除去、SubTree のリテラルの引数で決まる分岐の畳み込みなど（[`docs/optimazation.md`](docs/optimazation.md)）
+- 構築時に、実行結果を変えずに木を最適化する。SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` や `Repeat(1)` の除去、SubTree のリテラルの引数で決まる分岐の畳み込みなど（[`docs/optimization.md`](docs/optimization.md)）
 - ポートは生成時に解決する。`In<T>` は値へのポインタを持つだけで、リテラルは生成時に1回だけ変換する。型の不一致は生成時にエラーになる
 - 実行中（Running）のノードを stack に積んで、次の tick はその先端から再開する。長く続くアクションのコストが、ツリーの深さに関係なくなる。毎 tick 確かめるのは、経路上の `Timeout` と `While` だけ
 - 時刻は tick 中に必要になったときだけ1回取る。`Timeout`・`Delay` はスレッドを使わない
 - tick は1スレッドで回す。他のスレッドからは `post()` と `wake()` で伝える
-- コアはヘッダ1本で、ROS に依存しない（C++20）
+- コアは静的ライブラリ `libkodama` 1つで、使う側は `kodama/kodama.hpp` を include するだけ。ROS に依存しない（C++20）
 
 ## ビルド
 
@@ -198,13 +198,7 @@ BT.CPP の名前もそのまま使える：`ParallelAll max_failures`（全部�
 - 式は構築時に、型の決まったノードの木にコンパイルする。変数はスロットのポインタに解決済みで、評価中は型を調べない
 - BT.CPP の `ReactiveSequence`・`ReactiveFallback`・`<Condition>`・`Precondition` に当たる要素はない。毎 tick 確かめる条件は `While`、入るときだけの条件は `If` で書く
 
-| 式 | kodama | BT.CPP |
-| --- | --- | --- |
-| `n == 1` | 7 ns | 82 ns |
-| `a == b && c == 200 && d == 0` | 26 ns | 367 ns |
-| `n := n - 1` | 8 ns | 164 ns |
-
-式を命令列で評価していたときの計測。今の式の木では、条件の評価がさらに 2〜5 倍速い（`docs/design.md` の「スクリプト」）。
+条件の評価は、BT.CPP の `ReactiveSequence` に条件ノードを並べるのに比べて 50〜70 倍速い（条件16個で BT.CPP 2.4 μs、kodama の `While` で 35 ns。[`bench/README.md`](bench/README.md) の「条件の評価」）。
 
 
 ## ロードマップ

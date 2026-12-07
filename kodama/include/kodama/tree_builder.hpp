@@ -10,14 +10,16 @@
 #include <utility>
 
 #include "kodama/blackboard/blackboard.hpp"
-#include "kodama/node/action.hpp"
-#include "kodama/node/condition.hpp"
-#include "kodama/node/decorator.hpp"
+#include "kodama/runtime/action.hpp"
+#include "kodama/component/condition.hpp"
+#include "kodama/runtime/decorator.hpp"
 #include "kodama/tree.hpp"
 
 namespace kodama {
 
+namespace builder {
 class NodeCatalog;
+}
 
 // 登録した種別がどこに書けるか
 enum class NodeCategory : uint8_t { Action, Decorator, Condition };
@@ -91,7 +93,7 @@ class TreeBuilder {
  private:
   void add(const std::string& id, ComponentFactory factory, NodeCategory category) const;
 
-  std::unique_ptr<NodeCatalog> catalog_;
+  std::unique_ptr<builder::NodeCatalog> catalog_;
   bool enable_optimization_ = true;
 };
 

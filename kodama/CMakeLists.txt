@@ -34,11 +34,12 @@ add_library(kodama
   src/builder/analyzer/tree_analyzer.cpp
   src/builder/analyzer/variable_analyzer.cpp
   src/builder/catalog.cpp
+  src/builder/generator/flat_tree.cpp
   src/builder/generator/generator.cpp
-  src/builder/generator/layout.cpp
   src/builder/helper/key_notation_helper.cpp
   src/builder/ir.cpp
   src/builder/ir_dump.cpp
+  src/builder/kind.cpp
   src/builder/optimizer/node/action_optimizer.cpp
   src/builder/optimizer/node/control_optimizer.cpp
   src/builder/optimizer/node/decorator_optimizer.cpp
@@ -54,28 +55,27 @@ add_library(kodama
   src/builder/parser/xml.cpp
   src/builder/tree_builder.cpp
   src/builder/type_name.cpp
+  src/builtin/constant_node.cpp
+  src/builtin/delay_node.cpp
+  src/builtin/if_else_node.cpp
+  src/builtin/if_node.cpp
+  src/builtin/keep_running_until_failure_node.cpp
+  src/builtin/parallel_node.cpp
+  src/builtin/repeat_node.cpp
+  src/builtin/script_node.cpp
+  src/builtin/sequence_node.cpp
+  src/builtin/sleep_action.cpp
+  src/builtin/status_map_node.cpp
+  src/builtin/switch_node.cpp
+  src/builtin/timeout_node.cpp
+  src/builtin/while_node.cpp
+  src/component/component.cpp
+  src/component/context.cpp
   src/core/location.cpp
-  src/helper/node_kind_helper.cpp
-  src/node/action.cpp
-  src/node/builtin.cpp
-  src/node/component.cpp
-  src/node/context.cpp
-  src/node/decorator.cpp
-  src/node/node.cpp
+  src/runtime/action.cpp
+  src/runtime/decorator.cpp
   src/runtime/inbox.cpp
-  src/runtime/node/builtin/constant_node.cpp
-  src/runtime/node/builtin/delay_node.cpp
-  src/runtime/node/builtin/if_else_node.cpp
-  src/runtime/node/builtin/if_node.cpp
-  src/runtime/node/builtin/keep_running_until_failure_node.cpp
-  src/runtime/node/builtin/parallel_node.cpp
-  src/runtime/node/builtin/repeat_node.cpp
-  src/runtime/node/builtin/script_node.cpp
-  src/runtime/node/builtin/sequence_node.cpp
-  src/runtime/node/builtin/status_map_node.cpp
-  src/runtime/node/builtin/switch_node.cpp
-  src/runtime/node/builtin/timeout_node.cpp
-  src/runtime/node/builtin/while_node.cpp
+  src/runtime/node.cpp
   src/runtime/strand.cpp
   src/runtime/tree.cpp
   src/runtime/waker.cpp
@@ -83,7 +83,6 @@ add_library(kodama
   src/script/compiler.cpp
   src/script/parser.cpp
   src/script/slot_kind.cpp
-  src/tree/definition.cpp
 )
 add_library(kodama::kodama ALIAS kodama)
 target_include_directories(kodama PUBLIC
@@ -113,6 +112,7 @@ if(KODAMA_BUILD_TESTS)
   endforeach()
   add_executable(kodama_test_reference_fuzz test/test_reference_fuzz.cpp)
   target_link_libraries(kodama_test_reference_fuzz PRIVATE kodama)
+  target_include_directories(kodama_test_reference_fuzz PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   add_test(NAME reference_fuzz COMMAND kodama_test_reference_fuzz 2000)
 
   add_test(NAME check_ok COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/robot.xml)

@@ -1,6 +1,6 @@
 #include "kodama/detail/runtime/strand.hpp"
 
-#include "kodama/node/node.hpp"
+#include "kodama/detail/runtime/node.hpp"
 #include "kodama/tree.hpp"
 
 namespace kodama {
@@ -9,8 +9,8 @@ constexpr uint32_t no_child = NodeResult::no_child;
 
 Strand::Strand(Tree& tree) : tree_(tree) {
   // 容量を根から葉までの最長チェーンにしておき、tick 中の確保をなくす
-  path_.reserve(tree.definition().max_depth);
-  checkpoints_.reserve(tree.definition().max_depth);
+  path_.reserve(tree.max_depth_);
+  checkpoints_.reserve(tree.max_depth_);
 }
 
 void Strand::set_root_node(const uint32_t root) { push(root); }

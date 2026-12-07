@@ -86,13 +86,13 @@ flowchart LR
 
 Condition（`register_condition` で登録した種別）は IR のノードにならない。式の中の呼び出し（`Expression` の `Call`）として `code`・`condition`・`cases` の中にある。
 
-`Decorator` と `Control` の `kind`（`kodama::Kind`）と属性：
+`Decorator` と `Control` の `kind`（`kodama::builder::Kind`）と属性：
 
 | 要素 | `kind` | `parameter` | `second_parameter` | その他 |
 | --- | --- | --- | --- | --- |
 | `Sequence`・`SequenceWithMemory`・`Fallback` | 同名 | | | |
-| `Parallel` | `Parallel` | `success_count` | `failure_count` | |
-| `ParallelAll` | `ParallelAll` | `max_failures`（既定 1） | | |
+| `Parallel` | `Parallel` | 成功のしきい値（`success_count` から確定） | 失敗のしきい値（`failure_count` から確定し、成功に届かなくなる数で切り詰める） | |
+| `ParallelAll` | `ParallelAll` | 成功のしきい値（子の数） | 失敗のしきい値（`max_failures`、既定 1） | |
 | `Switch`・`SwitchN` | `Switch` | case の数 | | `cases`：各 case の条件。`children`：case ごと + default |
 | `Inverter`・`ForceSuccess`・`ForceFailure`・`KeepRunningUntilFailure` | 同名 | | | |
 | `Repeat` | `Repeat` | `cycles` | | |
@@ -124,17 +124,17 @@ Condition（`register_condition` で登録した種別）は IR のノードに�
 
 ## Generator での対応
 
-IR を行きがけ順にたどり、実行用の `TreeDefinition::nodes`（`NodeDefinition{kind, end, parameter, second_parameter}` の配列）にする。そのあと各ノードに、種類ごとのノード（`Node` の派生。組み込みは `src/runtime/node/builtin/`）を1つ作る。
+IR を行きがけ順にたどり、`FlatTree`（`FlatNode{kind, end, source}` の配列と最長チェーン。`src/builder/generator/flat_tree.hpp`）にする。そのあと各ノードに、種類ごとのノード（`Node` の派生。組み込みは `src/builtin/`）を1つ作る。`FlatTree` は構築が終わると捨て、`Tree` には実行時ノードの配列と最長チェーンだけが残る。
 
-| IR | `NodeDefinition::kind` | ノード |
+| IR | `FlatNode::kind` | ノード |
 | --- | --- | --- |
 | `Action` | `Action` | 登録された種別のインスタンス（`Action : Node`）そのもの。ポートはスロットにつなぐ |
 | `Script` | `Script` | `ScriptNode`（`script::compile_script` の代入の列） |
-| `Constant` | `Script` | `ConstantNode`（いつも同じ Status） |
+| `Constant` | `Constant` | `ConstantNode`（いつも同じ Status） |
 | `Decorator` | `kind` | `If`・`While` は条件の式の木を持つ `IfNode`・`WhileNode`、独自デコレータは登録された種別のインスタンス（`Decorator : Node`）そのもので、作ったあとに子の strand を持たせる。ほかは種類ごとのノード |
 | `Control` | `kind` | `Switch`・`IfElse` は `cases` の式の木を持つ `SwitchNode`・`IfElseNode`。ほかは `SequenceNode`・`ParallelNode` |
 
-- `parameter`・`second_parameter` はそのまま `Node` に写し、実行時ノードを作るときに渡す
+- `parameter`・`second_parameter` は `FlatNode::source` の IR から読み、実行時ノードを作るときに渡す。Parallel のしきい値は Analyzer が確定した値
 - `end` は部分木の終わり（最後の子孫の次の位置）
 
 ## ir::Signature

@@ -70,10 +70,8 @@ void remove_constants(Kind kind, Children& children) {
 bool returns_only_child(const ir::Control& control) {
   if (control.children.size() != 1) return false;
   if (is_sequential(control.kind)) return true;
-  if (!is_parallel(control.kind)) return false;
-
-  const ParallelThresholds thresholds = parallel_thresholds(control.kind, control.parameter, control.second_parameter, 1);
-  return thresholds.success == 1 && thresholds.failure == 1;
+  // しきい値は 1 から子の数までなので、子が1つならどちらも 1 で、子の結果をそのまま返す
+  return is_parallel(control.kind);
 }
 
 }  // namespace
