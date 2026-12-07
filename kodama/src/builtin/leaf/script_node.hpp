@@ -2,7 +2,7 @@
 #include <memory>
 #include <vector>
 
-#include "kodama/detail/runtime/node.hpp"
+#include "kodama/runtime/node.hpp"
 #include "script/evaluation.hpp"
 
 namespace kodama::builtin {

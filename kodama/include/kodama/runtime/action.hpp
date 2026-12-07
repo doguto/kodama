@@ -1,7 +1,7 @@
 #pragma once
 #include "kodama/core/status.hpp"
 #include "kodama/component/context.hpp"
-#include "kodama/detail/runtime/node.hpp"
+#include "kodama/runtime/node.hpp"
 
 namespace kodama {
 
@@ -9,7 +9,7 @@ namespace kodama {
 // 1 tick に on_tick() されるのは1つの Action だけ
 class Action : public Node {
  public:
-  Action() { used_action = true; }
+  Action() : Node(detail::UsesActionSlot{}) {}
 
   // Running でない状態から入ったとき、on_tick の前に1回呼ばれる
   virtual void on_start() {}

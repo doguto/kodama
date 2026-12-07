@@ -3,7 +3,9 @@
 namespace kodama::builtin {
 
 WhileNode::WhileNode(std::unique_ptr<script::BooleanExpression> condition, const uint32_t child, const int32_t loop_count, const Status otherwise)
-    : condition_(std::move(condition)), child_(child), loop_count_(loop_count), otherwise_(otherwise) {}
+    : condition_(std::move(condition)), child_(child), loop_count_(loop_count), otherwise_(otherwise) {
+  enable_check();
+}
 
 NodeResult WhileNode::tick() {
   if (!condition_->evaluate()) return done(otherwise_);

@@ -3,8 +3,7 @@
 namespace kodama::builtin {
 
 ParallelAllNode::ParallelAllNode(Tree& tree, const std::vector<uint32_t>& children, const int32_t failure_threshold)
-    : children_(children), results_(children.size(), Status::Idle), failure_threshold_(failure_threshold) {
-  used_action = true;
+    : Node(detail::UsesActionSlot{}), children_(children), results_(children.size(), Status::Idle), failure_threshold_(failure_threshold) {
   strands_.reserve(children.size());
   for (size_t child_index = 0; child_index < children.size(); child_index++) strands_.emplace_back(tree);
 }

@@ -2,12 +2,12 @@
 #include <cstdint>
 #include <memory>
 
-#include "kodama/detail/runtime/checkpoint_node.hpp"
+#include "kodama/runtime/node.hpp"
 #include "script/evaluation.hpp"
 
 namespace kodama::builtin {
 
-class WhileNode final : public CheckpointNode {
+class WhileNode final : public Node {
  public:
   WhileNode(std::unique_ptr<script::BooleanExpression> condition, uint32_t child, int32_t loop_count, Status otherwise);
 

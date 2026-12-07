@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "kodama/detail/runtime/node.hpp"
+#include "kodama/runtime/node.hpp"
 
 namespace kodama::builtin {
 

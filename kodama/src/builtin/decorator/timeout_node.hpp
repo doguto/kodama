@@ -2,12 +2,12 @@
 #include <chrono>
 #include <cstdint>
 
-#include "kodama/detail/runtime/checkpoint_node.hpp"
+#include "kodama/runtime/node.hpp"
 
 namespace kodama::builtin {
 
 // 期限を過ぎたら子を halt して Failure
-class TimeoutNode final : public CheckpointNode {
+class TimeoutNode final : public Node {
  public:
   TimeoutNode(uint32_t child, int32_t milliseconds);
 

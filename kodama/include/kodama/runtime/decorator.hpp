@@ -5,7 +5,7 @@
 #include "kodama/core/status.hpp"
 #include "kodama/detail/runtime/strand.hpp"
 #include "kodama/component/context.hpp"
-#include "kodama/detail/runtime/node.hpp"
+#include "kodama/runtime/node.hpp"
 
 namespace kodama {
 
@@ -36,7 +36,7 @@ class Child {
 // Running 以外を返したときに子が実行中なら、自動で halt される。
 class Decorator : public Node {
  public:
-  Decorator() { used_action = true; }
+  Decorator() : Node(detail::UsesActionSlot{}) {}
 
   virtual void on_start() {}
 
