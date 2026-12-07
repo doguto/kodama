@@ -14,7 +14,7 @@ flowchart TD
 | --- | --- | --- |
 | XmlParser | テキスト → `xml::Element` | XML の構文解析のみ |
 | KodamaAnalyzer | `xml::Element` → `ir::Tree`（入口のツリー） | 構文・構造の検査、SubTree の展開、組み込みノードの書き換え、スクリプトの構文解析、型推論と型検査 |
-| KodamaOptimizer | `ir::Tree` → `ir::Tree` | 実行結果を変えない最適化（[optimazation.md](optimazation.md)） |
+| KodamaOptimizer | `ir::Tree` → `ir::Tree` | 実行結果を変えない最適化（[optimization.md](optimization.md)） |
 | KodamaGenerator | `ir::Tree` → `Tree` | 平坦化と実行時の配置、実行時ノードと Action・独自デコレータ・Condition の生成、スクリプトのコンパイル |
 
 - エラーはすべて `kodama::Error` で、どの段階でも `file:line:column` を付ける
@@ -40,7 +40,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 - `set_optimization(false)` で Optimizer を止められる。最適化しても実行結果は変わらないが、ノードの数と添字は変わるので、定義ファイルどおりの構造を見たいときに使う
 - `dump_ir(text, id, blackboard, file)` は `build` と同じ引数で XmlParser → Analyzer → Optimizer まで実行し、Generator に渡す直前の `ir::Tree` を人が読む文字列にして返す（`ir::dump`）。最適化の有無は `set_optimization` に従う。形式は固定しない
 - `build` は定義の文字列を受け取り、ファイルは読まない。ゲームエンジンでは資源管理からバイト列で渡されることが多いため。エラーメッセージに出す名前は最後の引数で渡す
-- 読み込みは起動時に十数 µs なので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
+- 読み込みは起動時に1回だけで、典型的なツリーでも 1 ms に満たない（38ノードで約 0.2 ms）ので、定義を保持して使い回す仕組みは持たない。`Tree` を複数作るときや定義を読み直すときは、`build` をもう一度呼ぶ
 - C++ で木を組み立てる API は持たない。テストと `kodama_check` は内部のヘッダを使う
 
 ## 中間表現
@@ -91,7 +91,7 @@ auto other = builder.build(text, "Recharge", blackboard);  // Blackboard を指�
 
 ## KodamaOptimizer
 
-入口の `ir::Tree` を、実行結果を変えずに速く動く形にする。Optimizer は誤りを報告しない。何を最適化するか、なぜ結果が変わらないかは [optimazation.md](optimazation.md)。`TreeBuilder::set_optimization(false)` のときは Optimizer を実行しない。
+入口の `ir::Tree` を、実行結果を変えずに速く動く形にする。Optimizer は誤りを報告しない。何を最適化するか、なぜ結果が変わらないかは [optimization.md](optimization.md)。`TreeBuilder::set_optimization(false)` のときは Optimizer を実行しない。
 
 ```cpp
 Optimizer(catalog, blackboard).optimize(tree);

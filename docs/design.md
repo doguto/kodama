@@ -97,7 +97,7 @@ flowchart BT
 | `src/builder/ir_dump.hpp` | `TreeBuilder::dump_ir` が使う、IR を人が読む文字列にする関数 |
 | `src/builder/catalog.hpp` | 登録された種別 → 生成関数・分類（Action・Decorator・Condition）・ポートの一覧の `NodeCatalog` |
 | `src/builder/analyzer/` | 意味解析：SubTree の展開とキーの付け替え、ポートと型の検査、型推論。入口は `analyzer.hpp` |
-| `src/builder/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み）と、スロットの配置。詳細は [optimazation.md](optimazation.md) |
+| `src/builder/optimizer/` | 最適化：ノードの種類ごとの組み立て直し（入れ子の平坦化・不要なノードの除去・定数の畳み込み）と、スロットの配置。詳細は [optimization.md](optimization.md) |
 | `src/builder/generator/` | 平坦化、スロットの確保、種類ごとの実行時ノードの生成とポートの接続、スクリプトのコンパイル。`layout.hpp` は実行時の配置（最大の深さ、Parallel のしきい値） |
 | `src/node/builtin.hpp` | 登録不要の Action（`AlwaysSuccess`・`AlwaysFailure`・`Sleep`・`Wait`） |
 | `src/script/ast.hpp` | 式言語の AST（位置付き）と型 |
@@ -127,8 +127,8 @@ flowchart LR
 
 - **ツリーと変数**：ツリーは自分のキーだけで閉じ、単体で検査できる。根と SubTree に違いはなく、どのツリーも入口にできる（下の節）
 - **SubTree の展開**：呼び出し先の展開済みの木を複製し、呼び出しごとの `Scope`（引数の表・`_autoremap`・非公開キーの接頭辞）で `{key}` とスクリプトの変数を書き換えて埋め込む。展開後は普通のツリーなので、実行系は SubTree を知らない。ノード名は `Approach/Copy` のように呼び出しの経路を付ける
-- **最適化**：Optimizer が、実行結果を変えずに木を書き換える（SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` などの除去、SubTree のリテラルの引数で決まる分岐の畳み込み）。詳細は [optimazation.md](optimazation.md)
-- **常に実行時に読む**：読み込みと解析は起動時の十数 µs だけで、tick の速さには関わらない。C++ を生成する本番ビルドも試したが、差がこれだけなので入れていない
+- **最適化**：Optimizer が、実行結果を変えずに木を書き換える（SubTree の展開でできた入れ子の平坦化、`Inverter(Inverter(x))` などの除去、SubTree のリテラルの引数で決まる分岐の畳み込み）。詳細は [optimization.md](optimization.md)
+- **常に実行時に読む**：読み込みから生成までは起動時に1回だけで（典型的なロボットのツリー（38ノード、Condition の呼び出し60個）で約 0.2 ms）、tick の速さには関わらない。C++ を生成する本番ビルドも試したが、tick の速さが変わらないので入れていない
 - **読み直し**：ライブラリは自動では行わない。新しい `Tree` を作り、成功したら古い方を halt して差し替える。いつ読み直すかはアプリ側が決める（実行中に勝手に切り替わると実機では危ないため）
 - **ビルド時の検査**：`kodama_check_trees()` が `kodama_check` で構文・構造・スクリプトを検査する。登録される種別は実行時にしか分からないので、未登録の種別（Action・独自デコレータ・Condition）のポートは検査せず、`build` の解析で検査する
 - 各段階の詳細は [build_pipeline.md](build_pipeline.md)
@@ -454,7 +454,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 
 ### 実行方式の比較（2026-12-02、旧実行系）
 
-> 以下は旧実行系（Reactive 系・純粋な葉のメモ・Blackboard の変更を起点にした再評価を持ち、制御ノードを switch で実行する `Executor`）のときの記録。今の実行系は、上に書いた `Node` と strand による方式。
+> 以下は旧実行系（Reactive 系・純粋な葉のメモ・Blackboard の変更を起点にした再評価を持ち、制御ノードを switch で実行する `Executor`）を作ったときの記録。そのとき採用したのは「混合」だったが、今の実行系は初めて入る部分も再帰せず strand に積む、表の「ストランド」に近い方式（上の「strand」「tick の流れ」）。
 
 この方式に決める前に、4つの実行方式を実装して比べた（`bench/results/2026-12-02_engine_comparison.csv`）。
 
@@ -463,7 +463,7 @@ Running が続く間のコストは「need_check のノードの数 + 先端の 
 | 再帰 | 毎 tick ルートから再帰 | 一瞬で終わるツリーは最速。Running 中も深さに比例する（深さ200で約1.5μs） |
 | SuperNode | Reactive・Timeout・Parallel がそれぞれスタックを持ち、その間だけ再帰 | Parallel は最速。チェックポイントが多いと遅い（100個で約1.2μs）。一瞬で終わるツリーは再帰の約3倍遅い |
 | ストランド | 経路を1本のスタックで持ち、チェックポイントは目印にする。初めて入る部分もスタック操作 | Running 中はほぼ最速。一瞬で終わるツリーは再帰の約3倍遅い |
-| 混合（採用） | 初めて入る部分は再帰、Running なら経路を記録してストランドで再開 | 一瞬で終わるツリーは再帰並み（+5〜10%）、Running 中はストランド並み（深さ200で約7ns） |
+| 混合（旧実行系で採用） | 初めて入る部分は再帰、Running なら経路を記録してストランドで再開 | 一瞬で終わるツリーは再帰並み（+5〜10%）、Running 中はストランド並み（深さ200で約7ns） |
 
 ## スレッドモデル
 
@@ -486,20 +486,21 @@ while (rclcpp::ok()) {
 }
 ```
 
-## 性能（2026-12-02、旧実行系）
+## 性能
 
-> 旧実行系での計測。Reactive 系と純粋な葉のメモは今はない。今の実行系の結果は [`bench/README.md`](../bench/README.md)。
-
-クラウド VM（2 vCPU）で、BT.CPP 4.11.1 と同じバイナリ内で計測。
+WSL2（Intel Core i7-13700H、GCC 15.2）で、BT.CPP 4.11.1 と同じバイナリ内で計測した 1 tick あたりの時間（`bench/results/latest.csv`）。kodama は最適化なし。ケースの中身とグラフは [`bench/README.md`](../bench/README.md)。実行ごとに 10〜20% ほどぶれる。
 
 | ケース | BT.CPP | kodama |
 | --- | --- | --- |
-| Noop 1個 | 178 ns | 8 ns |
-| Sequence + Noop×1024（毎 tick 全部完了） | 188 μs | 6.6 μs |
-| 葉が Running のまま、深さ200 | 23.6 μs | 5 ns |
-| ReactiveSequence 純粋な条件×256 | 67 μs | 8 ns |
-| ReactiveSequence 純粋でない条件×256 | 63 μs | 841 ns |
-| 典型的なロボットのツリー 67ノード p50 / p99 / p99.9 | 8.7 / 23.4 / 39.9 μs | 60 / 201 / 296 ns |
+| 葉1個 | 103 ns | 6 ns |
+| 葉が Running のまま、深さ200 | 15.0 μs | 4 ns |
+| 条件×256（BT.CPP は ReactiveSequence、kodama は `While`） | 36.5 μs | 737 ns |
+| `Timeout` + 葉1個 | 4.1 μs | 29 ns |
+| ポートの読み出し（Blackboard のキー） | 174 ns | 6 ns |
+| 典型的なロボットのツリー p50 / p99 / p99.9 | 5.3 / 8.3 / 20.5 μs | 68 / 150 / 274 ns |
+
+- ロボットのツリーは、BT.CPP が Reactive の条件30個を含む66ノード、kodama が同じ動きを `While` と式の中の条件で書いた38ノード
+- kodama は 1 tick に Action を1つしか進めないので、Sequence の下に葉を並べたケース（`Wide<N>`）は同じ仕事量の比較にならず、表には入れていない
 
 ## 既知の制約・未実装
 
