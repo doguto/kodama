@@ -1,5 +1,7 @@
 # ガイド
 
+[English](README.md) | 日本語
+
 kodama を使う人向けのガイド. 設計と内部は [`docs/`](../docs/README_ja.md).
 
 | ページ | 内容 |

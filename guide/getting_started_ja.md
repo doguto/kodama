@@ -1,8 +1,10 @@
 # はじめに
 
+[English](getting_started.md) | 日本語
+
 ## 必要なもの
 
-- C++20（GCC 13 以降）
+- C++20（GCC 13 以降, Clang 18 以降）
 - CMake 3.16 以降（FetchContent で取り込む場合は 3.18 以降）
 
 ## インストール

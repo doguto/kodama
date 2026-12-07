@@ -18,7 +18,7 @@ BehaviorTree.CPP に対して **約50倍** の tick 性能.
 
 ## 要件
 
-- C++20（GCC 13 以降）
+- C++20（GCC 13 以降, Clang 18 以降）
 - CMake 3.16 以降
 - ROS 非依存. colcon でのビルドにも対応
 
@@ -161,7 +161,7 @@ kodama_check_trees(app FILES main.xml approach.xml)  # 一緒に build するフ
 
 使い方は [guide/](guide/README_ja.md).
 
-設計と内部構造は [docs/](docs/README.md).
+設計と内部構造は [docs/](docs/README_ja.md).
 
 ## ライセンス
 

@@ -1,5 +1,7 @@
 # 検査とデバッグ
 
+[English](checking.md) | 日本語
+
 ## build 時の検査
 
 `build` は定義ファイルを検査し、誤りがあれば `kodama::Error` を投げる. メッセージには位置が付く.
