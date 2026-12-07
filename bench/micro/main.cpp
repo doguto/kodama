@@ -62,8 +62,6 @@ struct WriteInteger : Action {
   }
 };
 struct IsPositive : Condition {
-  // 結果がポートの入力だけで決まる印。docs/performance_proposals.md の提案 B1 で使う（今の kodama は読まない）
-  static constexpr bool pure = true;
   In<int64_t> value{this, "x"};
   bool evaluate() override { return *value > 0; }
 };

@@ -1,6 +1,6 @@
 # マイクロベンチ（kodama 単体）
 
-BT.CPP なしで動く、kodama だけの 1 tick のベンチ。ケースの一覧・計測方法・結果は [`docs/performance_proposals.md`](../../docs/performance_proposals.md)。
+BT.CPP なしで動く、kodama だけの 1 tick のベンチ。ケースの中身は `main.cpp` の `cases()` にコメントで書いてある。
 
 ```bash
 cmake -S bench/micro -B build-micro && cmake --build build-micro

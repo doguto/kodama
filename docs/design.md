@@ -372,7 +372,7 @@ class Strand {
 
 - 持ち主がそれぞれ持つ。メインの1本は `Tree`、Parallel の子ごとの1本は `ParallelNode`
 - 容量はツリーの最大の深さで固定した配列なので、tick 中にヒープ確保も容量の確認も起きない
-- 添字ではなく `Node*` を積み、先端や check するノードに `Tree` のノードの表を引かずに触る。`push` / `pop` は cpp の中で `inline` にする（付けないと GCC はインライン化せず、木をたどるコストが約 1.3 倍になる。[performance_proposals.md](performance_proposals.md) の A1）
+- 添字ではなく `Node*` を積み、先端や check するノードに `Tree` のノードの表を引かずに触る。`push` / `pop` は cpp の中で `inline` にする（付けないと GCC はインライン化せず、木をたどるコストが約 1.3 倍になる）
 - 積むときに `need_check_` なら `checkpoints` に位置を記録し、pop で外す
 
 ### tick の流れ
