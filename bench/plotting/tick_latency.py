@@ -1,4 +1,4 @@
-"""README 用: 典型的なツリーのパーセンタイルを1つの軸に並べる"""
+"""README 用: 配達ロボットのツリーのパーセンタイルを1つの軸に並べる"""
 import matplotlib.pyplot as plt
 import matplotlib.ticker
 
@@ -8,7 +8,7 @@ PERCENTILES = ["p50", "p99", "p99.9"]
 
 
 def tick_latency_chart(rows, destination: str) -> None:
-    data = {row["label"]: row for row in rows if row["group"] == "robot"}
+    data = {row["label"]: row for row in rows if row["group"] == "delivery"}
     nodes = data["p50"]["n"]
 
     figure, axes = plt.subplots(figsize=(8, 3.8), dpi=100)
@@ -61,7 +61,7 @@ def tick_latency_chart(rows, destination: str) -> None:
     axes.set_ylabel("tick latency (lower is better)", color=SECONDARY_INK, fontsize=10)
 
     figure.suptitle(
-        f"Tick latency on a typical robot tree ({nodes} nodes, 200k ticks)",
+        f"Tick latency on a delivery robot tree ({nodes} nodes, 200k ticks)",
         x=0.02,
         ha="left",
         color=INK,

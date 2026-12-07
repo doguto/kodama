@@ -20,6 +20,7 @@ class Tree {
     if (tree_->tick() != kodama::Status::Running) tree_->initialize();
   }
   void set(const std::string& key, int64_t value) { blackboard_->set(key, value); }
+  int64_t get(const std::string& key) const { return blackboard_->get<int64_t>(key); }
   std::size_t size() const { return tree_->size(); }
 
   // XML の変数と、その初期値

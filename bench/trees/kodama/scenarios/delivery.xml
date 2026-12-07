@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<!-- example/trees/delivery.xml と同じ形の配達ロボット。電池（battery）・荷物（item_visible）はベンチマーク側が 10 tick に1回書き換える -->
+<Kodama>
+  <Tree id="Delivery">
+    <Variable name="battery" type="int" initial_value="100"/>
+    <Variable name="item_visible" type="int" initial_value="0"/>
+    <Variable name="holding" type="int" initial_value="0"/>
+    <Variable name="delivered" type="int" initial_value="0"/>
+    <Variable name="charging" type="int" initial_value="0"/>
+
+    <Fallback>
+      <!-- 電池が減ったら配達を止めて充電に向かう。充電は終わるまで続ける -->
+      <While if="!IsBatteryLow(battery: battery, threshold: 30)">
+        <Sequence>
+          <!-- 運んでいる途中で充電に割り込まれたら、拾い直さない -->
+          <If if="holding == 0">
+            <SubTree id="PickUp" item_visible="{item_visible}" holding="{holding}"/>
+          </If>
+          <MoveTo goal="shelf" ticks="40"/>
+          <Script code="holding = 0; delivered += 1"/>
+        </Sequence>
+      </While>
+      <SubTree id="Recharge" battery="{battery}" charging="{charging}"/>
+    </Fallback>
+  </Tree>
+
+  <Tree id="PickUp">
+    <Variable name="item_visible" type="int" initial_value="0"/>
+    <Variable name="holding" type="int" initial_value="0"/>
+    <Sequence>
+      <MoveTo goal="conveyor" ticks="40"/>
+      <Timeout milliseconds="3000">
+        <WaitForItem visible="{item_visible}"/>
+      </Timeout>
+      <Retry attempts="3">
+        <Grasp holding="{holding}"/>
+      </Retry>
+    </Sequence>
+  </Tree>
+
+  <Tree id="Recharge">
+    <Variable name="battery" type="int" initial_value="100"/>
+    <Variable name="charging" type="int" initial_value="0"/>
+    <Sequence>
+      <MoveTo goal="dock" ticks="30"/>
+      <Charge battery="{battery}" target="90" charging="{charging}"/>
+    </Sequence>
+  </Tree>
+</Kodama>

@@ -170,7 +170,7 @@ def snake_case(name: str) -> str:
 
 
 def group_charts(rows, output_directory: str) -> None:
-    operations = [row for row in rows if row["group"] != "robot"]
+    operations = [row for row in rows if row["group"] not in ("delivery", "robot")]
     timing = lambda row: (float(row["kodama_ns"]), float(row["btcpp_ns"]))
 
     for (group, label), (title, subtitle) in SCALING_TITLES.items():
@@ -196,15 +196,14 @@ def group_charts(rows, output_directory: str) -> None:
         cases = [(row["label"], *timing(row)) for row in operations if row["group"] == group and row["n"] == "0"]
         panels(title, subtitle, cases, f"{output_directory}/{group}.svg")
 
-    latency_cases = [
-        (row["label"], *timing(row))
-        for row in rows
-        if row["group"] == "robot" and row["label"] in ("p50", "p99", "p99.9")
-    ]
-    nodes = next(row["n"] for row in rows if row["group"] == "robot")
-    panels(
-        f"Typical robot tree ({nodes} nodes, 200k ticks)",
-        "tick latency percentiles",
-        latency_cases,
-        f"{output_directory}/robot.svg",
-    )
+    for group, title in (
+        ("delivery", "Delivery robot tree, same shape as example/ ({nodes} nodes, 200k ticks)"),
+        ("robot", "Reactive tree with 30 conditions, stress test ({nodes} nodes, 200k ticks)"),
+    ):
+        latency_cases = [
+            (row["label"], *timing(row))
+            for row in rows
+            if row["group"] == group and row["label"] in ("p50", "p99", "p99.9")
+        ]
+        nodes = next(row["n"] for row in rows if row["group"] == group)
+        panels(title.format(nodes=nodes), "tick latency percentiles", latency_cases, f"{output_directory}/{group}.svg")

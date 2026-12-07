@@ -1,23 +1,36 @@
 # ベンチマーク
 
-kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの中で同じツリーを使って比べた結果。数値は 1 tick あたりの時間（`bench/results/latest.csv`）。WSL2（Intel Core i7-13700H、GCC 15.2）で計測している。WSL の VM（`vmmemWSL`）を P コア5個（各物理コアのスレッド1つずつ）に固定し、WSL の中でも `taskset` で 1 vCPU に固定したうえで、10回実行した中央値。10回の四分位範囲は、ケースの中央値で 3%、大きいものでも 18%（robot の p99 以上を除く）。
+kodama と BehaviorTree.CPP 4.11.1 を、同じマシン・同じバイナリの中で同じツリーを使って比べた結果。数値は 1 tick あたりの時間（`bench/results/latest.csv`）。WSL2（Intel Core i7-13700H、GCC 15.2）で計測している。WSL の VM（`vmmemWSL`）を P コア5個（各物理コアのスレッド1つずつ）に固定し、WSL の中でも `taskset` で 1 vCPU に固定したうえで、10回実行した中央値。10回の四分位範囲は、ケースの中央値で 3%、大きいものでも 10%（`delivery`・`robot` の p99 以上を除く）。
 
 木の幅・深さ N を変えるケース（`traverse` の `Wide`・`Deep`、`resume` の `Deep`）は、N を横軸にした両対数の線グラフにしている。線の傾きが N に対する伸び方（傾き1なら N に比例、水平なら一定）を、2本の線の縦の間隔が速度比を表す。ほかは棒グラフで、ケースごとに縦軸を分けている。差の大きさは、棒の高さではなく、上の「× faster」と数値で比べてほしい。
 
 ベンチマークは2種類ある。
 
 - **特定の操作**（`trees/*/operations/`）: 操作を1つに絞った小さなツリーで、1 tick の時間を比べる
-- **実用的なツリー**（`trees/*/scenarios/`）: 典型的なロボットのツリーで、tick 時間の分布を比べる
+- **ツリー全体**（`trees/*/scenarios/`）: ロボットのツリーを20万 tick 回し、tick 時間の分布を比べる
 
 どちらも葉の処理は軽くして、エンジン側のコストを測る。
 
 kodama は構築時に木を最適化する（[`docs/optimization.md`](../docs/optimization.md)）。`results/` の結果は最適化なしで計測した値。最適化すると、子が1つの `Sequence` を入れ子にしただけの `traverse.xml` の `Wide1`・`Deep<N>`、`resume.xml` の `Deep<N>` は葉1個（`Deep` は先端の葉）になる。ほかのツリーは書き換える所がなく、結果は変わらない。エンジンの素の走査コストを比べたいときは、`src/engines/kodama/tree.cpp` で `set_optimization(false)` にする。
 
-## 実用的なツリー
+## ツリー全体
 
-### ロボット（`scenarios/robot.xml`）
+### 配達ロボット（`scenarios/delivery.xml`）
 
-BT.CPP は66ノード（Reactive の条件30個、30ステップの作業、待機）、kodama は同じ動きを `While` と式の中の条件で書いた38ノードの木を、20万 tick 回したときの tick 時間のパーセンタイル。
+[`example/trees/delivery.xml`](../example/trees/delivery.xml) と同じ形の、普通のツリー。コンベアで荷物を拾って棚へ運び、電池が減ったら途中でも充電に割り込む。SubTree（引数のリマップ）・`Timeout`・`Retry`・`Script`・出力ポートを使い、毎 tick 確かめる条件は電池の1つだけ。kodama の `While` は BT.CPP では `ReactiveSequence` + `Inverter`、`If` は `_skipIf` で書いている。
+
+- 移動は `MoveTo` が `ticks` tick かけて終わる（コンベアと棚へ40 tick、充電場所へ30 tick）
+- センサ（10 tick に1回）：電池は1減る（充電中は3増える）。荷物は120 tick に1個コンベアに届き、つかむと消える
+- `Grasp` は1回おきに失敗し、`Retry` でつかみ直す
+- 電池が30を下回ると作業を中断して充電に向かい、90まで充電する。荷物を持ったまま中断したときは、拾い直さずに運ぶ
+
+![delivery](results/charts/delivery.svg)
+
+kodama は 1 tick に Action を1つしか進めないので、Action が切り替わるたびに BT.CPP より 1 tick 遅れる。そのため、20万 tick の間の配達数は BT.CPP が 1191 個、kodama が 1363 個と一致しない（充電サイクルの長さがずれ、荷物の届く時刻との位置関係が変わる）。1 tick の仕事量はそろっていないが、配達1個あたりの時間（平均の tick 時間 × 20万 ÷ 配達数）で比べても、BT.CPP 175 μs、kodama 4.0 μs で 43倍になり、1 tick あたりの比較と変わらない。
+
+### 条件30個の Reactive なツリー（`scenarios/robot.xml`）
+
+BT.CPP の苦手な所（毎 tick 評価する条件ノードの多さ）に寄せたストレステスト。BT.CPP は66ノード（Reactive の条件30個、30ステップの作業、待機）、kodama は同じ動きを `While` と式の中の条件で書いた38ノードの木を、20万 tick 回したときの tick 時間のパーセンタイル。1 tick のコストのほとんどが条件20個の評価なので、[条件の評価](#条件の評価operationsguardxml) の `Reactive<N>` に近い結果になる。
 
 - 作業の各ステップは10 tick で終わり、30ステップ終えると最初からやり直す
 - センサ値（`c*`）が10 tick に1回変わる
@@ -96,7 +109,7 @@ kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id
 
 CSV の `group` はファイル名、`label` はツリーの id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）。グラフは、サイズのあるケースが `charts/<group>_<label>.svg`、サイズのないケースが `charts/<group>.svg` にまとまる。
 
-葉ノードは両エンジンに同じ名前で登録してある（1ファイル1ノードで `src/engines/*/nodes/`）。kodama では、条件（`Alternate`・`IsPositive`）は `Condition` として登録する。
+葉ノードは両エンジンに同じ名前で登録してある（1ファイル1ノードで `src/engines/*/nodes/`）。kodama では、条件（`Alternate`・`IsPositive`・`IsBatteryLow`）は `Condition` として登録する。
 
 | ノード | 動き |
 | --- | --- |
@@ -108,6 +121,11 @@ CSV の `group` はファイル名、`label` はツリーの id からサイズ�
 | `IsPositiveImpure` | BT.CPP のみ。`IsPositive` と同じ |
 | `ReadInteger` | 入力 `in` を読んで Success |
 | `WriteInteger` | 出力 `out` に毎回違う値を書いて Success |
+| `IsBatteryLow` | 入力 `battery` < `threshold` なら Success（kodama では真になる条件） |
+| `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまでは Running |
+| `WaitForItem` | 入力 `visible` > 0 なら Success、それまでは Running |
+| `Grasp` | 1回おきに Failure。成功したら出力 `holding` に 1 を書く |
+| `Charge` | 入力 `battery` が `target` になるまで Running で、出力 `charging` に 1 を書く。終わったときと halt で 0 |
 
 ## 計測とグラフの作り直し
 
