@@ -9,6 +9,11 @@
 namespace kodama {
 
 class Strand;
+
+namespace builder {
+class Generator;
+}
+
 class Decorator;
 class Control;
 
@@ -50,6 +55,7 @@ class Node : public Component {
 
  private:
   friend class Strand;
+  friend class builder::Generator;
   friend class Decorator;
   friend class Control;
 
@@ -60,6 +66,9 @@ class Node : public Component {
 
   // tick() するとこの tick の Action の枠を使う
   bool used_action_ = false;
+
+  // Tree の中の添字。Strand は Node* を積むので、running_path() で添字に戻すのに使う。Generator が設定する
+  uint32_t index_ = 0;
 };
 
 using NodePointer = std::unique_ptr<Node, ComponentDestroyer>;

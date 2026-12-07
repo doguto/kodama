@@ -222,6 +222,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     }
 
     created->context_ = &context;
+    created->index_ = index;
     if (is_decorator(node.kind)) static_cast<Decorator&>(*created).child_ = flat.first_child(index);
 
     if (is_control(node.kind)) {

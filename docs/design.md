@@ -228,7 +228,7 @@ flowchart LR
 - **ノード**：`Script` は組み込みの葉（IR では `ir::Script`、`Kind::Script`。最適化でできた定数は `ir::Constant`、`Kind::Constant`）。`If`・`While` はデコレータ（`Kind::If`・`Kind::While`）、`IfElse`・`Switch` は制御ノードで、どれも条件の式を実行時ノードの中に持つ。条件は木のノードにならない
 - **意味解析は Analyzer でツリーごとに1回**：登録時に読んだポートの型・`<Variable>`・呼び出し先のシグネチャ・Condition の呼び出しの引数を固定の種にして、代入の右辺から左辺の型を不動点まで推論し（int ← float は float に広げる）、全部の式を型検査する。決まらない変数は「何も定義していない」エラー。ポートの型と食い違う代入もここで見つかる。入口かどうかで扱いを変えない
 - **SubTree**：変数名はポートと同じ規則で付け替える。リテラルが渡された変数は定数になり、そこへの代入はエラー。スクリプトの中で `@` は使えない
-- **評価**：式を、型ごとのノード（`BooleanExpression`・`IntegerExpression`・`FloatExpression`・`StringExpression`）の木にして、仮想関数 `evaluate()` で評価する。スロットの C++ 型による分岐は `compile` で済ませるので、評価中に型を調べず、確保もしない。「変数 比較 変数」「変数 比較 定数」は葉ごと 1 つのノードにまとめる。`&&`・`||` は短絡評価。代入は `Assignment` の列。Condition の呼び出しは、Condition のインスタンスを持つ `BooleanExpression` になる
+- **評価**：式を、型ごとのノード（`BooleanExpression`・`IntegerExpression`・`FloatExpression`・`StringExpression`）の木にして、仮想関数 `evaluate()` で評価する。スロットの C++ 型による分岐は `compile` で済ませるので、評価中に型を調べず、確保もしない。「変数 比較 変数」「変数 比較 定数」は葉ごと 1 つのノードにまとめる。`&&`・`||` は、同じ演算子の並び（`a && b && c`）を子の配列を持つ1つのノードにして、左から短絡評価する。代入は `Assignment` の列。Condition の呼び出しは、Condition のインスタンスを持つ `BooleanExpression` になる
   - スタック型の命令列を解釈する方式より、条件の評価が 2〜5 倍速かった（`a < b` で 4.4ns → 1.0ns、`battery < threshold && mode == 'auto'` で 14.7ns → 2.6ns。Windows・MinGW GCC、入力固定）
 - **数値**：スロットの `int32_t`・`int64_t`・`uint32_t` は int、`float`・`double` は float として読み書きする。int の演算は 2 の補数で桁あふれし、0 除算・剰余は 0
 
@@ -358,17 +358,21 @@ class Strand {
   Status tick();              // 積まれている先端から 1 tick 進める
   void halt();                // 全部外す
   bool is_running() const;    // 積まれているか、start() されてまだ積んでいない
+  std::vector<uint32_t> path() const;  // 積まれているノードの添字（Node::index_ から作る）
 
  private:
-  Tree& tree_;                         // ノードと Context、状態の記録
-  std::vector<uint32_t> path_;         // 実行中のノード。ルート側が先頭で、back() が次に tick される
-  std::vector<uint32_t> checkpoints_;  // path_ の中の check するノードの位置
-  uint32_t pending_root_;              // start() されてまだ積んでいない根
+  Tree& tree_;                               // ノードと Context、状態の記録
+  std::unique_ptr<Node*[]> path_;            // 実行中のノード。ルート側が先頭で、末尾が次に tick される
+  uint32_t path_size_;
+  std::unique_ptr<uint32_t[]> checkpoints_;  // path_ の中の check するノードの位置
+  uint32_t checkpoint_count_;
+  uint32_t pending_root_;                    // start() されてまだ積んでいない根
 };
 ```
 
 - 持ち主がそれぞれ持つ。メインの1本は `Tree`、Parallel の子ごとの1本は `ParallelNode`
-- 容量はツリーの最大の深さぶんを事前に確保するので、tick 中にヒープ確保は起きない
+- 容量はツリーの最大の深さで固定した配列なので、tick 中にヒープ確保も容量の確認も起きない
+- 添字ではなく `Node*` を積み、先端や check するノードに `Tree` のノードの表を引かずに触る。`push` / `pop` は cpp の中で `inline` にする（付けないと GCC はインライン化せず、木をたどるコストが約 1.3 倍になる。[performance_proposals.md](performance_proposals.md) の A1）
 - 積むときに `need_check_` なら `checkpoints` に位置を記録し、pop で外す
 
 ### tick の流れ

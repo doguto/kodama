@@ -8,11 +8,9 @@ namespace kodama {
 
 constexpr uint32_t no_child = NodeResult::no_child;
 
-Strand::Strand(Tree& tree) : tree_(tree) {
-  // 容量を根から葉までの最長チェーンにしておき、tick 中の確保をなくす
-  path_.reserve(tree.max_depth_);
-  checkpoints_.reserve(tree.max_depth_);
-}
+// 容量を根から葉までの最長チェーンにしておき、tick 中の確保をなくす
+Strand::Strand(Tree& tree)
+    : tree_(tree), path_(new Node*[tree.max_depth_]), checkpoints_(new uint32_t[tree.max_depth_]) {}
 
 void Strand::start(const uint32_t root) { pending_root_ = root; }
 
@@ -21,7 +19,25 @@ void Strand::halt() {
   truncate(0);
 }
 
-bool Strand::is_running() const { return !path_.empty() || pending_root_ != no_child; }
+bool Strand::is_running() const { return path_size_ != 0 || pending_root_ != no_child; }
+
+std::vector<uint32_t> Strand::path() const {
+  std::vector<uint32_t> out;
+  out.reserve(path_size_);
+  for (uint32_t position = 0; position < path_size_; position++) out.push_back(path_[position]->index_);
+  return out;
+}
+
+// 毎 tick 何度も呼ばれる。inline がないと GCC はインライン化しない
+inline void Strand::push(Node* const node) {
+  if (node->need_check_) checkpoints_[checkpoint_count_++] = path_size_;
+  path_[path_size_++] = node;
+}
+
+inline void Strand::pop() {
+  --path_size_;
+  if (checkpoint_count_ != 0 && checkpoints_[checkpoint_count_ - 1] == path_size_) --checkpoint_count_;
+}
 
 Status Strand::tick() {
   NodeResult result{};
@@ -35,10 +51,10 @@ Status Strand::tick() {
     bool interrupted = false;
 
     // Stack 上の Checkpoint を根に近い順に check() し、前提条件を確認する
-    const size_t checkpoints_size = checkpoints_.size();
-    for (size_t checkpoint_index = 0; checkpoint_index < checkpoints_size; checkpoint_index++) {
+    const uint32_t checkpoint_count = checkpoint_count_;
+    for (uint32_t checkpoint_index = 0; checkpoint_index < checkpoint_count; checkpoint_index++) {
       const uint32_t position = checkpoints_[checkpoint_index];
-      const Status status = tree_.nodes_[path_[position]]->check();
+      const Status status = path_[position]->check();
       if (status == Status::Running) continue;
 
       truncate(position + 1);
@@ -48,7 +64,7 @@ Status Strand::tick() {
     }
 
     if (!interrupted) {
-      Node& head_node = *tree_.nodes_[path_.back()];
+      Node& head_node = *path_[path_size_ - 1];
       is_action_ticked = head_node.used_action_;
       result = head_node.tick();
     }
@@ -57,47 +73,36 @@ Status Strand::tick() {
   for (;;) {
     // 次に tick する Node の切り替え
     if (result.next_child != no_child) {
-      Node& node = *tree_.nodes_[result.next_child];
-      push(result.next_child);
+      Node* const node = tree_.nodes_[result.next_child].get();
+      push(node);
 
-      if (node.used_action_) {
+      if (node->used_action_) {
         // 次の tick に先端として tick() する
         if (is_action_ticked) return Status::Running;
         is_action_ticked = true;
       }
 
-      result = node.tick();
+      result = node->tick();
       continue;
     }
 
     // Running なので Node の切り替えなし
     if (result.status == Status::Running) {
       // check() するノードが先端に留まると、次の tick で tick() が入り直しとして呼ばれてしまう
-      assert(!tree_.nodes_[path_.back()]->need_check_);
+      assert(!path_[path_size_ - 1]->need_check_);
       return Status::Running;
     }
 
     // Leaf の Action が終了した場合. pop() して stack の上の Node に次の Node を聞く
     pop();
-    if (path_.empty()) return result.status;
-    result = tree_.nodes_[path_.back()]->next(result.status);
+    if (path_size_ == 0) return result.status;
+    result = path_[path_size_ - 1]->next(result.status);
   }
 }
 
-void Strand::push(const uint32_t index) {
-  if (tree_.nodes_[index]->need_check_) checkpoints_.push_back(static_cast<uint32_t>(path_.size()));
-  path_.push_back(index);
-}
-
-void Strand::pop() {
-  path_.pop_back();
-
-  if (!checkpoints_.empty() && checkpoints_.back() == path_.size()) checkpoints_.pop_back();
-}
-
 void Strand::truncate(const size_t length) {
-  while (path_.size() > length) {
-    tree_.nodes_[path_.back()]->halt();
+  while (path_size_ > length) {
+    path_[path_size_ - 1]->halt();
     pop();
   }
 }

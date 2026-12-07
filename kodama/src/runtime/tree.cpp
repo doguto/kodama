@@ -25,7 +25,7 @@ void Tree::wake() { waker_.wake(); }
 
 size_t Tree::size() const { return nodes_.size(); }
 
-const std::vector<uint32_t>& Tree::running_path() const { return main_.path(); }
+std::vector<uint32_t> Tree::running_path() const { return main_.path(); }
 
 void Tree::set_clock(const Context::ClockFunction function, void* argument) { context_.set_clock(function, argument); }
 
