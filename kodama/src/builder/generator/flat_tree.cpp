@@ -12,7 +12,7 @@ class Flattener final : public ir::Visitor {
 
   void visit(ir::Action& node) override { end(begin(node, Kind::Action)); }
   void visit(ir::Script& node) override { end(begin(node, Kind::Script)); }
-  void visit(ir::Constant& node) override { end(begin(node, Kind::Script)); }
+  void visit(ir::Constant& node) override { end(begin(node, Kind::Constant)); }
 
   void visit(ir::Decorator& node) override {
     const uint32_t index = begin(node, node.kind);

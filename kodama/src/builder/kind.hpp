@@ -3,7 +3,7 @@
 
 #include "kodama/core/status.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 enum class Kind : uint8_t {
   Sequence,
@@ -49,8 +49,11 @@ enum class Kind : uint8_t {
   // 登録された Action。1 tick に1つだけ tick() される
   Action,
 
-  // Script と定数。黒板のほかに作用せず、すぐ終わるので Action に数えない
+  // Script。黒板のほかに作用せず、すぐ終わるので Action に数えない
   Script,
+
+  // 最適化でできた定数。いつも同じ Status を返し、Action に数えない
+  Constant,
 };
 
 const char* kind_name(Kind kind);
@@ -75,14 +78,10 @@ constexpr bool is_decorator(Kind kind) {
   }
 }
 
-constexpr bool is_leaf(Kind kind) { return kind == Kind::Action || kind == Kind::Script; }
-
 constexpr bool is_parallel(Kind kind) { return kind == Kind::Parallel || kind == Kind::ParallelAll; }
 
-// 子を順に、止める結果が出るまで実行する。子がこれを返す間は続け、stop_of で止まる
+// 子を順に、止める結果が出るまで実行する（Sequence 系・Fallback）。子がこれを返す間は続け、逆の結果で止まる
 constexpr Status continue_status_of(Kind kind) { return kind == Kind::Fallback ? Status::Failure : Status::Success; }
-
-constexpr Status stop_of(Kind kind) { return continue_status_of(kind) == Status::Success ? Status::Failure : Status::Success; }
 
 struct ParallelThresholds {
   int32_t success;
@@ -102,4 +101,4 @@ constexpr ParallelThresholds parallel_thresholds(Kind kind, int32_t parameter, i
   return {threshold(parameter, child_count), threshold(second_parameter, 1)};
 }
 
-}  // namespace kodama
+}  // namespace kodama::builder

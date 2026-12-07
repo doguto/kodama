@@ -12,7 +12,7 @@
 #include "kodama/blackboard/slot.hpp"
 #include "kodama/core/location.hpp"
 #include "kodama/core/status.hpp"
-#include "kodama/detail/tree/kind.hpp"
+#include "builder/kind.hpp"
 #include "script/ast.hpp"
 #include "script/check.hpp"
 

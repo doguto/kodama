@@ -85,6 +85,7 @@ int main() {
   CHECK(std::string(kind_name(Kind::KeepRunningUntilFailure)) == "KeepRunningUntilFailure");
   CHECK(std::string(kind_name(Kind::While)) == "While");
   CHECK(std::string(kind_name(Kind::Script)) == "Script");
+  CHECK(std::string(kind_name(Kind::Constant)) == "Constant");
 
   return report();
 }

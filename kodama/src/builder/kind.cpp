@@ -1,6 +1,6 @@
-#include "kodama/detail/tree/kind.hpp"
+#include "builder/kind.hpp"
 
-namespace kodama {
+namespace kodama::builder {
 
 const char* kind_name(Kind kind) {
   switch (kind) {
@@ -24,8 +24,9 @@ const char* kind_name(Kind kind) {
     case Kind::CustomDecorator: return "CustomDecorator";
     case Kind::Action: return "Action";
     case Kind::Script: return "Script";
+    case Kind::Constant: return "Constant";
   }
   return "?";
 }
 
-}  // namespace kodama
+}  // namespace kodama::builder

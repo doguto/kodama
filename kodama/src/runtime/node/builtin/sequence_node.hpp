@@ -3,15 +3,14 @@
 #include <vector>
 
 #include "kodama/detail/runtime/node.hpp"
-#include "kodama/detail/tree/kind.hpp"
 
 namespace kodama::runtime {
 
 // Sequence / SequenceWithMemory / Fallback
 class SequenceNode final : public Node {
  public:
-  SequenceNode(Kind kind, std::vector<uint32_t> children)
-      : children_(std::move(children)), continue_(continue_status_of(kind)), stop_(stop_of(kind)), memory_(kind == Kind::SequenceWithMemory) {}
+  // continue_status が続ける結果（Sequence 系は Success、Fallback は Failure）。逆の結果で止まる
+  SequenceNode(std::vector<uint32_t> children, Status continue_status, bool memory);
 
   // SequenceWithMemory は失敗した子から入り直す
   NodeResult tick(Context&) override;

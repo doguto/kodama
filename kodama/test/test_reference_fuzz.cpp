@@ -3,7 +3,7 @@
 // （Action の start / tick / halt、Condition の評価、各 tick の根のステータス）を出すことを確認する。
 // 最適化した木と、定義ファイルどおりの木の両方を確かめる。定義ファイルどおりの木では running_path も突き合わせる。
 #include <kodama/kodama.hpp>
-#include <kodama/detail/tree/kind.hpp>
+#include "builder/kind.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +13,7 @@
 #include <vector>
 
 using namespace kodama;
+using namespace kodama::builder;
 
 enum class LeafType { Scripted, Writer, Script, Constant };
 

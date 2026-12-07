@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "builder/ir.hpp"
-#include "kodama/detail/tree/kind.hpp"
+#include "builder/kind.hpp"
 
 namespace kodama::builder {
 

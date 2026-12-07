@@ -38,6 +38,7 @@ add_library(kodama
   src/builder/generator/flat_tree.cpp
   src/builder/helper/key_notation_helper.cpp
   src/builder/ir.cpp
+  src/builder/kind.cpp
   src/builder/ir_dump.cpp
   src/builder/optimizer/node/action_optimizer.cpp
   src/builder/optimizer/node/control_optimizer.cpp
@@ -55,7 +56,6 @@ add_library(kodama
   src/builder/tree_builder.cpp
   src/builder/type_name.cpp
   src/core/location.cpp
-  src/helper/node_kind_helper.cpp
   src/runtime/action.cpp
   src/component/component.cpp
   src/component/context.cpp
@@ -112,6 +112,7 @@ if(KODAMA_BUILD_TESTS)
   endforeach()
   add_executable(kodama_test_reference_fuzz test/test_reference_fuzz.cpp)
   target_link_libraries(kodama_test_reference_fuzz PRIVATE kodama)
+  target_include_directories(kodama_test_reference_fuzz PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   add_test(NAME reference_fuzz COMMAND kodama_test_reference_fuzz 2000)
 
   add_test(NAME check_ok COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/robot.xml)

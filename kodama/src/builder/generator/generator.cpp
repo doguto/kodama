@@ -152,19 +152,20 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         break;
       }
 
-      case Kind::Script:
-        if (auto* constant = ir::as<ir::Constant>(source)) {
-          created = place<runtime::ConstantNode>(node_memory, constant->status);
-        } else {
-          auto& script = static_cast<const ir::Script&>(source);
-          created = place<runtime::ScriptNode>(node_memory, script::compile_script(script.code->statements, tree.environment, *blackboard, call));
-        }
+      case Kind::Script: {
+        auto& script = static_cast<const ir::Script&>(source);
+        created = place<runtime::ScriptNode>(node_memory, script::compile_script(script.code->statements, tree.environment, *blackboard, call));
+        break;
+      }
+
+      case Kind::Constant:
+        created = place<runtime::ConstantNode>(node_memory, static_cast<const ir::Constant&>(source).status);
         break;
 
       case Kind::Sequence:
       case Kind::SequenceWithMemory:
       case Kind::Fallback:
-        created = place<runtime::SequenceNode>(node_memory, node.kind, std::move(children));
+        created = place<runtime::SequenceNode>(node_memory, std::move(children), continue_status_of(node.kind), node.kind == Kind::SequenceWithMemory);
         break;
 
       case Kind::Parallel:

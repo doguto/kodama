@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "kodama/detail/tree/kind.hpp"
+#include "builder/kind.hpp"
 #include "builder/parser/xml.hpp"
 
 namespace kodama::builder {
