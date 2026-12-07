@@ -84,8 +84,10 @@ add_library(kodama
   src/runtime/strand.cpp
   src/runtime/tree.cpp
   src/runtime/waker.cpp
+  src/script/ast.cpp
   src/script/check.cpp
   src/script/compiler.cpp
+  src/script/lexer.cpp
   src/script/parser.cpp
   src/script/slot_kind.cpp
 )
