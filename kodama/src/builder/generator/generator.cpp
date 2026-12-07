@@ -11,6 +11,7 @@
 #include "component/port_declaration_scope.hpp"
 #include "builtin/constant_node.hpp"
 #include "builtin/delay_node.hpp"
+#include "builtin/fallback_node.hpp"
 #include "builtin/if_else_node.hpp"
 #include "builtin/if_node.hpp"
 #include "builtin/keep_running_until_failure_node.hpp"
@@ -164,8 +165,11 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
 
       case Kind::Sequence:
       case Kind::SequenceWithMemory:
+        created = place<builtin::SequenceNode>(node_memory, std::move(children), node.kind == Kind::SequenceWithMemory);
+        break;
+
       case Kind::Fallback:
-        created = place<builtin::SequenceNode>(node_memory, std::move(children), continue_status_of(node.kind), node.kind == Kind::SequenceWithMemory);
+        created = place<builtin::FallbackNode>(node_memory, std::move(children));
         break;
 
       case Kind::Parallel:

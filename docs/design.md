@@ -94,7 +94,7 @@ flowchart BT
 | `detail/runtime/strand.hpp` | 実行中のノードの stack で、実行の本体 `Strand`（検査・先端の再開・積み下ろし・halt） |
 | `detail/runtime/inbox.hpp` | 他スレッドからの変更の受付 `Inbox` |
 | `detail/runtime/waker.hpp` | `sleep` / `wake` の `Waker` |
-| `src/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysAction`：`AlwaysSuccess`・`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）。1クラス1ファイル |
+| `src/builtin/` | 組み込みのノード。制御ノード（`SequenceNode`・`FallbackNode`・`ParallelNode`・`WhileNode` など）と、登録不要の Action（`AlwaysAction`：`AlwaysSuccess`・`AlwaysFailure`、`SleepAction`：`Sleep`・`Wait`）。1クラス1ファイル |
 | `tree.hpp` | `Tree`：実行時ノードの配列・Blackboard・メインの `Strand` を持つ実行インスタンス。上の部品を束ねる窓口 |
 | `tree_builder.hpp` | `TreeBuilder`：Action・独自デコレータ・Condition の登録と、定義ファイルから `Tree` を作る入口 |
 | `src/builder/parser/xml.hpp` | 定義ファイル用の XML パーサ（要素・属性・コメントだけ。位置付きエラー） |
@@ -250,6 +250,7 @@ struct FlatNode {
 | 置き場所 | 中身 |
 | --- | --- |
 | `SequenceNode` | 次に入る子の位置（`SequenceWithMemory` は失敗した子の位置を残す） |
+| `FallbackNode` | 次に入る子の位置 |
 | `ParallelNode` | 子ごとの結果（Idle・Running・Success・Failure） |
 | `RepeatNode` | 子が完了した回数 |
 | `TimeoutNode`・`DelayNode` | 期限と、待っているか |

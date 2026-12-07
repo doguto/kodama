@@ -57,6 +57,7 @@ add_library(kodama
   src/builder/type_name.cpp
   src/builtin/constant_node.cpp
   src/builtin/delay_node.cpp
+  src/builtin/fallback_node.cpp
   src/builtin/if_else_node.cpp
   src/builtin/if_node.cpp
   src/builtin/keep_running_until_failure_node.cpp

@@ -2,27 +2,24 @@
 
 namespace kodama::builtin {
 
-SequenceNode::SequenceNode(std::vector<uint32_t> children, const Status continue_status, const bool memory)
-    : children_(std::move(children)),
-      continue_(continue_status),
-      stop_(continue_status == Status::Success ? Status::Failure : Status::Success),
-      memory_(memory) {}
+SequenceNode::SequenceNode(std::vector<uint32_t> children, const bool memory)
+    : children_(std::move(children)), memory_(memory) {}
 
 NodeResult SequenceNode::tick(Context&) {
-  if (children_.empty()) return done(continue_);
+  if (children_.empty()) return done(Status::Success);
   return push_child(children_[position_]);
 }
 
 NodeResult SequenceNode::next(const Status child_status) {
-  if (child_status == stop_) {
+  if (child_status == Status::Failure) {
     if (!memory_) position_ = 0;
-    return done(stop_);
+    return done(Status::Failure);
   }
 
   if (++position_ < children_.size()) return push_child(children_[position_]);
 
   position_ = 0;
-  return done(continue_);
+  return done(Status::Success);
 }
 
 void SequenceNode::halt() { position_ = 0; }
