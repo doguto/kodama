@@ -1,4 +1,4 @@
-#include "builtin/script_node.hpp"
+#include "builtin/leaf/script_node.hpp"
 
 namespace kodama::builtin {
 

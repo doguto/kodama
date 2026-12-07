@@ -1,4 +1,4 @@
-#include "builtin/timeout_node.hpp"
+#include "builtin/decorator/timeout_node.hpp"
 
 namespace kodama::builtin {
 

@@ -1,4 +1,4 @@
-#include "builtin/force_failure_node.hpp"
+#include "builtin/decorator/force_failure_node.hpp"
 
 namespace kodama::builtin {
 

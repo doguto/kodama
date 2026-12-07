@@ -55,25 +55,25 @@ add_library(kodama
   src/builder/parser/xml.cpp
   src/builder/tree_builder.cpp
   src/builder/type_name.cpp
-  src/builtin/constant_node.cpp
-  src/builtin/delay_node.cpp
-  src/builtin/fallback_node.cpp
-  src/builtin/force_failure_node.cpp
-  src/builtin/force_success_node.cpp
-  src/builtin/if_else_node.cpp
-  src/builtin/if_node.cpp
-  src/builtin/inverter_node.cpp
-  src/builtin/keep_running_until_failure_node.cpp
-  src/builtin/parallel_all_node.cpp
-  src/builtin/parallel_node.cpp
-  src/builtin/repeat_node.cpp
-  src/builtin/retry_node.cpp
-  src/builtin/script_node.cpp
-  src/builtin/sequence_node.cpp
-  src/builtin/sleep_action.cpp
-  src/builtin/switch_node.cpp
-  src/builtin/timeout_node.cpp
-  src/builtin/while_node.cpp
+  src/builtin/action/sleep_action.cpp
+  src/builtin/control/fallback_node.cpp
+  src/builtin/control/if_else_node.cpp
+  src/builtin/control/parallel_all_node.cpp
+  src/builtin/control/parallel_node.cpp
+  src/builtin/control/sequence_node.cpp
+  src/builtin/control/switch_node.cpp
+  src/builtin/decorator/delay_node.cpp
+  src/builtin/decorator/force_failure_node.cpp
+  src/builtin/decorator/force_success_node.cpp
+  src/builtin/decorator/if_node.cpp
+  src/builtin/decorator/inverter_node.cpp
+  src/builtin/decorator/keep_running_until_failure_node.cpp
+  src/builtin/decorator/repeat_node.cpp
+  src/builtin/decorator/retry_node.cpp
+  src/builtin/decorator/timeout_node.cpp
+  src/builtin/decorator/while_node.cpp
+  src/builtin/leaf/constant_node.cpp
+  src/builtin/leaf/script_node.cpp
   src/component/component.cpp
   src/component/context.cpp
   src/core/location.cpp

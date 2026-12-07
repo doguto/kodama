@@ -1,4 +1,4 @@
-#include "builtin/force_success_node.hpp"
+#include "builtin/decorator/force_success_node.hpp"
 
 namespace kodama::builtin {
 

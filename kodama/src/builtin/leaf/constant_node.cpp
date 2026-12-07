@@ -1,4 +1,4 @@
-#include "builtin/constant_node.hpp"
+#include "builtin/leaf/constant_node.hpp"
 
 namespace kodama::builtin {
 

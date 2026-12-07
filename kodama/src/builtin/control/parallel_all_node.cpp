@@ -1,4 +1,4 @@
-#include "builtin/parallel_all_node.hpp"
+#include "builtin/control/parallel_all_node.hpp"
 
 namespace kodama::builtin {
 

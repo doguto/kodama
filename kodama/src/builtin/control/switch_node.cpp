@@ -1,4 +1,4 @@
-#include "builtin/switch_node.hpp"
+#include "builtin/control/switch_node.hpp"
 
 namespace kodama::builtin {
 

@@ -1,4 +1,4 @@
-#include "builtin/repeat_node.hpp"
+#include "builtin/decorator/repeat_node.hpp"
 
 namespace kodama::builtin {
 

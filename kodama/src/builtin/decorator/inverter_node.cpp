@@ -1,4 +1,4 @@
-#include "builtin/inverter_node.hpp"
+#include "builtin/decorator/inverter_node.hpp"
 
 namespace kodama::builtin {
 

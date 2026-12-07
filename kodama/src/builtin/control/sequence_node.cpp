@@ -1,4 +1,4 @@
-#include "builtin/sequence_node.hpp"
+#include "builtin/control/sequence_node.hpp"
 
 namespace kodama::builtin {
 

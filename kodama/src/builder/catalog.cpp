@@ -3,9 +3,9 @@
 #include <new>
 
 #include "component/port_declaration_scope.hpp"
-#include "builtin/always_failure_action.hpp"
-#include "builtin/always_success_action.hpp"
-#include "builtin/sleep_action.hpp"
+#include "builtin/action/always_failure_action.hpp"
+#include "builtin/action/always_success_action.hpp"
+#include "builtin/action/sleep_action.hpp"
 
 namespace kodama::builder {
 

@@ -1,4 +1,4 @@
-#include "builtin/delay_node.hpp"
+#include "builtin/decorator/delay_node.hpp"
 
 namespace kodama::builtin {
 
