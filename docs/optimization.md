@@ -43,8 +43,11 @@ src/builder/optimizer/
   optimizer.*                     入口。木を子から親へたどって下の Optimizer を当て、最後にスロットを並べる
   constant_leaf_optimizer.*       AlwaysSuccess・AlwaysFailure を定数にする
   script_fold_optimizer.*         スクリプトと条件の定数の畳み込み（実行時と同じ規則で評価する）
-  branch_optimizer.*              条件がリテラルの分岐（If・While・IfElse・Switch）を外す
-  trivial_decorator_optimizer.*   何もしない・結果が決まっているデコレータを外す
+  literal_condition_optimizer.*   条件がリテラルの If・While を外す
+  literal_branch_optimizer.*      条件がリテラルの IfElse を外す
+  literal_case_optimizer.*        Switch のリテラルの case を外す
+  transparent_decorator_optimizer.* 子の結果をそのまま返すデコレータを外す
+  expired_timeout_optimizer.*     時間が 0 以下の Timeout を定数にする
   status_map_optimizer.*          Inverter・ForceSuccess・ForceFailure を畳む
   flatten_optimizer.*             同じ種類の Sequence 系・Fallback の入れ子を開く
   constant_child_optimizer.*      Sequence 系・Fallback の定数の子を外す
@@ -72,7 +75,7 @@ class FlattenOptimizer {
 };
 ```
 
-- **公開する関数**：各 Optimizer が公開するのは `optimize()` だけ。いくつかの Optimizer で同じ処理が要るときは、`src/builder/helper/` に `xxx_helper` として切り出す
+- **分け方**：1つの Optimizer は1種類の最適化だけを行い、中でノードの種類ごとの関数に振り分けない。公開するのは `optimize()` だけ。いくつかの Optimizer で同じ処理が要るときは、`src/builder/helper/` に `xxx_helper` として切り出す
 - **組み立て直し**：`optimize` は受け取ったノードを、実行結果の同じノードに書き換える。中身を変えることも、子や定数に置き換えることもある。書き換えたら `true`、当てはまらなければ何もせず `false` を返す
 - **順序**：`Optimizer` は子を先に済ませてから（葉から根へ）、ノードごとに下の表の順で Optimizer を当て、どれも書き換えなくなるまで繰り返す。親から見た子はいつも組み立て直し済みなので、木は1回たどるだけで済む。組み合わせ（条件の畳み込み → `If` が外れる → 親の `Sequence` が平らになる → 止める定数より後ろが消える）は、同じノードで続けて当てることと、子から親へ結果が渡ることで起きる
 - **対象**：Analyzer が渡すのは入口のツリーだけ
@@ -88,11 +91,11 @@ class FlattenOptimizer {
 | --- | --- | --- |
 | `ConstantLeafOptimizer` | `AlwaysSuccess` → `Success`、`AlwaysFailure` → `Failure`（定数） | どちらも副作用がなく、同じ Status を返す |
 | `ScriptFoldOptimizer` | 式のリテラルだけの部分式を畳む。`x && false` → `false`、`!!x` → `x`。Condition の呼び出しは畳まないが、`IsPositive(x: a) && false` のように捨てられることはある。`<Script>` の代入の右辺と、`If`・`While`・`IfElse`・`Switch` の条件に使う | 値は実行時の評価と同じ規則で計算する。式（Condition の呼び出しを含む）に副作用はない |
-| `BranchOptimizer` | `If(true, x)`・`While(true, x, loop_count=1)` → `x`、`While(true, x, loop_count=n)` → `Repeat(x, n)`、`If(false, x)`・`While(false, x)` → `else` の定数 | 子を実行するかが構築時に決まる。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が決まる |
-| | `IfElse(true, x, y)` → `x`、`IfElse(false, x, y)` → `y` | どちらの子を実行するかが構築時に決まる |
-| | `Switch` の偽の case は子ごと消し、真の case はその子を default にして後ろを消す。case がなくなれば default の子 | case は前から順に評価され、最初に真の case の子を選ぶ |
-| `TrivialDecoratorOptimizer` | `Repeat(1)`・`Retry(1)`・`Delay(<=0)` → 子 | 子を1回実行してその結果を返す |
-| | `Timeout(<=0)` → `Failure` | 子を実行せずに Failure を返す |
+| `LiteralConditionOptimizer` | `If(true, x)`・`While(true, x, loop_count=1)` → `x`、`While(true, x, loop_count=n)` → `Repeat(x, n)`、`If(false, x)`・`While(false, x)` → `else` の定数 | 子を実行するかが構築時に決まる。SubTree にリテラルを渡すと呼び出し先の変数はリテラルになるので、ここで条件が決まる |
+| `LiteralBranchOptimizer` | `IfElse(true, x, y)` → `x`、`IfElse(false, x, y)` → `y` | どちらの子を実行するかが構築時に決まる |
+| `LiteralCaseOptimizer` | `Switch` の偽の case は子ごと消し、真の case はその子を default にして後ろを消す。case がなくなれば default の子 | case は前から順に評価され、最初に真の case の子を選ぶ |
+| `TransparentDecoratorOptimizer` | `Repeat(1)`・`Retry(1)`・`Delay(<=0)` → 子 | 子を1回実行してその結果を返す |
+| `ExpiredTimeoutOptimizer` | `Timeout(<=0)` → `Failure` | 子を実行せずに Failure を返す |
 | `StatusMapOptimizer` | `Inverter(Inverter(x))` → `x`、`Inverter(ForceSuccess(x))` → `ForceFailure(x)` など | `Inverter`・`ForceSuccess`・`ForceFailure` は Success / Failure の付け替えで、合成も付け替えになる |
 | | `Inverter(Success)` → `Failure`、`ForceSuccess(Failure)` → `Success` など | 定数は副作用がなく Running を返さない |
 | `FlattenOptimizer` | `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`。`Sequence`・`SequenceWithMemory`・`Fallback` の、同じ種類どうしだけ | 同じ種類なら、子の実行順・止まる条件・再開位置が変わらない |

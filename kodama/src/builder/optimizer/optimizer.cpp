@@ -1,15 +1,18 @@
 #include "builder/optimizer/optimizer.hpp"
 
-#include "builder/optimizer/branch_optimizer.hpp"
 #include "builder/optimizer/constant_child_optimizer.hpp"
 #include "builder/optimizer/constant_leaf_optimizer.hpp"
+#include "builder/optimizer/expired_timeout_optimizer.hpp"
 #include "builder/optimizer/flatten_optimizer.hpp"
+#include "builder/optimizer/literal_branch_optimizer.hpp"
+#include "builder/optimizer/literal_case_optimizer.hpp"
+#include "builder/optimizer/literal_condition_optimizer.hpp"
 #include "builder/optimizer/script_fold_optimizer.hpp"
 #include "builder/optimizer/script_merge_optimizer.hpp"
 #include "builder/optimizer/single_child_optimizer.hpp"
 #include "builder/optimizer/slot_layout_optimizer.hpp"
 #include "builder/optimizer/status_map_optimizer.hpp"
-#include "builder/optimizer/trivial_decorator_optimizer.hpp"
+#include "builder/optimizer/transparent_decorator_optimizer.hpp"
 
 namespace kodama::builder {
 
@@ -33,8 +36,11 @@ bool Optimizer::rewrite(std::unique_ptr<ir::Node>& node) const {
   bool changed = false;
   changed |= ConstantLeafOptimizer(catalog_).optimize(node);
   changed |= ScriptFoldOptimizer().optimize(node);
-  changed |= BranchOptimizer().optimize(node);
-  changed |= TrivialDecoratorOptimizer().optimize(node);
+  changed |= LiteralConditionOptimizer().optimize(node);
+  changed |= LiteralBranchOptimizer().optimize(node);
+  changed |= LiteralCaseOptimizer().optimize(node);
+  changed |= TransparentDecoratorOptimizer().optimize(node);
+  changed |= ExpiredTimeoutOptimizer().optimize(node);
   changed |= StatusMapOptimizer().optimize(node);
   changed |= FlattenOptimizer().optimize(node);
   changed |= ConstantChildOptimizer().optimize(node);
