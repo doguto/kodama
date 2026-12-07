@@ -75,7 +75,6 @@ class NodeOptimizer {
 - **対象**：Analyzer が渡すのは入口のツリーだけ
 - **定数**：定数は `ir::Constant` だけで扱う。`AlwaysSuccess`・`AlwaysFailure`、条件がリテラルの偽になった `If`・`While`、`Timeout(<=0)`、子がなくなった `Sequence` などを `ir::Constant` にする。Generator は副作用のない、いつも同じ Status を返す `ConstantNode` にし、Action には数えない。`AlwaysSuccess` を同じ名前で登録し直すと `NodeSchema::constant` が消え、組み込みの意味では扱わない
 - **ノード名**：残ったノードの名前を使う。定数は元のノードの名前と位置を持つ
-- **IR の共有**：スクリプトの `Code` は `shared_ptr` なので、ほかのノードと共有していれば複製してから畳む
 - **追加**：ノードの種類ごとの変形は `node/<種類>_optimizer.cpp` に書き、結果を変えない理由をヘッダに書く。新しい種類のノードは `NodeOptimizer` で振り分ける
 
 ## ノードごとの組み立て直し
