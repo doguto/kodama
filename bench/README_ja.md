@@ -127,6 +127,38 @@ BT.CPP の苦手な所（毎 tick 評価する条件ノードが多い）に寄�
 
 ![robot](results/charts/robot.svg)
 
+## 他の BT ライブラリとの比較
+
+`bench_libraries`（[`src/libraries.cpp`](src/libraries.cpp)）と [`python/py_trees_benchmark.py`](python/py_trees_benchmark.py). 上記のケースのうち、どのライブラリでも同じ動作に書けるものを計測. 数値は [`results/libraries/latest.csv`](results/libraries/latest.csv).
+
+| ライブラリ | 版 | ツリーの組み立て |
+| --- | --- | --- |
+| kodama | このリポジトリ | `trees/kodama/` の XML |
+| [BehaviorTree.CPP](https://github.com/BehaviorTree/BehaviorTree.CPP) | 4.11.1 | `trees/btcpp/` の XML |
+| [bt.cc](https://github.com/hit9/bt.cc) | v0.4.5（`2355947`） | コード（[`src/engines/bt_cc/`](src/engines/bt_cc/)） |
+| [BrainTree](https://github.com/arvidsson/BrainTree) | `ff3bc1f` | コード（[`src/engines/brain_tree/`](src/engines/brain_tree/)） |
+| [beehive](https://github.com/cbush/beehive) | `b85c156` | コード（[`src/engines/beehive/`](src/engines/beehive/)） |
+| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0（Python 3.12） | コード（[`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)） |
+
+対象は `traverse` の `Leaf`・`Deep<N>`、`resume` の `Deep<N>`、`guard` の `ReactivePure<N>`、配達ロボット、条件30個の Reactive なツリー. `Wide<N>`・ポート・`Halt` は、ライブラリ毎に仕組みが異なり同じ仕事量にならないため対象外.
+
+ライブラリ毎の違い.
+
+- bt.cc の `Sequence`・`Selector` は毎 tick 先頭から評価（BT.CPP の Reactive 相当）. BT.CPP の `Sequence`・`Fallback` に当たるのは `StatefulSequence`・`StatefulSelector`
+- BrainTree には Reactive な合成ノード・`Timeout`・`Retry` がないため、葉と同じく自作（`src/engines/brain_tree/nodes/`）
+- bt.cc・BrainTree・beehive には halt がなく、中断されたノードは途中の状態のまま残る. 前の tick に tick されなかったノードは最初からやり直す処理を、自作の葉と、状態を持つライブラリのノード（`RestartAfterInterruption`）に追加
+- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. 配達ロボットは書けないため対象外. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行
+- py_trees は Python. 計測方法は C++ 側と同じ
+
+20万 tick 中の配達数は、BT.CPP・bt.cc・BrainTree・py_trees で 1191 個. kodama が異なる理由は[配達ロボット](#配達ロボット)と同じ.
+
+![single leaf](results/libraries/traverse_leaf.svg)
+![traverse deep](results/libraries/traverse_deep.svg)
+![resume deep](results/libraries/resume_deep.svg)
+![guard reactive pure](results/libraries/guard_reactive_pure.svg)
+![delivery](results/libraries/delivery.svg)
+![robot](results/libraries/robot.svg)
+
 ## ツリーの定義
 
 kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`guard`・`lifecycle` の `Halt`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定.
@@ -163,6 +195,16 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 cmake -S bench -B build-bench && cmake --build build-bench
 taskset -c 2 ./build-bench/bench_compare > bench/results/latest.csv
 python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg（トップの README 用）と charts/（このページ用）
+```
+
+`results/libraries/latest.csv` は同じ状態で `bench_libraries` と `py_trees_benchmark.py` を50回ずつ交互に実行し、ケース毎の中央値を取ったもの. bt.cc・BrainTree・beehive は CMake がコミットを固定して取得.
+
+```bash
+cmake -S bench -B build-bench -DKODAMA_BENCH_LIBRARIES=ON && cmake --build build-bench
+taskset -c 2 ./build-bench/bench_libraries > libraries.csv
+pip install py_trees==2.6.0
+taskset -c 2 python3 bench/python/py_trees_benchmark.py > py_trees.csv
+python3 bench/plot_libraries.py bench/results/libraries libraries.csv py_trees.csv   # 複数回分の CSV を渡すと中央値
 ```
 
 `results/2026-12-02_engine_comparison.csv` は kodama の実行方式（再帰 / SuperNode / ストランド / 混合）選定時の比較記録. 詳細は [`docs/design_ja.md`](../docs/design_ja.md) の「実行方式の比較」.

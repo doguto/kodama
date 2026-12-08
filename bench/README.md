@@ -127,6 +127,38 @@ A stress test aimed at BT.CPP's weak spot (many condition nodes evaluated every 
 
 ![robot](results/charts/robot.svg)
 
+## Comparison with other BT libraries
+
+`bench_libraries` ([`src/libraries.cpp`](src/libraries.cpp)) and [`python/py_trees_benchmark.py`](python/py_trees_benchmark.py). Of the cases above, those that can be written with the same behavior in every library. Results: [`results/libraries/latest.csv`](results/libraries/latest.csv).
+
+| Library | Version | How the tree is built |
+| --- | --- | --- |
+| kodama | this repository | XML in `trees/kodama/` |
+| [BehaviorTree.CPP](https://github.com/BehaviorTree/BehaviorTree.CPP) | 4.11.1 | XML in `trees/btcpp/` |
+| [bt.cc](https://github.com/hit9/bt.cc) | v0.4.5 (`2355947`) | code ([`src/engines/bt_cc/`](src/engines/bt_cc/)) |
+| [BrainTree](https://github.com/arvidsson/BrainTree) | `ff3bc1f` | code ([`src/engines/brain_tree/`](src/engines/brain_tree/)) |
+| [beehive](https://github.com/cbush/beehive) | `b85c156` | code ([`src/engines/beehive/`](src/engines/beehive/)) |
+| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0 (Python 3.12) | code ([`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)) |
+
+Covers `Leaf` and `Deep<N>` in `traverse`, `Deep<N>` in `resume`, `ReactivePure<N>` in `guard`, the delivery robot and the reactive tree with 30 conditions. `Wide<N>`, ports and `Halt` are excluded, since the libraries work differently there and the amount of work would not match.
+
+Differences between libraries:
+
+- bt.cc's `Sequence` and `Selector` re-evaluate from the first child every tick (BT.CPP's Reactive variants). BT.CPP's `Sequence` and `Fallback` correspond to `StatefulSequence` and `StatefulSelector`
+- BrainTree has no reactive composites, `Timeout` or `Retry`, so they are written here like the leaves (`src/engines/brain_tree/nodes/`)
+- bt.cc, BrainTree and beehive have no halt, so interrupted nodes keep their intermediate state. Our leaves and the stateful library nodes (wrapped in `RestartAfterInterruption`) start over when they were not ticked on the previous tick
+- beehive keeps the resume position only for the outermost composite, so nested Sequences cannot resume midway. The delivery robot cannot be written and is excluded. Conditions checked every tick are split into a separate tree, as beehive's README suggests, and run before the task tree every tick
+- py_trees is Python. Measured the same way as the C++ side
+
+Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees all deliver 1191 items. kodama differs for the reason given in [Delivery robot](#delivery-robot).
+
+![single leaf](results/libraries/traverse_leaf.svg)
+![traverse deep](results/libraries/traverse_deep.svg)
+![resume deep](results/libraries/resume_deep.svg)
+![guard reactive pure](results/libraries/guard_reactive_pure.svg)
+![delivery](results/libraries/delivery.svg)
+![robot](results/libraries/robot.svg)
+
 ## Tree definitions
 
 Trees with the same id in `trees/kodama/` and `trees/btcpp/` behave the same. Since kodama calls conditions inside `If`/`While` expressions, trees with conditions (`guard`, `Halt` in `lifecycle`, `robot`) differ in structure. BT.CPP's XML has no variable declarations, so initial values are read from kodama's `<Variable>` and set on BT.CPP's blackboard.
@@ -163,6 +195,16 @@ Requires `behaviortree_cpp`. `results/latest.csv` is the per-column median of 10
 cmake -S bench -B build-bench && cmake --build build-bench
 taskset -c 2 ./build-bench/bench_compare > bench/results/latest.csv
 python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg (for the top README) and charts/ (for this page)
+```
+
+`results/libraries/latest.csv` is the per-case median of 50 alternating runs each of `bench_libraries` and `py_trees_benchmark.py` under the same conditions. CMake fetches bt.cc, BrainTree and beehive at pinned commits.
+
+```bash
+cmake -S bench -B build-bench -DKODAMA_BENCH_LIBRARIES=ON && cmake --build build-bench
+taskset -c 2 ./build-bench/bench_libraries > libraries.csv
+pip install py_trees==2.6.0
+taskset -c 2 python3 bench/python/py_trees_benchmark.py > py_trees.csv
+python3 bench/plot_libraries.py bench/results/libraries libraries.csv py_trees.csv   # pass CSVs from several runs to take the median
 ```
 
 `results/2026-12-02_engine_comparison.csv` records the comparison used to choose kodama's execution model (recursive / SuperNode / strand / hybrid). See "Execution model comparison" in [`docs/design.md`](../docs/design.md).
