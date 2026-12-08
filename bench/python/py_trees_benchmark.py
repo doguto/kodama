@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""py_trees で bench_libraries と同じケースを計測し、同じ形式の CSV を標準出力に書く.
+"""py_trees で bench_compare と同じケースを計測し、同じ形式の CSV を標準出力に書く.
 
 計測の仕方は src/common/measure.hpp と同じ. 変数の初期値は trees/kodama/ の <Variable> から読む.
 
@@ -61,6 +61,45 @@ class IsPositive(py_trees.behaviour.Behaviour):
 
     def update(self) -> Status:
         return Status.SUCCESS if self.blackboard.get(self.key) > 0 else Status.FAILURE
+
+
+class Alternate(py_trees.behaviour.Behaviour):
+    """Success と Failure を交互に返す"""
+
+    def __init__(self):
+        super().__init__(name="Alternate")
+        self.succeeded = False
+
+    def update(self) -> Status:
+        self.succeeded = not self.succeeded
+        return Status.SUCCESS if self.succeeded else Status.FAILURE
+
+
+class ReadInteger(py_trees.behaviour.Behaviour):
+    def __init__(self, key: str):
+        super().__init__(name="ReadInteger")
+        self.key = key
+        self.sink = 0
+        self.blackboard = self.attach_blackboard_client()
+        self.blackboard.register_key(key=key, access=Access.READ)
+
+    def update(self) -> Status:
+        self.sink += self.blackboard.get(self.key)
+        return Status.SUCCESS
+
+
+class WriteInteger(py_trees.behaviour.Behaviour):
+    def __init__(self, key: str):
+        super().__init__(name="WriteInteger")
+        self.key = key
+        self.count = 0
+        self.blackboard = self.attach_blackboard_client()
+        self.blackboard.register_key(key=key, access=Access.WRITE)
+
+    def update(self) -> Status:
+        self.count += 1
+        self.blackboard.set(self.key, self.count)
+        return Status.SUCCESS
 
 
 class IsBatteryLow(py_trees.behaviour.Behaviour):
@@ -176,14 +215,26 @@ class FinishDelivery(py_trees.behaviour.Behaviour):
 def build(group: str, label: str, size: int) -> py_trees.behaviour.Behaviour | None:
     if group == "traverse" and label == "Leaf":
         return Noop(name="Noop")
+    if group == "traverse" and label == "Wide":
+        return py_trees.composites.Sequence(name="Sequence", memory=True, children=[Noop(name="Noop") for _ in range(size)])
     if group in ("traverse", "resume") and label == "Deep":
         node = Noop(name="Noop") if group == "traverse" else Running(name="Running")
         for _ in range(size):
             node = py_trees.composites.Sequence(name="Sequence", memory=True, children=[node])
         return node
-    if group == "guard" and label == "ReactivePure":
+    if group == "guard" and label in ("Sequence", "Reactive"):
         children = [IsPositive("x") for _ in range(size)] + [Running(name="Running")]
-        return py_trees.composites.Sequence(name="Sequence", memory=False, children=children)
+        return py_trees.composites.Sequence(name="Sequence", memory=label == "Sequence", children=children)
+    if group == "port" and label == "ReadBlackboard":
+        return ReadInteger("k")
+    if group == "port" and label == "Write":
+        return WriteInteger("written")
+    if group == "lifecycle" and label == "StartAndSucceed":
+        return Counter(1)
+    if group == "lifecycle" and label == "Halt":
+        return py_trees.composites.Sequence(name="Sequence", memory=False, children=[Alternate(), Running(name="Running")])
+    if group == "decorator" and label == "TimeoutNoop":
+        return py_trees.decorators.Timeout(name="Timeout", child=Noop(name="Noop"), duration=100.0)
     if group == "delivery":
         pick_up = py_trees.composites.Sequence(name="PickUp", memory=True, children=[
             MoveTo("conveyor", 40),
@@ -295,9 +346,13 @@ def main() -> None:
     print("group,label,n,engine,ns,allocations")
 
     operations = [("traverse", "Leaf", 0)]
+    operations += [("traverse", "Wide", size) for size in (1, 16, 256, 1024)]
     operations += [("traverse", "Deep", size) for size in (1, 16, 64, 200)]
     operations += [("resume", "Deep", size) for size in (1, 64, 200)]
-    operations += [("guard", "ReactivePure", size) for size in (1, 16, 64, 256)]
+    operations += [("guard", label, size) for label in ("Sequence", "Reactive") for size in (1, 16, 64, 256)]
+    operations += [("port", label, 0) for label in ("ReadBlackboard", "Write")]
+    operations += [("lifecycle", label, 0) for label in ("StartAndSucceed", "Halt")]
+    operations += [("decorator", "TimeoutNoop", 0)]
 
     for group, label, size in operations:
         tree_id = f"{label}{size}" if size else label

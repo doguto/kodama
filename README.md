@@ -6,7 +6,7 @@ English | [日本語](README_ja.md)
 
 ![Tick latency on a delivery robot tree](bench/results/tick_latency.svg)
 
-On a delivery robot tree, about **40x** faster ticks (p50) than BehaviorTree.CPP, and about 1.7x faster than BrainTree.
+On a delivery robot tree, about **40x** faster ticks (p50) than BehaviorTree.CPP, and about 1.6x faster than BrainTree.
 
 Details: [bench/README.md](bench/README.md)
 
@@ -56,18 +56,14 @@ If `find_package` cannot find it, add `-DCMAKE_PREFIX_PATH=$HOME/.local`.
 
 ## Benchmark
 
-`bench/` contains a comparison benchmark against BehaviorTree.CPP, and one that adds bt.cc, BrainTree, beehive and py_trees (requires `behaviortree_cpp`).
+`bench/` contains a comparison benchmark against BehaviorTree.CPP, bt.cc, BrainTree, beehive and py_trees (requires `behaviortree_cpp`).
 
 ```bash
+# fetches bt.cc, BrainTree and beehive; install py_trees with pip
 cmake -S bench -B build-bench && cmake --build build-bench
-./build-bench/bench_compare > bench/results/latest.csv
-python3 bench/plot.py bench/results/latest.csv bench/results
-
-# Other BT libraries (fetches bt.cc, BrainTree and beehive; install py_trees with pip)
-cmake -S bench -B build-bench -DKODAMA_BENCH_LIBRARIES=ON && cmake --build build-bench
-./build-bench/bench_libraries > libraries.csv
+./build-bench/bench_compare > compare.csv
 python3 bench/python/py_trees_benchmark.py > py_trees.csv
-python3 bench/plot_libraries.py bench/results libraries.csv py_trees.csv
+python3 bench/plot.py bench/results compare.csv py_trees.csv
 ```
 
 ## Usage

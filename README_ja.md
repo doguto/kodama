@@ -4,7 +4,7 @@
 
 ![Tick latency on a delivery robot tree](bench/results/tick_latency.svg)
 
-配達ロボットのツリーの tick 時間（p50）で、BehaviorTree.CPP の **約40倍**、BrainTree の約1.7倍の速さ.
+配達ロボットのツリーの tick 時間（p50）で、BehaviorTree.CPP の **約40倍**、BrainTree の約1.6倍の速さ.
 
 詳細: [bench/README.md](bench/README.md)
 
@@ -54,18 +54,14 @@ kodama_check_trees(app FILES trees.xml)
 
 ## ベンチマーク
 
-`bench/` に BehaviorTree.CPP との比較ベンチと、bt.cc・BrainTree・beehive・py_trees を加えた比較ベンチが存在（`behaviortree_cpp` が必要）
+`bench/` に BehaviorTree.CPP・bt.cc・BrainTree・beehive・py_trees との比較ベンチが存在（`behaviortree_cpp` が必要）
 
 ```bash
+# bt.cc・BrainTree・beehive は CMake が取得. py_trees は pip で別途
 cmake -S bench -B build-bench && cmake --build build-bench
-./build-bench/bench_compare > bench/results/latest.csv
-python3 bench/plot.py bench/results/latest.csv bench/results
-
-# 他の BT ライブラリとの比較（bt.cc・BrainTree・beehive を取得. py_trees は pip で別途）
-cmake -S bench -B build-bench -DKODAMA_BENCH_LIBRARIES=ON && cmake --build build-bench
-./build-bench/bench_libraries > libraries.csv
+./build-bench/bench_compare > compare.csv
 python3 bench/python/py_trees_benchmark.py > py_trees.csv
-python3 bench/plot_libraries.py bench/results libraries.csv py_trees.csv
+python3 bench/plot.py bench/results compare.csv py_trees.csv
 ```
 
 ## 使い方

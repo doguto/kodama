@@ -1,4 +1,4 @@
-"""bench_libraries・py_trees_benchmark.py の結果から、ライブラリ比較のグラフを描く"""
+"""bench_compare・py_trees_benchmark.py の結果から、ケースごとに1枚描く. N を変えるケースは線グラフ、ほかは横棒"""
 import matplotlib.pyplot as plt
 import matplotlib.ticker
 from matplotlib.lines import Line2D
@@ -15,13 +15,34 @@ ENGINES = {
     "py_trees": ("py_trees 2.6.0", "#008a17", "P"),
 }
 
+# N に対する伸び方を見せるケース: (group, label) -> (タイトル, サブタイトル)
 SCALING_TITLES = {
+    ("traverse", "Wide"): (
+        "Sequence with N Noop leaves",
+        "1 tick, per N. Not equal work: kodama ticks one Noop per tick, the others tick all N",
+    ),
     ("traverse", "Deep"): ("Nested Sequences of depth N, Noop leaf", "1 tick, per depth"),
     ("resume", "Deep"): ("Nested Sequences of depth N, leaf keeps Running", "1 tick in steady state, per depth"),
-    ("guard", "ReactivePure"): (
-        "Reactive sequence: N conditions, then a Running action",
-        "inputs unchanged; 1 tick, per N",
+    ("guard", "Sequence"): (
+        "Sequence (If in kodama): N conditions, then a Running action",
+        "conditions checked on entry only; 1 tick in steady state, per N",
     ),
+    ("guard", "Reactive"): (
+        "Reactive sequence (While in kodama): N conditions, then a Running action",
+        "conditions checked every tick; 1 tick, per N",
+    ),
+}
+
+# サイズのないケース: group -> (タイトル, サブタイトル, ラベル)
+UNSIZED_TITLES = {
+    "traverse": ("Single leaf", "1 tick of a one-node tree", ["Leaf"]),
+    "port": ("Blackboard read / write", "1 tick of a one-node tree", ["ReadBlackboard", "Write"]),
+    "lifecycle": (
+        "Action lifecycle",
+        "StartAndSucceed: enter and finish every tick / Halt: interrupted every other tick",
+        ["StartAndSucceed", "Halt"],
+    ),
+    "decorator": ("Timeout around Noop", "1 tick", ["TimeoutNoop"]),
 }
 
 SCENARIO_TITLES = {
@@ -73,7 +94,8 @@ def scaling(title: str, subtitle: str, series, destination: str) -> None:
     axes.set_xticks(sizes)
     axes.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda value, _: f"{value:g}"))
     axes.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
-    axes.set_xlim(sizes[0] / 1.5, sizes[-1] * 12)
+    # 端の名前を置く余白. 横軸の範囲が広いほど同じ倍率では狭くなるので、範囲に合わせて広げる
+    axes.set_xlim(sizes[0] / 1.5, sizes[-1] * max(12, (sizes[-1] / sizes[0]) ** 0.45))
     axes.set_ylim(min(all_times) / 2, max(positions[-1], max(all_times)) * 2)
     axes.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda value, _: format_nanoseconds(value)))
     axes.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
@@ -110,7 +132,7 @@ def bars(title: str, subtitle: str, panels, destination: str, engines=tuple(ENGI
     for index, (axes, (label, times)) in enumerate(zip(axes_row[0], panels)):
         for position, engine in enumerate(engines):
             if engine not in times:
-                axes.text(min(all_times) / 1.8, position, "not expressible", va="center", color=SECONDARY_INK, fontsize=9)
+                axes.text(min(all_times) / 1.8, position, "not available", va="center", color=SECONDARY_INK, fontsize=9)
                 continue
             axes.barh(position, times[engine], 0.68, color=ENGINES[engine][1], zorder=2)
             axes.annotate(
@@ -141,15 +163,13 @@ def bars(title: str, subtitle: str, panels, destination: str, engines=tuple(ENGI
     save(figure, destination)
 
 
-def library_charts(rows, output_directory: str) -> None:
-    def times(group: str, label: str, size: str = None):
-        return {
-            row["engine"]: float(row["ns"])
-            for row in rows
-            if row["group"] == group and row["label"] == label and (size is None or row["n"] == size)
-        }
+def snake_case(name: str) -> str:
+    return "".join(f"_{character.lower()}" if character.isupper() else character for character in name).lstrip("_")
 
-    bars("Single leaf", "1 tick of a one-node tree", [("Leaf", times("traverse", "Leaf"))], f"{output_directory}/traverse_leaf.svg")
+
+def charts(rows, output_directory: str) -> None:
+    def times(group: str, label: str):
+        return {row["engine"]: float(row["ns"]) for row in rows if row["group"] == group and row["label"] == label}
 
     for (group, label), (title, subtitle) in SCALING_TITLES.items():
         series = {}
@@ -161,8 +181,10 @@ def library_charts(rows, output_directory: str) -> None:
             )
             if points:
                 series[engine] = points
-        snake = "".join(f"_{character.lower()}" if character.isupper() else character for character in label).lstrip("_")
-        scaling(title, subtitle, series, f"{output_directory}/{group}_{snake}.svg")
+        scaling(title, subtitle, series, f"{output_directory}/{group}_{snake_case(label)}.svg")
+
+    for group, (title, subtitle, labels) in UNSIZED_TITLES.items():
+        bars(title, subtitle, [(label, times(group, label)) for label in labels], f"{output_directory}/{group}.svg")
 
     for group, title in SCENARIO_TITLES.items():
         bars(

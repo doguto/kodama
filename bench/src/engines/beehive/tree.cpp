@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "common/alloc_counter.hpp"
+
 using beehive::Builder;
 using beehive::Status;
 
@@ -34,21 +36,15 @@ auto counter(int64_t limit) {
 }  // namespace
 
 bool Tree::build(const std::string& group, const std::string& label, int size) {
-  if (group == "traverse" && label == "Leaf") {
-    auto tree = std::make_shared<beehive::Tree<World>>(Builder<World>{}.leaf(&noop).build());
-    tick_ = [this, tree, state = tree->make_state()]() mutable { tree->process(state, world_); };
-  } else if ((group == "traverse" || group == "resume") && label == "Deep") {
-    auto tree = Builder<World>{}.leaf(group == "traverse" ? &noop : &running).build();
-    for (int depth = 0; depth < size; depth++) tree = Builder<World>{}.sequence().tree(tree).end().build();
+  using SharedTree = std::shared_ptr<beehive::Tree<World>>;
+
+  // 1つのツリーを、Running なら次の tick に続きから回す
+  auto resume = [this](beehive::Tree<World> tree) {
     auto shared = std::make_shared<beehive::Tree<World>>(std::move(tree));
     tick_ = [this, shared, state = shared->make_state()]() mutable { shared->process(state, world_); };
-  } else if (group == "guard" && label == "ReactivePure") {
-    Builder<World> builder;
-    auto conditions = builder.sequence();
-    for (int index = 0; index < size; index++) conditions.leaf(is_positive(world_.index("x")));
-    conditions.end();
-    auto guard = std::make_shared<beehive::Tree<World>>(builder.build());
-    auto action = std::make_shared<beehive::Tree<World>>(Builder<World>{}.leaf(&running).build());
+  };
+  // BT.CPP の ReactiveSequence[条件, 作業] に当たる. 条件が崩れたら、作業は最初からやり直す
+  auto guarded = [this](SharedTree guard, SharedTree action) {
     tick_ = [this, guard, action, state = action->make_state()]() mutable {
       if (guard->process(world_) != Status::SUCCESS) {
         state = action->make_state();
@@ -56,6 +52,54 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
       }
       if (action->process(state, world_) != Status::RUNNING) state = action->make_state();
     };
+  };
+
+  if (group == "traverse" && label == "Leaf") {
+    resume(Builder<World>{}.leaf(&noop).build());
+  } else if (group == "traverse" && label == "Wide") {
+    Builder<World> builder;
+    auto sequence = builder.sequence();
+    for (int index = 0; index < size; index++) sequence.leaf(&noop);
+    sequence.end();
+    resume(builder.build());
+  } else if ((group == "traverse" || group == "resume") && label == "Deep") {
+    auto tree = Builder<World>{}.leaf(group == "traverse" ? &noop : &running).build();
+    for (int depth = 0; depth < size; depth++) tree = Builder<World>{}.sequence().tree(tree).end().build();
+    resume(std::move(tree));
+  } else if (group == "guard" && label == "Sequence") {
+    Builder<World> builder;
+    auto sequence = builder.sequence();
+    for (int index = 0; index < size; index++) sequence.leaf(is_positive(world_.index("x")));
+    sequence.leaf(&running);
+    sequence.end();
+    resume(builder.build());
+  } else if (group == "guard" && label == "Reactive") {
+    Builder<World> builder;
+    auto conditions = builder.sequence();
+    for (int index = 0; index < size; index++) conditions.leaf(is_positive(world_.index("x")));
+    conditions.end();
+    guarded(std::make_shared<beehive::Tree<World>>(builder.build()),
+            std::make_shared<beehive::Tree<World>>(Builder<World>{}.leaf(&running).build()));
+  } else if (group == "port" && label == "ReadBlackboard") {
+    resume(Builder<World>{}
+               .leaf([in = world_.index("k")](World& world) {
+                 global_sink += world[in];
+                 return Status::SUCCESS;
+               })
+               .build());
+  } else if (group == "port" && label == "Write") {
+    resume(Builder<World>{}
+               .leaf([out = world_.index("written"), count = int64_t{ 0 }](World& world) mutable {
+                 world[out] = ++count;
+                 return Status::SUCCESS;
+               })
+               .build());
+  } else if (group == "lifecycle" && label == "StartAndSucceed") {
+    resume(Builder<World>{}.leaf(counter(1)).build());
+  } else if (group == "lifecycle" && label == "Halt") {
+    auto alternate = [succeeded = false](World&) mutable { return succeeded = !succeeded; };
+    guarded(std::make_shared<beehive::Tree<World>>(Builder<World>{}.leaf(alternate).build()),
+            std::make_shared<beehive::Tree<World>>(Builder<World>{}.leaf(&running).build()));
   } else if (group == "robot") {
     auto conditions = [&](const std::string& prefix, int count) {
       Builder<World> builder;

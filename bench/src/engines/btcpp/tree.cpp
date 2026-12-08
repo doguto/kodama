@@ -22,8 +22,6 @@ Tree::Tree(const std::string& file, const std::string& id, const Variables& vari
   factory_.registerNodeType<Running>("Running");
   factory_.registerNodeType<Counter>("Counter");
   factory_.registerNodeType<IsPositive>("IsPositive");
-  // BT.CPP には純粋性の区別がないので、同じノードを別名で登録する
-  factory_.registerNodeType<IsPositive>("IsPositiveImpure");
   factory_.registerNodeType<ReadInteger>("ReadInteger");
   factory_.registerNodeType<WriteInteger>("WriteInteger");
   factory_.registerNodeType<Alternate>("Alternate");

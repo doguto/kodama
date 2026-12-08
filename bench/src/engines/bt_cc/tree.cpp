@@ -3,6 +3,7 @@
 #include <chrono>
 #include <string>
 
+#include "engines/bt_cc/nodes/alternate.hpp"
 #include "engines/bt_cc/nodes/charge.hpp"
 #include "engines/bt_cc/nodes/counter.hpp"
 #include "engines/bt_cc/nodes/finish_delivery.hpp"
@@ -11,9 +12,11 @@
 #include "engines/bt_cc/nodes/is_positive.hpp"
 #include "engines/bt_cc/nodes/move_to.hpp"
 #include "engines/bt_cc/nodes/noop.hpp"
+#include "engines/bt_cc/nodes/read_integer.hpp"
 #include "engines/bt_cc/nodes/restart_after_interruption.hpp"
 #include "engines/bt_cc/nodes/running.hpp"
 #include "engines/bt_cc/nodes/wait_for_item.hpp"
+#include "engines/bt_cc/nodes/write_integer.hpp"
 
 using namespace std::chrono_literals;
 
@@ -36,11 +39,27 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
       at(size).Action<Noop>();
     else
       at(size).Action<Running>();
-  } else if (group == "guard" && label == "ReactivePure") {
+  } else if (group == "traverse" && label == "Wide") {
+    root_.StatefulSequence();
+    for (int index = 0; index < size; index++) at(1).Action<Noop>();
+  } else if (group == "guard" && (label == "Sequence" || label == "Reactive")) {
     const std::size_t x = world_.index("x");
-    root_.Sequence();
+    if (label == "Sequence")
+      root_.StatefulSequence();
+    else
+      root_.Sequence();
     for (int index = 0; index < size; index++) at(1).Condition<IsPositive>(x);
     at(1).Action<Running>();
+  } else if (group == "port" && label == "ReadBlackboard") {
+    root_.Action<ReadInteger>(world_.index("k"));
+  } else if (group == "port" && label == "Write") {
+    root_.Action<WriteInteger>(world_.index("written"));
+  } else if (group == "lifecycle" && label == "StartAndSucceed") {
+    root_.Action<Counter>(1);
+  } else if (group == "lifecycle" && label == "Halt") {
+    root_.Sequence()._().Condition<Alternate>()._().Action<Running>();
+  } else if (group == "decorator" && label == "TimeoutNoop") {
+    root_.Timeout(100000ms)._().Action<Noop>();
   } else if (group == "delivery") {
     const std::size_t battery = world_.index("battery");
     const std::size_t item_visible = world_.index("item_visible");

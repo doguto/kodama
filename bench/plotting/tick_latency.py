@@ -1,5 +1,5 @@
 """README 用: 配達ロボットのツリーの tick 時間を、配達ロボットを書けるライブラリで並べる"""
-from .libraries import ENGINES, bars
+from .charts import ENGINES, bars
 
 
 def tick_latency_chart(rows, destination: str) -> None:

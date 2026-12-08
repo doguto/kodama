@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 
+#include "engines/brain_tree/nodes/alternate.hpp"
 #include "engines/brain_tree/nodes/charge.hpp"
 #include "engines/brain_tree/nodes/counter.hpp"
 #include "engines/brain_tree/nodes/finish_delivery.hpp"
@@ -12,12 +13,14 @@
 #include "engines/brain_tree/nodes/move_to.hpp"
 #include "engines/brain_tree/nodes/noop.hpp"
 #include "engines/brain_tree/nodes/reactive_selector.hpp"
+#include "engines/brain_tree/nodes/read_integer.hpp"
 #include "engines/brain_tree/nodes/reactive_sequence.hpp"
 #include "engines/brain_tree/nodes/restart_after_interruption.hpp"
 #include "engines/brain_tree/nodes/retry.hpp"
 #include "engines/brain_tree/nodes/running.hpp"
 #include "engines/brain_tree/nodes/timeout.hpp"
 #include "engines/brain_tree/nodes/wait_for_item.hpp"
+#include "engines/brain_tree/nodes/write_integer.hpp"
 
 namespace brain_tree_engine {
 namespace {
@@ -53,11 +56,27 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
     else
       root = std::make_shared<Running>();
     for (int depth = 0; depth < size; depth++) root = composite<BrainTree::Sequence>({ root });
-  } else if (group == "guard" && label == "ReactivePure") {
-    auto sequence = std::make_shared<ReactiveSequence>();
+  } else if (group == "traverse" && label == "Wide") {
+    auto sequence = std::make_shared<BrainTree::Sequence>();
+    for (int index = 0; index < size; index++) sequence->addChild(std::make_shared<Noop>());
+    root = sequence;
+  } else if (group == "guard" && (label == "Sequence" || label == "Reactive")) {
+    std::shared_ptr<BrainTree::Composite> sequence;
+    if (label == "Sequence")
+      sequence = std::make_shared<BrainTree::Sequence>();
+    else
+      sequence = std::make_shared<ReactiveSequence>();
     for (int index = 0; index < size; index++) sequence->addChild(std::make_shared<IsPositive>(blackboard_, "x"));
     sequence->addChild(std::make_shared<Running>());
     root = sequence;
+  } else if (group == "port" && label == "ReadBlackboard") {
+    root = std::make_shared<ReadInteger>(blackboard_, "k");
+  } else if (group == "port" && label == "Write") {
+    root = std::make_shared<WriteInteger>(blackboard_, "written");
+  } else if (group == "lifecycle" && label == "StartAndSucceed") {
+    root = std::make_shared<Counter>(1, &tick_);
+  } else if (group == "lifecycle" && label == "Halt") {
+    root = composite<ReactiveSequence>({ std::make_shared<Alternate>(), std::make_shared<Running>() });
   } else if (group == "delivery") {
     auto pick_up = composite<Sequence>(
         {

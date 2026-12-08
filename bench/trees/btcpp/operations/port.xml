@@ -5,10 +5,6 @@
     <ReadInteger in="{k}"/>
   </BehaviorTree>
 
-  <BehaviorTree ID="ReadLiteral">
-    <ReadInteger in="42"/>
-  </BehaviorTree>
-
   <BehaviorTree ID="Write">
     <WriteInteger out="{written}"/>
   </BehaviorTree>
