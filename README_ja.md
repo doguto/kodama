@@ -32,9 +32,13 @@ cmake -S kodama -B build && cmake --build build && ctest --test-dir build
 colcon build --packages-select kodama
 ```
 
-## プロジェクトへの組み込み
+## Install
 
 ```bash
+# curl: ~/.local にビルドして入れる (入れ先は PREFIX、バージョンは KODAMA_VERSION で変更)
+curl -fsSL https://raw.githubusercontent.com/doguto/kodama/main/install.sh | sh
+
+# CMake: このリポジトリを clone して入れる
 cmake -S kodama -B build -DKODAMA_BUILD_TESTS=OFF && cmake --build build && cmake --install build
 ```
 
@@ -45,6 +49,8 @@ target_link_libraries(app PRIVATE kodama::kodama)
 # ビルド時に定義ファイルを検査. 誤りがあれば app のビルドが失敗
 kodama_check_trees(app FILES trees.xml)
 ```
+
+`find_package` が見つけられなければ `-DCMAKE_PREFIX_PATH=$HOME/.local` を付ける.
 
 ## ベンチマーク
 
