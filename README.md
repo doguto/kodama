@@ -34,9 +34,13 @@ cmake -S kodama -B build && cmake --build build && ctest --test-dir build
 colcon build --packages-select kodama
 ```
 
-## Using kodama in your project
+## Install
 
 ```bash
+# curl: builds and installs into ~/.local (change with PREFIX / KODAMA_VERSION)
+curl -fsSL https://raw.githubusercontent.com/doguto/kodama/main/install.sh | sh
+
+# CMake: from a clone of this repository
 cmake -S kodama -B build -DKODAMA_BUILD_TESTS=OFF && cmake --build build && cmake --install build
 ```
 
@@ -47,6 +51,8 @@ target_link_libraries(app PRIVATE kodama::kodama)
 # Check tree definition files at build time. app fails to build if they contain errors
 kodama_check_trees(app FILES trees.xml)
 ```
+
+If `find_package` cannot find it, add `-DCMAKE_PREFIX_PATH=$HOME/.local`.
 
 ## Benchmark
 
