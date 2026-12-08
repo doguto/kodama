@@ -194,7 +194,7 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
 taskset -c 2 ./build-bench/bench_compare > bench/results/latest.csv
-python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg（トップの README 用）と charts/（このページ用）
+python3 bench/plot.py bench/results/latest.csv bench/results   # charts/
 ```
 
 `results/libraries/latest.csv` は同じ状態で `bench_libraries` と `py_trees_benchmark.py` を50回ずつ交互に実行し、ケース毎の中央値を取ったもの. bt.cc・BrainTree・beehive は CMake がコミットを固定して取得.
@@ -204,7 +204,7 @@ cmake -S bench -B build-bench -DKODAMA_BENCH_LIBRARIES=ON && cmake --build build
 taskset -c 2 ./build-bench/bench_libraries > libraries.csv
 pip install py_trees==2.6.0
 taskset -c 2 python3 bench/python/py_trees_benchmark.py > py_trees.csv
-python3 bench/plot_libraries.py bench/results/libraries libraries.csv py_trees.csv   # 複数回分の CSV を渡すと中央値
+python3 bench/plot_libraries.py bench/results libraries.csv py_trees.csv   # libraries/ と tick_latency.svg（トップの README 用）. 複数回分の CSV を渡すと中央値
 ```
 
 `results/2026-12-02_engine_comparison.csv` は kodama の実行方式（再帰 / SuperNode / ストランド / 混合）選定時の比較記録. 詳細は [`docs/design_ja.md`](../docs/design_ja.md) の「実行方式の比較」.

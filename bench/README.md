@@ -194,7 +194,7 @@ Requires `behaviortree_cpp`. `results/latest.csv` is the per-column median of 10
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
 taskset -c 2 ./build-bench/bench_compare > bench/results/latest.csv
-python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg (for the top README) and charts/ (for this page)
+python3 bench/plot.py bench/results/latest.csv bench/results   # charts/
 ```
 
 `results/libraries/latest.csv` is the per-case median of 50 alternating runs each of `bench_libraries` and `py_trees_benchmark.py` under the same conditions. CMake fetches bt.cc, BrainTree and beehive at pinned commits.
@@ -204,7 +204,7 @@ cmake -S bench -B build-bench -DKODAMA_BENCH_LIBRARIES=ON && cmake --build build
 taskset -c 2 ./build-bench/bench_libraries > libraries.csv
 pip install py_trees==2.6.0
 taskset -c 2 python3 bench/python/py_trees_benchmark.py > py_trees.csv
-python3 bench/plot_libraries.py bench/results/libraries libraries.csv py_trees.csv   # pass CSVs from several runs to take the median
+python3 bench/plot_libraries.py bench/results libraries.csv py_trees.csv   # libraries/ and tick_latency.svg (for the top README). Pass CSVs from several runs to take the median
 ```
 
 `results/2026-12-02_engine_comparison.csv` records the comparison used to choose kodama's execution model (recursive / SuperNode / strand / hybrid). See "Execution model comparison" in [`docs/design.md`](../docs/design.md).

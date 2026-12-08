@@ -99,9 +99,8 @@ def scaling(title: str, subtitle: str, series, destination: str) -> None:
     save(figure, destination)
 
 
-def bars(title: str, subtitle: str, panels, destination: str) -> None:
+def bars(title: str, subtitle: str, panels, destination: str, engines=tuple(ENGINES)) -> None:
     """panels: [(パネル名, {engine: ns})]. 桁が大きく違うので横軸は対数にし、値を棒の横に書く"""
-    engines = list(ENGINES)
     figure, axes_row = plt.subplots(
         1, len(panels), figsize=(4.2 * len(panels) + 1.4, 0.42 * len(engines) + 1.9), dpi=100, squeeze=False
     )
