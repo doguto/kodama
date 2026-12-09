@@ -7,10 +7,6 @@
     <ReadInteger in="{k}"/>
   </Tree>
 
-  <Tree id="ReadLiteral">
-    <ReadInteger in="42"/>
-  </Tree>
-
   <Tree id="Write">
     <Variable name="written" type="int" initial_value="0"/>
 

@@ -2,9 +2,18 @@
 
 [English](README.md) | 日本語
 
-Kodama と BehaviorTree.CPP 4.11.1 の比較ベンチマーク
+Kodama と他の BT ライブラリの比較ベンチマーク
 
-同一バイナリ内で同じ動作のツリーを両エンジンで実行し、1 tick あたりの時間を比較. 葉の処理は最小限とし、エンジン自体のコストを計測. 数値は [`results/latest.csv`](results/latest.csv).
+同一バイナリ内で同じ動作のツリーを各ライブラリで実行し、1 tick あたりの時間を比較. 葉の処理は最小限とし、ライブラリ自体のコストを計測. 数値は [`results/latest.csv`](results/latest.csv).
+
+| ライブラリ | 版 | ツリーの組み立て |
+| --- | --- | --- |
+| kodama | このリポジトリ | `trees/kodama/` の XML |
+| [BehaviorTree.CPP](https://github.com/BehaviorTree/BehaviorTree.CPP) | 4.11.1 | `trees/btcpp/` の XML |
+| [bt.cc](https://github.com/hit9/bt.cc) | v0.4.5（`2355947`） | コード（[`src/engines/bt_cc/`](src/engines/bt_cc/)） |
+| [BrainTree](https://github.com/arvidsson/BrainTree) | `ff3bc1f` | コード（[`src/engines/brain_tree/`](src/engines/brain_tree/)） |
+| [beehive](https://github.com/cbush/beehive) | `b85c156` | コード（[`src/engines/beehive/`](src/engines/beehive/)） |
+| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0（Python 3.12） | コード（[`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)） |
 
 ## 計測環境
 
@@ -12,7 +21,7 @@ OS: Windows 11 Pro 22H2 22621.2215、WSL2 Ubuntu 22.04.3 LTS
 CPU: Intel Core i7-13700H（Pコア6、Eコア8、12コア20スレッド）
 コンパイラ: GCC 15.2（Release）
 
-CPU を固定し 10回実行した中での中央値.
+CPU を固定し 50回実行した中での中央値. ケース毎の四分位範囲は中央値の 17% 程度（配達ロボットの p50 は 3〜6%、bt.cc のみ 25%）. 主に実行中のゆるやかな速度変化（温度によるものと推測）.
 
 ## 計測ケース
 
@@ -20,6 +29,8 @@ CPU を固定し 10回実行した中での中央値.
 | --- | --- | --- |
 | [単一処理系](#単一処理系) | `trees/*/operations/` | 操作を1つに絞った小さなツリーの 1 tick 時間 |
 | [シナリオ系](#シナリオ系) | `trees/*/scenarios/` | ロボットのツリーを20万 tick 実行した際の tick 時間分布 |
+
+ライブラリの機能で書けないケースは、図に「not available」と表示（[ライブラリ毎の違い](#ライブラリ毎の違い)）.
 
 ### 単一処理系
 
@@ -30,7 +41,7 @@ CPU を固定し 10回実行した中での中央値.
 | id | 内容 |
 | --- | --- |
 | `Leaf` | 葉1個のみ |
-| `Wide<N>` | Sequence 下に Noop を N 個. kodama は 1 tick に Action を1つしか tick しないため、1 tick で進むのは Noop 1個（BT.CPP は N 個すべて）. 同一仕事量の比較ではない |
+| `Wide<N>` | Sequence 下に Noop を N 個. kodama は 1 tick に Action を1つしか tick しないため、1 tick で進むのは Noop 1個（他のライブラリは N 個すべて）. 同一仕事量の比較ではない |
 | `Deep<N>` | Sequence を N 段入れ子にし、先端に Noop. kodama では最適化により葉1個に |
 
 ![traverse](results/charts/traverse.svg)
@@ -55,15 +66,13 @@ kodama は実行中経路の先端から再開するため、深さによらず�
 
 N 個の条件の後に Running の Action を配置. kodama では条件を葉にせず、`If`・`While` の式中で `IsPositive(x: x) && ...` と呼ぶ.
 
-| id | BT.CPP | kodama |
+| id | 他のライブラリ | kodama |
 | --- | --- | --- |
 | `Sequence<N>` | Sequence（入るときのみ評価） | `If` |
-| `ReactivePure<N>` | ReactiveSequence、純粋な条件（入力変化なし） | `While`（毎 tick 評価. kodama に純粋な条件の区別はない） |
-| `ReactiveImpure<N>` | ReactiveSequence、純粋でない条件（毎 tick 評価が必要） | `While`（`ReactivePure<N>` と同じ木） |
+| `Reactive<N>` | Reactive な Sequence（毎 tick 評価） | `While` |
 
 ![guard sequence](results/charts/guard_sequence.svg)
-![guard reactive pure](results/charts/guard_reactive_pure.svg)
-![guard reactive impure](results/charts/guard_reactive_impure.svg)
+![guard reactive](results/charts/guard_reactive.svg)
 
 #### ポートの読み書き
 
@@ -72,7 +81,6 @@ N 個の条件の後に Running の Action を配置. kodama では条件を葉�
 | id | 内容 |
 | --- | --- |
 | `ReadBlackboard` | ブラックボードのキー（`{k}`）から読み込み |
-| `ReadLiteral` | リテラルから読み込み |
 | `Write` | 出力ポートへ書き込み |
 
 ![port](results/charts/port.svg)
@@ -84,7 +92,7 @@ N 個の条件の後に Running の Action を配置. kodama では条件を葉�
 | id | 内容 |
 | --- | --- |
 | `StartAndSucceed` | 毎 tick 葉に入り、1 tick で Success |
-| `Halt` | 条件が1 tick おきに偽となり、Running の作業を毎回中断（BT.CPP は ReactiveSequence、kodama は `While`） |
+| `Halt` | 条件が1 tick おきに偽となり、Running の作業を毎回中断（kodama は `While`、他は Reactive な Sequence） |
 
 ![lifecycle](results/charts/lifecycle.svg)
 
@@ -113,13 +121,13 @@ N 個の条件の後に Running の Action を配置. kodama では条件を葉�
 
 ![delivery](results/charts/delivery.svg)
 
-kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に BT.CPP より 1 tick 遅れる. そのため20万 tick 中の配達数は BT.CPP 1191 個、kodama 1363 個で一致しない（充電サイクルがずれ、荷物の到着時刻との関係が変わる）. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）でも BT.CPP 175 μs、kodama 4.0 μs で 43倍となり、1 tick あたりの比較と同等.
+20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 280 μs、kodama 5.9 μs で 48倍となり、1 tick あたりの比較（平均で 42倍）と同程度.
 
 #### 条件30個の Reactive なツリー
 
 `scenarios/robot.xml`
 
-BT.CPP の苦手な所（毎 tick 評価する条件ノードが多い）に寄せたストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半が条件20個の評価のため、[条件の評価](#条件の評価) の `Reactive<N>` に近い結果.
+毎 tick 評価する条件ノードが多いツリーのストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半が条件20個の評価のため、[条件の評価](#条件の評価) の `Reactive<N>` に近い結果.
 
 - 作業の各ステップは10 tick で完了し、30ステップ後に最初から再開
 - センサ値（`c*`）は10 tick 毎に変化
@@ -127,13 +135,21 @@ BT.CPP の苦手な所（毎 tick 評価する条件ノードが多い）に寄�
 
 ![robot](results/charts/robot.svg)
 
+## ライブラリ毎の違い
+
+- bt.cc の `Sequence`・`Selector` は毎 tick 先頭から評価（BT.CPP の Reactive 相当）. BT.CPP の `Sequence`・`Fallback` に当たるのは `StatefulSequence`・`StatefulSelector`
+- BrainTree には Reactive な合成ノード・`Timeout`・`Retry` がないため、葉と同じく自作（`src/engines/brain_tree/nodes/`）. `TimeoutNoop` は対象外
+- bt.cc・BrainTree・beehive には halt がなく、中断されたノードは途中の状態のまま残る. 前の tick に tick されなかったノードは最初からやり直す処理を、自作の葉と、状態を持つライブラリのノード（`RestartAfterInterruption`）に追加
+- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. 配達ロボットは書けないため対象外. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行. Timeout もないため `TimeoutNoop` は対象外. 合成ノードは `std::function` で、tick 毎に合成ノード1個につき1回メモリ確保
+- py_trees は Python. 計測方法は C++ 側と同じ
+
 ## ツリーの定義
 
-kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`guard`・`lifecycle` の `Halt`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定.
+kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`guard`・`lifecycle` の `Halt`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定. 他のライブラリは同じ動作のツリーをコードで組み立て.
 
 CSV の `group` はファイル名、`label` はツリー id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）. グラフはサイズのあるケースが `charts/<group>_<label>.svg`、ないケースが `charts/<group>.svg`.
 
-葉ノードは両エンジンに同名で登録（1ファイル1ノード、`src/engines/*/nodes/`）. kodama では条件（`Alternate`・`IsPositive`・`IsBatteryLow`）を `Condition` として登録.
+葉ノードは各ライブラリに同名で用意（1ファイル1ノード、`src/engines/*/nodes/`）. kodama では条件（`Alternate`・`IsPositive`・`IsBatteryLow`）を `Condition` として登録.
 
 | ノード | 動作 |
 | --- | --- |
@@ -142,7 +158,6 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 | `Counter` | 入ってから `limit` 回目の tick で Success、それまで Running |
 | `Alternate` | Success と Failure を交互に返す（kodama では評価毎に真偽が交互の条件） |
 | `IsPositive` | 入力 `x` > 0 で Success（kodama では真） |
-| `IsPositiveImpure` | BT.CPP のみ. `IsPositive` と同じ |
 | `ReadInteger` | 入力 `in` を読んで Success |
 | `WriteInteger` | 出力 `out` に毎回異なる値を書いて Success |
 | `IsBatteryLow` | 入力 `battery` < `threshold` で Success（kodama では真） |
@@ -153,7 +168,7 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 
 ## 計測とグラフの作り直し
 
-`behaviortree_cpp` が必要. `results/latest.csv` は以下の状態で `bench_compare` を10回実行し、ケース毎に各列の中央値を取ったもの（`speedup` は中央値同士の比）.
+`behaviortree_cpp` が必要. bt.cc・BrainTree・beehive は CMake がコミットを固定して取得. `results/latest.csv` は以下の状態で `bench_compare` と `py_trees_benchmark.py` を50回ずつ交互に実行し、ケース毎の中央値を取ったもの.
 
 - Windows 側: WSL 起動中に管理者権限で `(Get-Process vmmemWSL).ProcessorAffinity = [IntPtr]0x554` を実行し、VM を P コア（LP2/4/6/8/10）に固定. `wsl --shutdown` で解除
 - WSL 側: `taskset -c 2` で 1 vCPU に固定
@@ -161,8 +176,10 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 
 ```bash
 cmake -S bench -B build-bench && cmake --build build-bench
-taskset -c 2 ./build-bench/bench_compare > bench/results/latest.csv
-python3 bench/plot.py bench/results/latest.csv bench/results   # tick_latency.svg（トップの README 用）と charts/（このページ用）
+taskset -c 2 ./build-bench/bench_compare > compare.csv
+pip install py_trees==2.6.0
+taskset -c 2 python3 bench/python/py_trees_benchmark.py > py_trees.csv
+python3 bench/plot.py bench/results compare.csv py_trees.csv   # latest.csv・charts/・tick_latency.svg（トップの README 用）. 複数回分の CSV を渡すと中央値
 ```
 
 `results/2026-12-02_engine_comparison.csv` は kodama の実行方式（再帰 / SuperNode / ストランド / 混合）選定時の比較記録. 詳細は [`docs/design_ja.md`](../docs/design_ja.md) の「実行方式の比較」.
