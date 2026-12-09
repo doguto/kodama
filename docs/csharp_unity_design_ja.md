@@ -58,26 +58,35 @@ C++ 版と同じく、構築（`TreeBuilder.Build`）と実行（`Tree.Tick`）�
 - コアはソースのまま UPM パッケージに入れる（DLL にしない）. IL2CPP の最適化とデバッグのため
 - Source Generator は DLL をパッケージに同梱し、`.meta` に `RoslynAnalyzer` ラベルと全プラットフォーム除外を設定
 
-### リポジトリ配置（案）
+### リポジトリ
+
+C# 版は別リポジトリ `kodama-cs`. この文書も `kodama-cs` の作成時に移す.
 
 ```
-csharp/
+kodama-cs/
   Kodama.sln
   src/Kodama.SourceGenerator/
   test/Kodama.Tests/                 # コアのテスト（dotnet test）
   bench/Kodama.Bench/                # BenchmarkDotNet
-unity/
   Packages/com.doguto.kodama/        # UPM パッケージ. コアのソースの正本
     Runtime/Core/                    # Kodama（コア）
     Runtime/Unity/                   # Kodama.Unity
     Editor/                          # Kodama.Unity.Editor
     Analyzers/Kodama.SourceGenerator.dll
   Sandbox/                           # 結合テスト・IL2CPP ビルド・ベンチ用の Unity プロジェクト
-conformance/                         # C++ と C# 共通の適合テスト（XML + 期待するイベント列）
+  conformance/                       # kodama の conformance/ を submodule で参照
 ```
 
-- `csharp/` の csproj は `unity/Packages/com.doguto.kodama/Runtime/Core/**/*.cs` をリンクしてビルド. ソースの正本は1か所
-- 同じリポジトリに置く理由は、C++ 版と `conformance/` を共有するため
+- csproj は `Packages/com.doguto.kodama/Runtime/Core/**/*.cs` をリンクしてビルド. ソースの正本は1か所
+- UPM の git URL は `?path=Packages/com.doguto.kodama` で指定
+
+### C++ 版との同期
+
+リポジトリが分かれるため、意味論の一致は適合テストで保証.
+
+- 適合テスト（XML + 期待するイベント列）の正本は `kodama` の `conformance/`. C++ 版の変更と同じ PR で更新
+- `kodama-cs` は `kodama` を git submodule として参照し、固定したコミットの `conformance/` を実行. 追従は submodule の更新の PR で行い、差分がそのまま C# 側の移植作業の一覧になる
+- 定義ファイルの仕様（要素・属性・スクリプト）の変更は C++ 版が先行. C# 版の対応状況は `kodama-cs` の README に、対応する `kodama` のバージョンとして記載
 
 ## C++ からの対応表
 
@@ -99,9 +108,7 @@ conformance/                         # C++ と C# 共通の適合テスト（XML
 
 ### ポートの宣言
 
-C# のフィールド初期化子では `this` を参照できず、C++ の `In<double> speed{this, "speed", 0.5};` の書き方は不可. そのため2通りを用意.
-
-**A. Source Generator を使う（推奨）**
+C# のフィールド初期化子では `this` を参照できず、C++ の `In<double> speed{this, "speed", 0.5};` の書き方は不可. そのため、属性を付けたフィールドから Source Generator が宣言のコードを生成する方式を採用.
 
 ```csharp
 [KodamaNode("Approach")]
@@ -133,17 +140,8 @@ partial class Approach
 - ポート名の既定はフィールド名. `[Port("name")]` で変更
 - 既定値は属性に書ける定数のみ. それ以外は文字列で書き、`IParser<T>` で変換
 
-**B. 手で書く**
-
-```csharp
-public sealed class Approach : Action
-{
-    In<double> speed;
-    protected override void DeclarePorts(PortDeclarer ports) { speed = ports.In<double>("speed", 0.5); }
-}
-```
-
-コアは B だけで動作. Source Generator は記述を減らす糖衣で、Unity の Source Generator が動かない環境でも B で回避可能.
+- `partial` でないクラス、`[Port]` のないポート型のフィールド、`DeclarePorts` の手書きは Source Generator の診断でエラー
+- コアが知るのは生成された `DeclarePorts` のみで、Source Generator には非依存. コアの単体テストではテスト用のノードに `DeclarePorts` を直接書く（利用者向けには公開しない書き方）
 
 C++ と同じく、`DeclarePorts` は登録時に1回呼んでポート一覧を読み取る. 副作用を持たせないこと.
 
@@ -261,8 +259,8 @@ Unity の CI は GameCI を想定. Unity のライセンスを GitHub の Secret
 
 | フェーズ | 内容 | 完了の条件 |
 | --- | --- | --- |
-| 0. 検証 | Unity 6000.0 で最小構成を試作: パッケージ内の Source Generator が利用者の asmdef に効くか、`.kodama.xml` の Importer が既定になるか、`RegisterCustomDependency` で再インポートされるか、IL2CPP（ストリッピング High）で動くか、`Il2CppSetOption` が効くか | 4項目の結果を記録. 不可なら設計を修正 |
-| 1. コア | Blackboard・ポート（手書きの B 方式）・Strand・組み込みノード・スクリプト・XML パーサ・Analyzer・Generator. Optimizer は除く | 適合テストが C++ と一致 |
+| 0. 検証 | `kodama-cs` を作成し、Unity 6000.0 で最小構成を試作: パッケージ内の Source Generator が利用者の asmdef に効くか、`.kodama.xml` の Importer が既定になるか、`RegisterCustomDependency` で再インポートされるか、IL2CPP（ストリッピング High）で動くか、`Il2CppSetOption` が効くか | 各項目の結果を記録. Source Generator が効かない場合は、宣言の方式から設計を見直す |
+| 1. コア | Blackboard・ポート（`DeclarePorts` を直接書く）・Strand・組み込みノード・スクリプト・XML パーサ・Analyzer・Generator. Optimizer は除く | 適合テストが C++ と一致 |
 | 2. 最適化と計測 | Optimizer の移植. .NET と Unity（IL2CPP）でのベンチ. GC ゼロの確認 | 計測結果を `bench/` に記録. ツリーのコード生成の要否を判断 |
 | 3. Unity 連携 | Source Generator・Importer・ビルド前検査・Runner・TickGroup・ホットリロード | Sandbox で Play Mode・IL2CPP のテストが通る |
 | 4. 可視化 | 実行中のツリーを表示する読み取り専用のグラフ（Graph Toolkit か UI Toolkit） | Running・Success・Failure を色で表示 |
