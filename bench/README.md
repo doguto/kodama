@@ -21,7 +21,7 @@ OS: Ubuntu 24.04.5 LTS (cloud VM)
 CPU: Intel Xeon 2.30GHz (4 vCPUs)
 Compiler: GCC 13.3 (Release)
 
-Median of 10 runs pinned to one vCPU. The interquartile range per case is about 10% of the median (4–9% for the delivery robot's p50, 27% for bt.cc only).
+Median of 10 runs pinned to one vCPU (a separate 10 runs for `subtree`). The interquartile range per case is about 10% of the median (4–9% for the delivery robot's p50, 27% for bt.cc only).
 
 ## Cases
 
@@ -97,7 +97,7 @@ At N=256, kodama takes 695 ns with optimization and 1.9 μs without (2.7x). It i
 
 Time per tick. kodama is measured with optimization on and off. kodama expands SubTrees at build time and resolves keys to slots (regardless of optimization). BT.CPP keeps a node and a blackboard per SubTree and connects arguments to the parent blackboard by remapping. Trees in bt.cc (`Subtree`) and beehive (`tree()`) take no arguments, so `x` is passed directly in code. BrainTree and py_trees have no SubTree mechanism and are excluded.
 
-@@SUBTREE@@
+kodama stays at 7–8 ns regardless of depth, with or without optimization. The other libraries grow with depth: at depth 200, beehive 564 ns, bt.cc 3.8 μs and BT.CPP 46.9 μs (about 230 ns per level, as reading a remapped key walks up the parent blackboards).
 
 ![subtree nest](results/charts/subtree_nest.svg)
 

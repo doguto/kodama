@@ -21,7 +21,7 @@ OS: Ubuntu 24.04.5 LTS（クラウドの VM）
 CPU: Intel Xeon 2.30GHz（4 vCPU）
 コンパイラ: GCC 13.3（Release）
 
-1 vCPU に固定し 10回実行した中での中央値. ケース毎の四分位範囲は中央値の 10% 程度（配達ロボットの p50 は 4〜9%、bt.cc のみ 27%）.
+1 vCPU に固定し 10回実行した中での中央値（`subtree` のみ別の10回）. ケース毎の四分位範囲は中央値の 10% 程度（配達ロボットの p50 は 4〜9%、bt.cc のみ 27%）.
 
 ## 計測ケース
 
@@ -97,7 +97,7 @@ N=256 で kodama は最適化あり 695 ns、なし 1.9 μs（2.7倍）. C++ の
 
 1 tick の時間. kodama は最適化あり・なしの両方を計測. kodama は SubTree を構築時に展開し、キーもスロットに解決する（最適化の有無によらない）. BT.CPP は SubTree ごとにノードとブラックボードを持ち、引数はリマップで親のブラックボードにつなぐ. bt.cc（`Subtree`）・beehive（`tree()`）のツリーは引数を取らないため、`x` はコードで直接渡す. BrainTree・py_trees には SubTree の仕組みがないため対象外.
 
-@@SUBTREE@@
+kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定. 他のライブラリは深さに比例し、深さ 200 で beehive 564 ns、bt.cc 3.8 μs、BT.CPP 46.9 μs（1段あたり約 230 ns. リマップされたキーの読み込みで親のブラックボードをたどるため）.
 
 ![subtree nest](results/charts/subtree_nest.svg)
 
