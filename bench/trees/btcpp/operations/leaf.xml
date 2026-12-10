@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!-- 葉1個だけのツリー -->
+<root BTCPP_format="4" main_tree_to_execute="Leaf">
+  <BehaviorTree ID="Leaf">
+    <Noop/>
+  </BehaviorTree>
+</root>

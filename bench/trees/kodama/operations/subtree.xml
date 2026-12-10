@@ -1,0 +1,827 @@
+<?xml version="1.0"?>
+<!-- SubTree を N 段入れ子にし、各段でキー x を引数で渡す. 先端の葉は x を読みながら Running を返し続ける. NestN は NestN → Level(N-1) → … → Level0 で、SubTree の呼び出しが N 段 -->
+<Kodama>
+  <Tree id="Nest1">
+    <Variable name="x" type="int" initial_value="1"/>
+
+    <SubTree id="Level0" x="{x}"/>
+  </Tree>
+
+  <Tree id="Nest16">
+    <Variable name="x" type="int" initial_value="1"/>
+
+    <SubTree id="Level15" x="{x}"/>
+  </Tree>
+
+  <Tree id="Nest64">
+    <Variable name="x" type="int" initial_value="1"/>
+
+    <SubTree id="Level63" x="{x}"/>
+  </Tree>
+
+  <Tree id="Nest200">
+    <Variable name="x" type="int" initial_value="1"/>
+
+    <SubTree id="Level199" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level199">
+    <SubTree id="Level198" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level198">
+    <SubTree id="Level197" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level197">
+    <SubTree id="Level196" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level196">
+    <SubTree id="Level195" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level195">
+    <SubTree id="Level194" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level194">
+    <SubTree id="Level193" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level193">
+    <SubTree id="Level192" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level192">
+    <SubTree id="Level191" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level191">
+    <SubTree id="Level190" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level190">
+    <SubTree id="Level189" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level189">
+    <SubTree id="Level188" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level188">
+    <SubTree id="Level187" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level187">
+    <SubTree id="Level186" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level186">
+    <SubTree id="Level185" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level185">
+    <SubTree id="Level184" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level184">
+    <SubTree id="Level183" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level183">
+    <SubTree id="Level182" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level182">
+    <SubTree id="Level181" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level181">
+    <SubTree id="Level180" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level180">
+    <SubTree id="Level179" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level179">
+    <SubTree id="Level178" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level178">
+    <SubTree id="Level177" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level177">
+    <SubTree id="Level176" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level176">
+    <SubTree id="Level175" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level175">
+    <SubTree id="Level174" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level174">
+    <SubTree id="Level173" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level173">
+    <SubTree id="Level172" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level172">
+    <SubTree id="Level171" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level171">
+    <SubTree id="Level170" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level170">
+    <SubTree id="Level169" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level169">
+    <SubTree id="Level168" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level168">
+    <SubTree id="Level167" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level167">
+    <SubTree id="Level166" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level166">
+    <SubTree id="Level165" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level165">
+    <SubTree id="Level164" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level164">
+    <SubTree id="Level163" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level163">
+    <SubTree id="Level162" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level162">
+    <SubTree id="Level161" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level161">
+    <SubTree id="Level160" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level160">
+    <SubTree id="Level159" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level159">
+    <SubTree id="Level158" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level158">
+    <SubTree id="Level157" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level157">
+    <SubTree id="Level156" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level156">
+    <SubTree id="Level155" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level155">
+    <SubTree id="Level154" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level154">
+    <SubTree id="Level153" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level153">
+    <SubTree id="Level152" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level152">
+    <SubTree id="Level151" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level151">
+    <SubTree id="Level150" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level150">
+    <SubTree id="Level149" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level149">
+    <SubTree id="Level148" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level148">
+    <SubTree id="Level147" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level147">
+    <SubTree id="Level146" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level146">
+    <SubTree id="Level145" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level145">
+    <SubTree id="Level144" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level144">
+    <SubTree id="Level143" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level143">
+    <SubTree id="Level142" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level142">
+    <SubTree id="Level141" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level141">
+    <SubTree id="Level140" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level140">
+    <SubTree id="Level139" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level139">
+    <SubTree id="Level138" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level138">
+    <SubTree id="Level137" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level137">
+    <SubTree id="Level136" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level136">
+    <SubTree id="Level135" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level135">
+    <SubTree id="Level134" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level134">
+    <SubTree id="Level133" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level133">
+    <SubTree id="Level132" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level132">
+    <SubTree id="Level131" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level131">
+    <SubTree id="Level130" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level130">
+    <SubTree id="Level129" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level129">
+    <SubTree id="Level128" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level128">
+    <SubTree id="Level127" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level127">
+    <SubTree id="Level126" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level126">
+    <SubTree id="Level125" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level125">
+    <SubTree id="Level124" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level124">
+    <SubTree id="Level123" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level123">
+    <SubTree id="Level122" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level122">
+    <SubTree id="Level121" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level121">
+    <SubTree id="Level120" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level120">
+    <SubTree id="Level119" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level119">
+    <SubTree id="Level118" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level118">
+    <SubTree id="Level117" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level117">
+    <SubTree id="Level116" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level116">
+    <SubTree id="Level115" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level115">
+    <SubTree id="Level114" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level114">
+    <SubTree id="Level113" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level113">
+    <SubTree id="Level112" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level112">
+    <SubTree id="Level111" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level111">
+    <SubTree id="Level110" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level110">
+    <SubTree id="Level109" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level109">
+    <SubTree id="Level108" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level108">
+    <SubTree id="Level107" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level107">
+    <SubTree id="Level106" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level106">
+    <SubTree id="Level105" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level105">
+    <SubTree id="Level104" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level104">
+    <SubTree id="Level103" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level103">
+    <SubTree id="Level102" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level102">
+    <SubTree id="Level101" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level101">
+    <SubTree id="Level100" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level100">
+    <SubTree id="Level99" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level99">
+    <SubTree id="Level98" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level98">
+    <SubTree id="Level97" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level97">
+    <SubTree id="Level96" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level96">
+    <SubTree id="Level95" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level95">
+    <SubTree id="Level94" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level94">
+    <SubTree id="Level93" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level93">
+    <SubTree id="Level92" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level92">
+    <SubTree id="Level91" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level91">
+    <SubTree id="Level90" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level90">
+    <SubTree id="Level89" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level89">
+    <SubTree id="Level88" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level88">
+    <SubTree id="Level87" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level87">
+    <SubTree id="Level86" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level86">
+    <SubTree id="Level85" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level85">
+    <SubTree id="Level84" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level84">
+    <SubTree id="Level83" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level83">
+    <SubTree id="Level82" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level82">
+    <SubTree id="Level81" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level81">
+    <SubTree id="Level80" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level80">
+    <SubTree id="Level79" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level79">
+    <SubTree id="Level78" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level78">
+    <SubTree id="Level77" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level77">
+    <SubTree id="Level76" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level76">
+    <SubTree id="Level75" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level75">
+    <SubTree id="Level74" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level74">
+    <SubTree id="Level73" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level73">
+    <SubTree id="Level72" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level72">
+    <SubTree id="Level71" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level71">
+    <SubTree id="Level70" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level70">
+    <SubTree id="Level69" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level69">
+    <SubTree id="Level68" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level68">
+    <SubTree id="Level67" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level67">
+    <SubTree id="Level66" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level66">
+    <SubTree id="Level65" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level65">
+    <SubTree id="Level64" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level64">
+    <SubTree id="Level63" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level63">
+    <SubTree id="Level62" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level62">
+    <SubTree id="Level61" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level61">
+    <SubTree id="Level60" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level60">
+    <SubTree id="Level59" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level59">
+    <SubTree id="Level58" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level58">
+    <SubTree id="Level57" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level57">
+    <SubTree id="Level56" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level56">
+    <SubTree id="Level55" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level55">
+    <SubTree id="Level54" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level54">
+    <SubTree id="Level53" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level53">
+    <SubTree id="Level52" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level52">
+    <SubTree id="Level51" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level51">
+    <SubTree id="Level50" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level50">
+    <SubTree id="Level49" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level49">
+    <SubTree id="Level48" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level48">
+    <SubTree id="Level47" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level47">
+    <SubTree id="Level46" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level46">
+    <SubTree id="Level45" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level45">
+    <SubTree id="Level44" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level44">
+    <SubTree id="Level43" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level43">
+    <SubTree id="Level42" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level42">
+    <SubTree id="Level41" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level41">
+    <SubTree id="Level40" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level40">
+    <SubTree id="Level39" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level39">
+    <SubTree id="Level38" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level38">
+    <SubTree id="Level37" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level37">
+    <SubTree id="Level36" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level36">
+    <SubTree id="Level35" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level35">
+    <SubTree id="Level34" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level34">
+    <SubTree id="Level33" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level33">
+    <SubTree id="Level32" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level32">
+    <SubTree id="Level31" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level31">
+    <SubTree id="Level30" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level30">
+    <SubTree id="Level29" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level29">
+    <SubTree id="Level28" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level28">
+    <SubTree id="Level27" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level27">
+    <SubTree id="Level26" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level26">
+    <SubTree id="Level25" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level25">
+    <SubTree id="Level24" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level24">
+    <SubTree id="Level23" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level23">
+    <SubTree id="Level22" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level22">
+    <SubTree id="Level21" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level21">
+    <SubTree id="Level20" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level20">
+    <SubTree id="Level19" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level19">
+    <SubTree id="Level18" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level18">
+    <SubTree id="Level17" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level17">
+    <SubTree id="Level16" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level16">
+    <SubTree id="Level15" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level15">
+    <SubTree id="Level14" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level14">
+    <SubTree id="Level13" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level13">
+    <SubTree id="Level12" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level12">
+    <SubTree id="Level11" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level11">
+    <SubTree id="Level10" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level10">
+    <SubTree id="Level9" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level9">
+    <SubTree id="Level8" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level8">
+    <SubTree id="Level7" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level7">
+    <SubTree id="Level6" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level6">
+    <SubTree id="Level5" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level5">
+    <SubTree id="Level4" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level4">
+    <SubTree id="Level3" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level3">
+    <SubTree id="Level2" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level2">
+    <SubTree id="Level1" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level1">
+    <SubTree id="Level0" x="{x}"/>
+  </Tree>
+
+  <Tree id="Level0">
+    <Observe value="{x}"/>
+  </Tree>
+</Kodama>

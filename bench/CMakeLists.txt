@@ -50,12 +50,11 @@ target_compile_features(bench_compare PRIVATE cxx_std_20)
 target_compile_definitions(bench_compare PRIVATE NDEBUG BENCH_TREE_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/trees")
 # 各ファイルは別々に build するので、1 つずつ検査する
 foreach(tree_file
-    trees/kodama/operations/traverse.xml
-    trees/kodama/operations/resume.xml
-    trees/kodama/operations/guard.xml
-    trees/kodama/operations/port.xml
-    trees/kodama/operations/lifecycle.xml
-    trees/kodama/operations/decorator.xml
+    trees/kodama/operations/leaf.xml
+    trees/kodama/operations/wide.xml
+    trees/kodama/operations/depth.xml
+    trees/kodama/operations/script.xml
+    trees/kodama/operations/subtree.xml
     trees/kodama/scenarios/delivery.xml
     trees/kodama/scenarios/robot.xml)
   kodama_check_trees(bench_compare FILES ${tree_file})

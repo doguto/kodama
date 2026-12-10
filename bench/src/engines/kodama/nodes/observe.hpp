@@ -9,12 +9,13 @@ using namespace kodama;
 
 namespace kodama_engine {
 
-struct ReadInteger : Action {
-  In<int64_t> in{this, "in"};
+// 入力 value を毎 tick 読み、Running を返し続ける
+struct Observe : Action {
+  In<int64_t> value{this, "value"};
 
   Status on_tick() override {
-    global_sink += *in;
-    return Status::Success;
+    global_sink = global_sink + *value;
+    return Status::Running;
   }
 };
 

@@ -15,7 +15,8 @@ class Tree {
  public:
   Tree(const std::string& file, const std::string& id, const Variables& variables);
 
-  void tick() { tree_.tickExactlyOnce(); }
+  // 根が終わったら true. 終わったツリーは次の tick に最初からやり直す
+  bool tick() { return tree_.tickExactlyOnce() != BT::NodeStatus::RUNNING; }
   void set(const std::string& key, int64_t value) { blackboard_->set(key, value); }
   int64_t get(const std::string& key) const { return blackboard_->get<int64_t>(key); }
 

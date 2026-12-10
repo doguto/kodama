@@ -11,13 +11,16 @@
 
 namespace kodama_engine {
 
-// trees/kodama/<file>.xml から id のツリーを作る
+// trees/kodama/<file>.xml から id のツリーを作る. optimize が false なら最適化を切る
 class Tree {
  public:
-  Tree(const std::string& file, const std::string& id);
+  Tree(const std::string& file, const std::string& id, bool optimize = true);
 
-  void tick() {
-    if (tree_->tick() != kodama::Status::Running) tree_->initialize();
+  // 根が終わったら true を返し、次の tick に最初からやり直す
+  bool tick() {
+    if (tree_->tick() == kodama::Status::Running) return false;
+    tree_->initialize();
+    return true;
   }
   void set(const std::string& key, int64_t value) { blackboard_->set(key, value); }
   int64_t get(const std::string& key) const { return blackboard_->get<int64_t>(key); }

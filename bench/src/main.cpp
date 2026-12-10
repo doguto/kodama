@@ -15,10 +15,20 @@
 
 namespace {
 
+// kodama の最適化の扱い
+enum class Optimization {
+  On,    // 最適化あり
+  Off,   // 最適化を切る. 入れ子などの構造そのもののコストを見る
+  Both,  // 両方を計測し、最適化なしを kodama_unoptimized として書く
+};
+
 struct Case {
   std::string group;
   std::string label;
   int size;
+  Optimization optimization = Optimization::On;
+  // true なら根が終わるまで tick した時間（1周）を、false なら 1 tick の時間を計る
+  bool until_completion = false;
 };
 
 void print_row(const Case& benchmark_case, const std::string& label, const char* engine, double nanoseconds, double allocations) {
@@ -45,9 +55,13 @@ std::unique_ptr<Tree> build(const Case& benchmark_case, const Variables& variabl
 // 1つのケースを全エンジンで計測する. run(tree, engine) が計測し、行を書く
 template <class Run>
 void each_engine(const Case& benchmark_case, const std::string& file, const std::string& id, Run&& run) {
-  kodama_engine::Tree kodama_tree(file, id);
+  kodama_engine::Tree kodama_tree(file, id, benchmark_case.optimization != Optimization::Off);
   btcpp_engine::Tree btcpp_tree(file, id, kodama_tree.variables());
   run(kodama_tree, "kodama");
+  if (benchmark_case.optimization == Optimization::Both) {
+    kodama_engine::Tree unoptimized(file, id, false);
+    run(unoptimized, "kodama_unoptimized");
+  }
   run(btcpp_tree, "btcpp");
   if (auto tree = build<bt_cc_engine::Tree>(benchmark_case, kodama_tree.variables())) run(*tree, "bt_cc");
   if (auto tree = build<brain_tree_engine::Tree>(benchmark_case, kodama_tree.variables())) run(*tree, "brain_tree");
@@ -60,20 +74,18 @@ int main() {
   std::printf("group,label,n,engine,ns,allocations\n");
 
   std::vector<Case> operations;
-  operations.push_back({ "traverse", "Leaf", 0 });
-  for (int size : { 1, 16, 256, 1024 }) operations.push_back({ "traverse", "Wide", size });
-  for (int size : { 1, 16, 64, 200 }) operations.push_back({ "traverse", "Deep", size });
-  for (int size : { 1, 64, 200 }) operations.push_back({ "resume", "Deep", size });
-  for (const char* label : { "Sequence", "Reactive" })
-    for (int size : { 1, 16, 64, 256 }) operations.push_back({ "guard", label, size });
-  for (const char* label : { "ReadBlackboard", "Write" }) operations.push_back({ "port", label, 0 });
-  for (const char* label : { "StartAndSucceed", "Halt" }) operations.push_back({ "lifecycle", label, 0 });
-  operations.push_back({ "decorator", "TimeoutNoop", 0 });
+  operations.push_back({ "leaf", "Leaf", 0 });
+  for (int size : { 1, 16, 256, 1024 }) operations.push_back({ "wide", "Sequence", size, Optimization::On, true });
+  // BT.CPP は XML の入れ子を 256 段までしか読めないので、深さは 200 まで
+  for (const char* label : { "Sequence", "Check" })
+    for (int size : { 1, 16, 64, 200 }) operations.push_back({ "depth", label, size, Optimization::Off });
+  for (int size : { 1, 16, 64, 256 }) operations.push_back({ "script", "Sequence", size, Optimization::Both, true });
+  for (int size : { 1, 16, 64, 200 }) operations.push_back({ "subtree", "Nest", size, Optimization::Both });
 
   for (const Case& benchmark_case : operations) {
     const std::string id = benchmark_case.size ? benchmark_case.label + std::to_string(benchmark_case.size) : benchmark_case.label;
     each_engine(benchmark_case, "operations/" + benchmark_case.group, id, [&](auto& tree, const char* engine) {
-      Result result = measure([&] { tree.tick(); });
+      Result result = benchmark_case.until_completion ? measure([&] { while (!tree.tick()) {} }) : measure([&] { tree.tick(); });
       print_row(benchmark_case, benchmark_case.label, engine, result.nanoseconds, result.allocations);
     });
   }

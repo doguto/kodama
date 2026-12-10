@@ -3,11 +3,12 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker
 from matplotlib.lines import Line2D
 
-from .style import BTCPP, BTCPP_NAME, INK, KODAMA, SECONDARY_INK, format_nanoseconds, save, style_axes
+from .style import BTCPP, BTCPP_NAME, INK, KODAMA, KODAMA_UNOPTIMIZED, SECONDARY_INK, format_nanoseconds, save, style_axes
 
 # 色は表示順に固定する. 名前を線の端と棒の横に添えるので、色だけで見分けさせない
 ENGINES = {
     "kodama": ("kodama", KODAMA, "o"),
+    "kodama_unoptimized": ("kodama, no optimization", KODAMA_UNOPTIMIZED, "o"),
     "btcpp": (BTCPP_NAME, BTCPP, "s"),
     "bt_cc": ("bt.cc", "#00b894", "D"),
     "brain_tree": ("BrainTree", "#f2a600", "^"),
@@ -17,32 +18,31 @@ ENGINES = {
 
 # N に対する伸び方を見せるケース: (group, label) -> (タイトル, サブタイトル)
 SCALING_TITLES = {
-    ("traverse", "Wide"): (
-        "Sequence with N Noop leaves",
-        "1 tick, per N. Not equal work: kodama ticks one Noop per tick, the others tick all N",
+    ("wide", "Sequence"): (
+        "Sequence with N Noop leaves (depth 1)",
+        "one full pass of the Sequence, per N. kodama takes N ticks (one Action per tick), the others 1 tick",
     ),
-    ("traverse", "Deep"): ("Nested Sequences of depth N, Noop leaf", "1 tick, per depth"),
-    ("resume", "Deep"): ("Nested Sequences of depth N, leaf keeps Running", "1 tick in steady state, per depth"),
-    ("guard", "Sequence"): (
-        "Sequence (If in kodama): N conditions, then a Running action",
-        "conditions checked on entry only; 1 tick in steady state, per N",
+    ("depth", "Sequence"): (
+        "Nested Sequences of depth N, leaf keeps Running",
+        "1 tick in steady state, per depth. kodama without optimization, so the nesting is kept",
     ),
-    ("guard", "Reactive"): (
-        "Reactive sequence (While in kodama): N conditions, then a Running action",
-        "conditions checked every tick; 1 tick, per N",
+    ("depth", "Check"): (
+        "Depth N, a condition checked every tick at each level, leaf keeps Running",
+        "1 tick, per depth. While in kodama (without optimization), reactive Sequences elsewhere",
+    ),
+    ("subtree", "Nest"): (
+        "SubTree nested N levels, passing a key at each level; the leaf reads it and keeps Running",
+        "1 tick in steady state, per N. kodama expands SubTrees at build time, with or without optimization",
+    ),
+    ("script", "Sequence"): (
+        "Sequence of N Scripts (x += 1)",
+        "1 tick, per N. Libraries without scripting run a C++ / Python action instead",
     ),
 }
 
 # サイズのないケース: group -> (タイトル, サブタイトル, ラベル)
 UNSIZED_TITLES = {
-    "traverse": ("Single leaf", "1 tick of a one-node tree", ["Leaf"]),
-    "port": ("Blackboard read / write", "1 tick of a one-node tree", ["ReadBlackboard", "Write"]),
-    "lifecycle": (
-        "Action lifecycle",
-        "StartAndSucceed: enter and finish every tick / Halt: interrupted every other tick",
-        ["StartAndSucceed", "Halt"],
-    ),
-    "decorator": ("Timeout around Noop", "1 tick", ["TimeoutNoop"]),
+    "leaf": ("Single leaf", "1 tick of a one-node tree", ["Leaf"]),
 }
 
 SCENARIO_TITLES = {
@@ -103,6 +103,9 @@ def scaling(title: str, subtitle: str, series, destination: str) -> None:
     axes.tick_params(colors=SECONDARY_INK, labelsize=9, length=0)
     style_axes(axes)
 
+    # 1行に収まらない数なら2行に折り返す
+    columns = len(series) if len(series) <= 6 else (len(series) + 1) // 2
+    rows = (len(series) + columns - 1) // columns
     figure.legend(
         handles=[
             Line2D([], [], color=ENGINES[engine][1], marker=ENGINES[engine][2], lw=2, label=ENGINES[engine][0])
@@ -110,19 +113,22 @@ def scaling(title: str, subtitle: str, series, destination: str) -> None:
         ],
         loc="upper left",
         bbox_to_anchor=(0.01, 0.89),
-        ncol=len(series),
+        ncol=columns,
         frameon=False,
         labelcolor=SECONDARY_INK,
         fontsize=9,
         handlelength=1.6,
         columnspacing=1.2,
     )
-    figure.subplots_adjust(left=0.1, right=0.98, top=0.78, bottom=0.12)
+    figure.subplots_adjust(left=0.1, right=0.98, top=0.78 - 0.05 * (rows - 1), bottom=0.12)
     save(figure, destination)
 
 
-def bars(title: str, subtitle: str, panels, destination: str, engines=tuple(ENGINES)) -> None:
-    """panels: [(パネル名, {engine: ns})]. 桁が大きく違うので横軸は対数にし、値を棒の横に書く"""
+def bars(title: str, subtitle: str, panels, destination: str, engines=None) -> None:
+    """panels: [(パネル名, {engine: ns})]. 桁が大きく違うので横軸は対数にし、値を棒の横に書く.
+    engines を省くと、どれかのパネルに値のあるエンジンを並べる（値のないパネルは not available）"""
+    if engines is None:
+        engines = [engine for engine in ENGINES if any(engine in times for _, times in panels)]
     figure, axes_row = plt.subplots(
         1, len(panels), figsize=(4.2 * len(panels) + 1.4, 0.42 * len(engines) + 1.9), dpi=100, squeeze=False
     )

@@ -3,20 +3,19 @@
 #include <chrono>
 #include <string>
 
-#include "engines/bt_cc/nodes/alternate.hpp"
 #include "engines/bt_cc/nodes/charge.hpp"
 #include "engines/bt_cc/nodes/counter.hpp"
 #include "engines/bt_cc/nodes/finish_delivery.hpp"
 #include "engines/bt_cc/nodes/grasp.hpp"
+#include "engines/bt_cc/nodes/increment.hpp"
 #include "engines/bt_cc/nodes/is_battery_low.hpp"
 #include "engines/bt_cc/nodes/is_positive.hpp"
 #include "engines/bt_cc/nodes/move_to.hpp"
 #include "engines/bt_cc/nodes/noop.hpp"
-#include "engines/bt_cc/nodes/read_integer.hpp"
+#include "engines/bt_cc/nodes/observe.hpp"
 #include "engines/bt_cc/nodes/restart_after_interruption.hpp"
 #include "engines/bt_cc/nodes/running.hpp"
 #include "engines/bt_cc/nodes/wait_for_item.hpp"
-#include "engines/bt_cc/nodes/write_integer.hpp"
 
 using namespace std::chrono_literals;
 
@@ -31,35 +30,36 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
     return root_;
   };
 
-  if (group == "traverse" && label == "Leaf") {
+  if (group == "leaf") {
     root_.Action<Noop>();
-  } else if ((group == "traverse" || group == "resume") && label == "Deep") {
-    for (int depth = 0; depth < size; depth++) at(depth).StatefulSequence();
-    if (group == "traverse")
-      at(size).Action<Noop>();
-    else
-      at(size).Action<Running>();
-  } else if (group == "traverse" && label == "Wide") {
+  } else if (group == "wide") {
     root_.StatefulSequence();
     for (int index = 0; index < size; index++) at(1).Action<Noop>();
-  } else if (group == "guard" && (label == "Sequence" || label == "Reactive")) {
+  } else if (group == "depth" && label == "Sequence") {
+    for (int depth = 0; depth < size; depth++) at(depth).StatefulSequence();
+    at(size).Action<Running>();
+  } else if (group == "depth" && label == "Check") {
+    // 毎 tick 先頭から評価し直す Sequence を入れ子にし、各段の最初の子を条件にする
     const std::size_t x = world_.index("x");
-    if (label == "Sequence")
-      root_.StatefulSequence();
-    else
-      root_.Sequence();
-    for (int index = 0; index < size; index++) at(1).Condition<IsPositive>(x);
-    at(1).Action<Running>();
-  } else if (group == "port" && label == "ReadBlackboard") {
-    root_.Action<ReadInteger>(world_.index("k"));
-  } else if (group == "port" && label == "Write") {
-    root_.Action<WriteInteger>(world_.index("written"));
-  } else if (group == "lifecycle" && label == "StartAndSucceed") {
-    root_.Action<Counter>(1);
-  } else if (group == "lifecycle" && label == "Halt") {
-    root_.Sequence()._().Condition<Alternate>()._().Action<Running>();
-  } else if (group == "decorator" && label == "TimeoutNoop") {
-    root_.Timeout(100000ms)._().Action<Noop>();
+    for (int depth = 0; depth < size; depth++) {
+      at(depth).Sequence();
+      at(depth + 1).Condition<IsPositive>(x);
+    }
+    at(size).Action<Running>();
+  } else if (group == "script") {
+    const std::size_t x = world_.index("x");
+    root_.StatefulSequence();
+    for (int index = 0; index < size; index++) at(1).Action<Increment>(x);
+  } else if (group == "subtree") {
+    // Subtree を N 段入れ子にし、先端の葉が x を読む. bt.cc の Subtree は引数を取らないので、x は World の添字で渡す
+    bt::Tree level("Level0");
+    level.Action<Observe>(world_.index("x")).End();
+    for (int depth = 1; depth < size; depth++) {
+      bt::Tree outer("Level" + std::to_string(depth));
+      outer.Subtree(std::move(level)).End();
+      level = std::move(outer);
+    }
+    root_.Subtree(std::move(level));
   } else if (group == "delivery") {
     const std::size_t battery = world_.index("battery");
     const std::size_t item_visible = world_.index("item_visible");

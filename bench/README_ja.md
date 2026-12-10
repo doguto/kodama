@@ -13,15 +13,15 @@ Kodama と他の BT ライブラリの比較ベンチマーク
 | [bt.cc](https://github.com/hit9/bt.cc) | v0.4.5（`2355947`） | コード（[`src/engines/bt_cc/`](src/engines/bt_cc/)） |
 | [BrainTree](https://github.com/arvidsson/BrainTree) | `ff3bc1f` | コード（[`src/engines/brain_tree/`](src/engines/brain_tree/)） |
 | [beehive](https://github.com/cbush/beehive) | `b85c156` | コード（[`src/engines/beehive/`](src/engines/beehive/)） |
-| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0（Python 3.12） | コード（[`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)） |
+| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0（Python 3.13） | コード（[`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)） |
 
 ## 計測環境
 
-OS: Windows 11 Pro 22H2 22621.2215、WSL2 Ubuntu 22.04.3 LTS
-CPU: Intel Core i7-13700H（Pコア6、Eコア8、12コア20スレッド）
-コンパイラ: GCC 15.2（Release）
+OS: Ubuntu 24.04.5 LTS（クラウドの VM）
+CPU: Intel Xeon 2.30GHz（4 vCPU）
+コンパイラ: GCC 13.3（Release）
 
-CPU を固定し 50回実行した中での中央値. ケース毎の四分位範囲は中央値の 17% 程度（配達ロボットの p50 は 3〜6%、bt.cc のみ 25%）. 主に実行中のゆるやかな速度変化（温度によるものと推測）.
+1 vCPU に固定し 10回実行した中での中央値（`subtree` のみ別の10回）. ケース毎の四分位範囲は中央値の 10% 程度（配達ロボットの p50 は 4〜9%、bt.cc のみ 27%）.
 
 ## 計測ケース
 
@@ -34,77 +34,72 @@ CPU を固定し 50回実行した中での中央値. ケース毎の四分位�
 
 ### 単一処理系
 
-#### ツリーをたどる
+#### 葉1個
 
-`operations/traverse.xml`
+`operations/leaf.xml`
 
-| id | 内容 |
-| --- | --- |
-| `Leaf` | 葉1個のみ |
-| `Wide<N>` | Sequence 下に Noop を N 個. kodama は 1 tick に Action を1つしか tick しないため、1 tick で進むのは Noop 1個（他のライブラリは N 個すべて）. 同一仕事量の比較ではない |
-| `Deep<N>` | Sequence を N 段入れ子にし、先端に Noop. kodama では最適化により葉1個に |
+葉（`Noop`）1個だけのツリーの 1 tick. tick 1回にかかる最小のコスト.
 
-![traverse](results/charts/traverse.svg)
-![traverse wide](results/charts/traverse_wide.svg)
-![traverse deep](results/charts/traverse_deep.svg)
+![leaf](results/charts/leaf.svg)
 
-#### Running からの再開
+#### 横に並べる
 
-`operations/resume.xml`
+`operations/wide.xml`
 
 | id | 内容 |
 | --- | --- |
-| `Deep<N>` | Sequence を N 段入れ子にし、先端の葉が Running を返し続ける |
+| `Sequence<N>` | Sequence の下に Noop を N 個（深さ 1） |
 
-kodama は実行中経路の先端から再開するため、深さによらず一定.
+Sequence が最後まで終わるまで（1周）の時間. kodama は 1 tick に Action を1つしか進めないため1周に N tick、他のライブラリは 1 tick.
 
-![resume deep](results/charts/resume_deep.svg)
+N=1024 の1周は kodama 7.0 μs（1 tick あたり約 6.8 ns）. 1 tick に N 個を進める BrainTree（2.2 μs）・beehive（3.8 μs）の方が速い. BT.CPP は 155 μs.
 
-#### 条件の評価
+![wide sequence](results/charts/wide_sequence.svg)
 
-`operations/guard.xml`
+#### 深さ
 
-N 個の条件の後に Running の Action を配置. kodama では条件を葉にせず、`If`・`While` の式中で `IsPositive(x: x) && ...` と呼ぶ.
+`operations/depth.xml`
 
-| id | 他のライブラリ | kodama |
-| --- | --- | --- |
-| `Sequence<N>` | Sequence（入るときのみ評価） | `If` |
-| `Reactive<N>` | Reactive な Sequence（毎 tick 評価） | `While` |
+| id | 内容 | kodama | 他のライブラリ |
+| --- | --- | --- | --- |
+| `Sequence<N>` | Sequence を N 段入れ子にし、先端の葉が Running を返し続ける | `Sequence` | Sequence（Running の子から再開） |
+| `Check<N>` | N 段の各段で条件を毎 tick 確認し、先端の葉が Running を返し続ける | 各段が `While` | 各段が Reactive な Sequence（最初の子が条件） |
 
-![guard sequence](results/charts/guard_sequence.svg)
-![guard reactive](results/charts/guard_reactive.svg)
+1 tick の時間. 最適化ではなく実行方式（ストランド）の効果を見るため、kodama は最適化を切って計測（最適化ありでは単一子の Sequence が畳まれ、`Sequence<N>` は葉1個になる）. BT.CPP は XML の入れ子を 256 段までしか読めないため、深さは 200 まで.
 
-#### ポートの読み書き
+- `Sequence<N>`: kodama は実行中経路の先端から再開するため、深さによらず 4〜5 ns で一定. 他のライブラリは毎 tick 根から Running の子をたどり直すため深さに比例（深さ 200 で BrainTree 762 ns、BT.CPP 19.9 μs）
+- `Check<N>`: 毎 tick 全段の条件を評価するため kodama も深さに比例（1段あたり約 4.3 ns、深さ 200 で 859 ns）. 深さ 200 で BrainTree 3.1 μs、bt.cc 8.1 μs、BT.CPP 63 μs
 
-`operations/port.xml`
+![depth sequence](results/charts/depth_sequence.svg)
+![depth check](results/charts/depth_check.svg)
 
-| id | 内容 |
-| --- | --- |
-| `ReadBlackboard` | ブラックボードのキー（`{k}`）から読み込み |
-| `Write` | 出力ポートへ書き込み |
+#### Script
 
-![port](results/charts/port.svg)
-
-#### 葉の開始・終了と中断
-
-`operations/lifecycle.xml`
+`operations/script.xml`
 
 | id | 内容 |
 | --- | --- |
-| `StartAndSucceed` | 毎 tick 葉に入り、1 tick で Success |
-| `Halt` | 条件が1 tick おきに偽となり、Running の作業を毎回中断（kodama は `While`、他は Reactive な Sequence） |
+| `Sequence<N>` | Sequence の下に Script（`x += 1`）を N 個 |
 
-![lifecycle](results/charts/lifecycle.svg)
+1 tick の時間（どのライブラリも 1 tick で Sequence が終わる）. ビルド時の最適化の効果を見るため、kodama は最適化あり・なしの両方を計測. 最適化ありでは隣り合う Script を1つにまとめる（[`docs/optimization_ja.md`](../docs/optimization_ja.md)）. BT.CPP は `Script` ノード. bt.cc・BrainTree・beehive・py_trees にはスクリプトがないため、同じ処理を C++・Python の葉（`Increment`）で記述（スクリプトの解釈がない分、これらに有利）.
 
-#### デコレータ
+N=256 で kodama は最適化あり 695 ns、なし 1.9 μs（2.7倍）. C++ の葉の beehive（886 ns）より速い. BT.CPP は Script 1個につき1回メモリを確保し 101 μs.
 
-`operations/decorator.xml`
+![script sequence](results/charts/script_sequence.svg)
+
+#### SubTree
+
+`operations/subtree.xml`
 
 | id | 内容 |
 | --- | --- |
-| `TimeoutNoop` | Noop を Timeout で包む |
+| `Nest<N>` | SubTree を N 段入れ子にし、各段でキー `x` を引数で渡す. 先端の葉（`Observe`）は `x` を読みながら Running を返し続ける |
 
-![decorator](results/charts/decorator.svg)
+1 tick の時間. kodama は最適化あり・なしの両方を計測. kodama は SubTree を構築時に展開し、キーもスロットに解決する（最適化の有無によらない）. BT.CPP は SubTree ごとにノードとブラックボードを持ち、引数はリマップで親のブラックボードにつなぐ. bt.cc（`Subtree`）・beehive（`tree()`）のツリーは引数を取らないため、`x` はコードで直接渡す. BrainTree・py_trees には SubTree の仕組みがないため対象外.
+
+kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定. 他のライブラリは深さに比例し、深さ 200 で beehive 564 ns、bt.cc 3.8 μs、BT.CPP 46.9 μs（1段あたり約 230 ns. リマップされたキーの読み込みで親のブラックボードをたどるため）.
+
+![subtree nest](results/charts/subtree_nest.svg)
 
 ### シナリオ系
 
@@ -121,13 +116,13 @@ N 個の条件の後に Running の Action を配置. kodama では条件を葉�
 
 ![delivery](results/charts/delivery.svg)
 
-20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 280 μs、kodama 5.9 μs で 48倍となり、1 tick あたりの比較（平均で 42倍）と同程度.
+20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 237 μs、kodama 5.9 μs で 41倍となり、1 tick あたりの比較（平均で 35倍）と同程度.
 
 #### 条件30個の Reactive なツリー
 
 `scenarios/robot.xml`
 
-毎 tick 評価する条件ノードが多いツリーのストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半が条件20個の評価のため、[条件の評価](#条件の評価) の `Reactive<N>` に近い結果.
+毎 tick 評価する条件ノードが多いツリーのストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半は条件20個の評価.
 
 - 作業の各ステップは10 tick で完了し、30ステップ後に最初から再開
 - センサ値（`c*`）は10 tick 毎に変化
@@ -138,40 +133,38 @@ N 個の条件の後に Running の Action を配置. kodama では条件を葉�
 ## ライブラリ毎の違い
 
 - bt.cc の `Sequence`・`Selector` は毎 tick 先頭から評価（BT.CPP の Reactive 相当）. BT.CPP の `Sequence`・`Fallback` に当たるのは `StatefulSequence`・`StatefulSelector`
-- BrainTree には Reactive な合成ノード・`Timeout`・`Retry` がないため、葉と同じく自作（`src/engines/brain_tree/nodes/`）. `TimeoutNoop` は対象外
+- BrainTree には Reactive な合成ノード・`Timeout`・`Retry` がないため、葉と同じく自作（`src/engines/brain_tree/nodes/`）
 - bt.cc・BrainTree・beehive には halt がなく、中断されたノードは途中の状態のまま残る. 前の tick に tick されなかったノードは最初からやり直す処理を、自作の葉と、状態を持つライブラリのノード（`RestartAfterInterruption`）に追加
-- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. 配達ロボットは書けないため対象外. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行. Timeout もないため `TimeoutNoop` は対象外. 合成ノードは `std::function` で、tick 毎に合成ノード1個につき1回メモリ確保
+- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. 配達ロボットは書けないため対象外. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行（`Check<N>` は再開位置を持たせず、毎 tick 根から評価）. 合成ノードは `std::function` で、tick 毎に合成ノード1個につき1回メモリ確保
 - py_trees は Python. 計測方法は C++ 側と同じ
 
 ## ツリーの定義
 
-kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`guard`・`lifecycle` の `Halt`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定. 他のライブラリは同じ動作のツリーをコードで組み立て.
+kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`depth` の `Check<N>`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定. 他のライブラリは同じ動作のツリーをコードで組み立て.
 
 CSV の `group` はファイル名、`label` はツリー id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）. グラフはサイズのあるケースが `charts/<group>_<label>.svg`、ないケースが `charts/<group>.svg`.
 
-葉ノードは各ライブラリに同名で用意（1ファイル1ノード、`src/engines/*/nodes/`）. kodama では条件（`Alternate`・`IsPositive`・`IsBatteryLow`）を `Condition` として登録.
+葉ノードは各ライブラリに同名で用意（1ファイル1ノード、`src/engines/*/nodes/`）. kodama では条件（`IsPositive`・`IsBatteryLow`）を `Condition` として登録.
 
 | ノード | 動作 |
 | --- | --- |
 | `Noop` | 常に Success |
 | `Running` | 常に Running |
 | `Counter` | 入ってから `limit` 回目の tick で Success、それまで Running |
-| `Alternate` | Success と Failure を交互に返す（kodama では評価毎に真偽が交互の条件） |
 | `IsPositive` | 入力 `x` > 0 で Success（kodama では真） |
-| `ReadInteger` | 入力 `in` を読んで Success |
-| `WriteInteger` | 出力 `out` に毎回異なる値を書いて Success |
 | `IsBatteryLow` | 入力 `battery` < `threshold` で Success（kodama では真） |
 | `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまで Running |
 | `WaitForItem` | 入力 `visible` > 0 で Success、それまで Running |
 | `Grasp` | 1回おきに Failure. 成功時は出力 `holding` に 1 |
+| `Observe` | 入力 `value` を毎 tick 読み、Running を返し続ける |
+| `Increment` | `x` に 1 を足して Success（kodama・BT.CPP の Script `x += 1` に当たる. スクリプトのないライブラリのみ） |
 | `Charge` | 入力 `battery` が `target` に達するまで Running、出力 `charging` に 1. 終了時と halt で 0 |
 
 ## 計測とグラフの作り直し
 
-`behaviortree_cpp` が必要. bt.cc・BrainTree・beehive は CMake がコミットを固定して取得. `results/latest.csv` は以下の状態で `bench_compare` と `py_trees_benchmark.py` を50回ずつ交互に実行し、ケース毎の中央値を取ったもの.
+`behaviortree_cpp` が必要. bt.cc・BrainTree・beehive は CMake がコミットを固定して取得. `results/latest.csv` は以下の状態で `bench_compare` と `py_trees_benchmark.py` を10回ずつ交互に実行し、ケース毎の中央値を取ったもの.
 
-- Windows 側: WSL 起動中に管理者権限で `(Get-Process vmmemWSL).ProcessorAffinity = [IntPtr]0x554` を実行し、VM を P コア（LP2/4/6/8/10）に固定. `wsl --shutdown` で解除
-- WSL 側: `taskset -c 2` で 1 vCPU に固定
+- `taskset -c 2` で 1 vCPU に固定
 - 他の重い処理は動かさない
 
 ```bash
