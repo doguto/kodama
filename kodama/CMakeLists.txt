@@ -11,7 +11,6 @@ find_package(Threads REQUIRED)
 
 add_library(kodama
   src/blackboard/blackboard.cpp
-  src/blackboard/slot.cpp
   src/builder/analyzer/analyzer.cpp
   src/builder/analyzer/control_specification.cpp
   src/builder/analyzer/diagnostics.cpp

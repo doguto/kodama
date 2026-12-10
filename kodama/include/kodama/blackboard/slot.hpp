@@ -36,7 +36,8 @@ struct SlotBase {
   uint32_t version = 0;
   const SlotType* type = nullptr;
 
-  void bump();
+  // hpp: 書き込みのたびに呼ばれる（Script の代入・Out<T>::set）
+  void bump() { ++version; }
 
   virtual ~SlotBase() = default;
 };
