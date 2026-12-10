@@ -17,16 +17,17 @@ class Tree {
   // 組み立てられないケースなら false
   bool build(const std::string& group, const std::string& label, int size);
 
-  void tick() {
+  // 根が終わったら true
+  bool tick() {
     ++world_.tick;
-    tick_();
+    return tick_() != beehive::Status::RUNNING;
   }
   void set(const std::string& key, int64_t value) { world_[world_.index(key)] = value; }
   int64_t get(const std::string& key) { return world_[world_.index(key)]; }
 
  private:
   World world_;
-  std::function<void()> tick_;
+  std::function<beehive::Status()> tick_;
 };
 
 }  // namespace beehive_engine

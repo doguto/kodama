@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<!-- デコレータ -->
-<Kodama>
-  <Tree id="TimeoutNoop">
-    <Timeout milliseconds="100000">
-      <Noop/>
-    </Timeout>
-  </Tree>
-</Kodama>

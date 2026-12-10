@@ -34,77 +34,57 @@ Cases a library cannot express are shown as "not available" in the charts (see [
 
 ### Operations
 
-#### Traversal
+#### Single leaf
 
-`operations/traverse.xml`
+`operations/leaf.xml`
 
-| id | Content |
-| --- | --- |
-| `Leaf` | A single leaf |
-| `Wide<N>` | N Noops under a Sequence. kodama ticks only one Action per tick, so one tick advances a single Noop (the other libraries run all N). Not the same amount of work |
-| `Deep<N>` | N nested Sequences with a Noop at the tip. kodama's optimizer reduces it to a single leaf |
+One tick of a tree with a single leaf (`Noop`): the minimum cost of a tick.
 
-![traverse](results/charts/traverse.svg)
-![traverse wide](results/charts/traverse_wide.svg)
-![traverse deep](results/charts/traverse_deep.svg)
+![leaf](results/charts/leaf.svg)
 
-#### Resuming from Running
+#### Wide
 
-`operations/resume.xml`
+`operations/wide.xml`
 
 | id | Content |
 | --- | --- |
-| `Deep<N>` | N nested Sequences; the leaf at the tip keeps returning Running |
+| `Sequence<N>` | N Noops under a Sequence (depth 1) |
 
-kodama resumes from the tip of the running path, so the cost is constant regardless of depth.
+Time until the Sequence finishes (one full pass). kodama advances only one Action per tick, so a pass takes N ticks; the other libraries take 1 tick.
 
-![resume deep](results/charts/resume_deep.svg)
+@@WIDE@@
 
-#### Condition evaluation
+![wide sequence](results/charts/wide_sequence.svg)
 
-`operations/guard.xml`
+#### Depth
 
-N conditions followed by a Running Action. In kodama, conditions are not leaves but calls inside the expression of `If`/`While`, e.g. `IsPositive(x: x) && ...`.
+`operations/depth.xml`
 
-| id | Other libraries | kodama |
-| --- | --- | --- |
-| `Sequence<N>` | Sequence (evaluated on entry only) | `If` |
-| `Reactive<N>` | Reactive Sequence (evaluated every tick) | `While` |
+| id | Content | kodama | Other libraries |
+| --- | --- | --- | --- |
+| `Sequence<N>` | N nested Sequences; the leaf at the tip keeps returning Running | `Sequence` | Sequence (resumes from the Running child) |
+| `Check<N>` | N levels, each checking a condition every tick; the leaf at the tip keeps returning Running | `While` at each level | A reactive Sequence at each level (first child is the condition) |
 
-![guard sequence](results/charts/guard_sequence.svg)
-![guard reactive](results/charts/guard_reactive.svg)
+Time per tick. To measure the execution model (strands) rather than the optimizer, kodama runs with optimization off (with it on, single-child Sequences are folded and `Sequence<N>` becomes a single leaf). BT.CPP reads at most 256 levels of XML nesting, so depth goes up to 200.
 
-#### Port read/write
+@@DEPTH@@
 
-`operations/port.xml`
+![depth sequence](results/charts/depth_sequence.svg)
+![depth check](results/charts/depth_check.svg)
 
-| id | Content |
-| --- | --- |
-| `ReadBlackboard` | Read from a blackboard key (`{k}`) |
-| `Write` | Write to an output port |
+#### Script
 
-![port](results/charts/port.svg)
-
-#### Leaf start, finish and halt
-
-`operations/lifecycle.xml`
+`operations/script.xml`
 
 | id | Content |
 | --- | --- |
-| `StartAndSucceed` | Enter a leaf every tick; it succeeds in one tick |
-| `Halt` | A condition becomes false every other tick and halts the Running work each time (kodama: `While`, others: a reactive Sequence) |
+| `Sequence<N>` | N Scripts (`x += 1`) under a Sequence |
 
-![lifecycle](results/charts/lifecycle.svg)
+Time per tick (the Sequence finishes in one tick in every library). To show the effect of build-time optimization, kodama is measured with optimization on and off. With it on, adjacent Scripts are merged into one ([`docs/optimization.md`](../docs/optimization.md)). BT.CPP uses its `Script` node. bt.cc, BrainTree, beehive and py_trees have no scripting, so the same work is a C++ / Python leaf (`Increment`), which favors them since nothing is interpreted.
 
-#### Decorator
+@@SCRIPT@@
 
-`operations/decorator.xml`
-
-| id | Content |
-| --- | --- |
-| `TimeoutNoop` | A Noop wrapped in a Timeout |
-
-![decorator](results/charts/decorator.svg)
+![script sequence](results/charts/script_sequence.svg)
 
 ### Scenarios
 
@@ -127,7 +107,7 @@ Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and
 
 `scenarios/robot.xml`
 
-A stress test with many condition nodes evaluated every tick. BT.CPP uses 66 nodes (30 reactive conditions, a 30-step task, waiting); kodama uses 38 nodes with the same behavior written with `While` and conditions inside expressions. Percentiles of tick time over 200,000 ticks. Most of the cost per tick is evaluating 20 conditions, so the result is close to `Reactive<N>` in [Condition evaluation](#condition-evaluation).
+A stress test with many condition nodes evaluated every tick. BT.CPP uses 66 nodes (30 reactive conditions, a 30-step task, waiting); kodama uses 38 nodes with the same behavior written with `While` and conditions inside expressions. Percentiles of tick time over 200,000 ticks. Most of the cost per tick is evaluating 20 conditions.
 
 - Each step of the task finishes in 10 ticks; after 30 steps it starts over
 - Sensor values (`c*`) change every 10 ticks
@@ -138,32 +118,30 @@ A stress test with many condition nodes evaluated every tick. BT.CPP uses 66 nod
 ## Differences between libraries
 
 - bt.cc's `Sequence` and `Selector` re-evaluate from the first child every tick (BT.CPP's Reactive variants). BT.CPP's `Sequence` and `Fallback` correspond to `StatefulSequence` and `StatefulSelector`
-- BrainTree has no reactive composites, `Timeout` or `Retry`, so they are written here like the leaves (`src/engines/brain_tree/nodes/`). `TimeoutNoop` is excluded
+- BrainTree has no reactive composites, `Timeout` or `Retry`, so they are written here like the leaves (`src/engines/brain_tree/nodes/`)
 - bt.cc, BrainTree and beehive have no halt, so interrupted nodes keep their intermediate state. Our leaves and the stateful library nodes (wrapped in `RestartAfterInterruption`) start over when they were not ticked on the previous tick
-- beehive keeps the resume position only for the outermost composite, so nested Sequences cannot resume midway. The delivery robot cannot be written and is excluded. Conditions checked every tick are split into a separate tree, as beehive's README suggests, and run before the task tree every tick. It has no Timeout either, so `TimeoutNoop` is excluded. Composites are `std::function`s and allocate once per composite per tick
+- beehive keeps the resume position only for the outermost composite, so nested Sequences cannot resume midway. The delivery robot cannot be written and is excluded. Conditions checked every tick are split into a separate tree, as beehive's README suggests, and run before the task tree every tick (`Check<N>` keeps no resume position and is evaluated from the root every tick). Composites are `std::function`s and allocate once per composite per tick
 - py_trees is Python. Measured the same way as the C++ side
 
 ## Tree definitions
 
-Trees with the same id in `trees/kodama/` and `trees/btcpp/` behave the same. Since kodama calls conditions inside `If`/`While` expressions, trees with conditions (`guard`, `Halt` in `lifecycle`, `robot`) differ in structure. BT.CPP's XML has no variable declarations, so initial values are read from kodama's `<Variable>` and set on BT.CPP's blackboard. The other libraries build trees with the same behavior in code.
+Trees with the same id in `trees/kodama/` and `trees/btcpp/` behave the same. Since kodama calls conditions inside `If`/`While` expressions, trees with conditions (`Check<N>` in `depth`, `robot`) differ in structure. BT.CPP's XML has no variable declarations, so initial values are read from kodama's `<Variable>` and set on BT.CPP's blackboard. The other libraries build trees with the same behavior in code.
 
 In the CSV, `group` is the file name, `label` is the tree id without its size, and `n` is the size (0 for cases without one). Charts go to `charts/<group>_<label>.svg` for sized cases and `charts/<group>.svg` otherwise.
 
-Leaf nodes are provided under the same names for each library (one node per file, `src/engines/*/nodes/`). In kodama, conditions (`Alternate`, `IsPositive`, `IsBatteryLow`) are registered as `Condition`.
+Leaf nodes are provided under the same names for each library (one node per file, `src/engines/*/nodes/`). In kodama, conditions (`IsPositive`, `IsBatteryLow`) are registered as `Condition`.
 
 | Node | Behavior |
 | --- | --- |
 | `Noop` | Always Success |
 | `Running` | Always Running |
 | `Counter` | Success on the `limit`-th tick after entry, Running until then |
-| `Alternate` | Alternates Success and Failure (in kodama, a condition alternating true and false on each evaluation) |
 | `IsPositive` | Success if input `x` > 0 (true in kodama) |
-| `ReadInteger` | Reads input `in` and succeeds |
-| `WriteInteger` | Writes a different value to output `out` each time and succeeds |
 | `IsBatteryLow` | Success if input `battery` < `threshold` (true in kodama) |
 | `MoveTo` | Reads `goal` on entry; Success on the `ticks`-th tick, Running until then |
 | `WaitForItem` | Success if input `visible` > 0, Running until then |
 | `Grasp` | Failure every other time. On success, writes 1 to output `holding` |
+| `Increment` | Adds 1 to `x` and succeeds (the Script `x += 1` of kodama and BT.CPP; only in libraries without scripting) |
 | `Charge` | Running until input `battery` reaches `target`, writing 1 to output `charging`. 0 on finish and on halt |
 
 ## Measuring and regenerating charts

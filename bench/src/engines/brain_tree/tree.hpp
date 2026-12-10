@@ -13,9 +13,10 @@ class Tree {
   // 組み立てられないケースなら false
   bool build(const std::string& group, const std::string& label, int size);
 
-  void tick() {
+  // 根が終わったら true
+  bool tick() {
     ++tick_;
-    tree_.tick();
+    return tree_.tick() != BrainTree::Node::Status::Running;
   }
   void set(const std::string& key, int64_t value) { blackboard_->setInt(key, static_cast<int>(value)); }
   int64_t get(const std::string& key) { return blackboard_->getInt(key); }

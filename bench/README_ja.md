@@ -34,77 +34,57 @@ CPU を固定し 50回実行した中での中央値. ケース毎の四分位�
 
 ### 単一処理系
 
-#### ツリーをたどる
+#### 葉1個
 
-`operations/traverse.xml`
+`operations/leaf.xml`
 
-| id | 内容 |
-| --- | --- |
-| `Leaf` | 葉1個のみ |
-| `Wide<N>` | Sequence 下に Noop を N 個. kodama は 1 tick に Action を1つしか tick しないため、1 tick で進むのは Noop 1個（他のライブラリは N 個すべて）. 同一仕事量の比較ではない |
-| `Deep<N>` | Sequence を N 段入れ子にし、先端に Noop. kodama では最適化により葉1個に |
+葉（`Noop`）1個だけのツリーの 1 tick. tick 1回にかかる最小のコスト.
 
-![traverse](results/charts/traverse.svg)
-![traverse wide](results/charts/traverse_wide.svg)
-![traverse deep](results/charts/traverse_deep.svg)
+![leaf](results/charts/leaf.svg)
 
-#### Running からの再開
+#### 横に並べる
 
-`operations/resume.xml`
+`operations/wide.xml`
 
 | id | 内容 |
 | --- | --- |
-| `Deep<N>` | Sequence を N 段入れ子にし、先端の葉が Running を返し続ける |
+| `Sequence<N>` | Sequence の下に Noop を N 個（深さ 1） |
 
-kodama は実行中経路の先端から再開するため、深さによらず一定.
+Sequence が最後まで終わるまで（1周）の時間. kodama は 1 tick に Action を1つしか進めないため1周に N tick、他のライブラリは 1 tick.
 
-![resume deep](results/charts/resume_deep.svg)
+@@WIDE@@
 
-#### 条件の評価
+![wide sequence](results/charts/wide_sequence.svg)
 
-`operations/guard.xml`
+#### 深さ
 
-N 個の条件の後に Running の Action を配置. kodama では条件を葉にせず、`If`・`While` の式中で `IsPositive(x: x) && ...` と呼ぶ.
+`operations/depth.xml`
 
-| id | 他のライブラリ | kodama |
-| --- | --- | --- |
-| `Sequence<N>` | Sequence（入るときのみ評価） | `If` |
-| `Reactive<N>` | Reactive な Sequence（毎 tick 評価） | `While` |
+| id | 内容 | kodama | 他のライブラリ |
+| --- | --- | --- | --- |
+| `Sequence<N>` | Sequence を N 段入れ子にし、先端の葉が Running を返し続ける | `Sequence` | Sequence（Running の子から再開） |
+| `Check<N>` | N 段の各段で条件を毎 tick 確認し、先端の葉が Running を返し続ける | 各段が `While` | 各段が Reactive な Sequence（最初の子が条件） |
 
-![guard sequence](results/charts/guard_sequence.svg)
-![guard reactive](results/charts/guard_reactive.svg)
+1 tick の時間. 最適化ではなく実行方式（ストランド）の効果を見るため、kodama は最適化を切って計測（最適化ありでは単一子の Sequence が畳まれ、`Sequence<N>` は葉1個になる）. BT.CPP は XML の入れ子を 256 段までしか読めないため、深さは 200 まで.
 
-#### ポートの読み書き
+@@DEPTH@@
 
-`operations/port.xml`
+![depth sequence](results/charts/depth_sequence.svg)
+![depth check](results/charts/depth_check.svg)
 
-| id | 内容 |
-| --- | --- |
-| `ReadBlackboard` | ブラックボードのキー（`{k}`）から読み込み |
-| `Write` | 出力ポートへ書き込み |
+#### Script
 
-![port](results/charts/port.svg)
-
-#### 葉の開始・終了と中断
-
-`operations/lifecycle.xml`
+`operations/script.xml`
 
 | id | 内容 |
 | --- | --- |
-| `StartAndSucceed` | 毎 tick 葉に入り、1 tick で Success |
-| `Halt` | 条件が1 tick おきに偽となり、Running の作業を毎回中断（kodama は `While`、他は Reactive な Sequence） |
+| `Sequence<N>` | Sequence の下に Script（`x += 1`）を N 個 |
 
-![lifecycle](results/charts/lifecycle.svg)
+1 tick の時間（どのライブラリも 1 tick で Sequence が終わる）. ビルド時の最適化の効果を見るため、kodama は最適化あり・なしの両方を計測. 最適化ありでは隣り合う Script を1つにまとめる（[`docs/optimization_ja.md`](../docs/optimization_ja.md)）. BT.CPP は `Script` ノード. bt.cc・BrainTree・beehive・py_trees にはスクリプトがないため、同じ処理を C++・Python の葉（`Increment`）で記述（スクリプトの解釈がない分、これらに有利）.
 
-#### デコレータ
+@@SCRIPT@@
 
-`operations/decorator.xml`
-
-| id | 内容 |
-| --- | --- |
-| `TimeoutNoop` | Noop を Timeout で包む |
-
-![decorator](results/charts/decorator.svg)
+![script sequence](results/charts/script_sequence.svg)
 
 ### シナリオ系
 
@@ -127,7 +107,7 @@ N 個の条件の後に Running の Action を配置. kodama では条件を葉�
 
 `scenarios/robot.xml`
 
-毎 tick 評価する条件ノードが多いツリーのストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半が条件20個の評価のため、[条件の評価](#条件の評価) の `Reactive<N>` に近い結果.
+毎 tick 評価する条件ノードが多いツリーのストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半は条件20個の評価.
 
 - 作業の各ステップは10 tick で完了し、30ステップ後に最初から再開
 - センサ値（`c*`）は10 tick 毎に変化
@@ -138,32 +118,30 @@ N 個の条件の後に Running の Action を配置. kodama では条件を葉�
 ## ライブラリ毎の違い
 
 - bt.cc の `Sequence`・`Selector` は毎 tick 先頭から評価（BT.CPP の Reactive 相当）. BT.CPP の `Sequence`・`Fallback` に当たるのは `StatefulSequence`・`StatefulSelector`
-- BrainTree には Reactive な合成ノード・`Timeout`・`Retry` がないため、葉と同じく自作（`src/engines/brain_tree/nodes/`）. `TimeoutNoop` は対象外
+- BrainTree には Reactive な合成ノード・`Timeout`・`Retry` がないため、葉と同じく自作（`src/engines/brain_tree/nodes/`）
 - bt.cc・BrainTree・beehive には halt がなく、中断されたノードは途中の状態のまま残る. 前の tick に tick されなかったノードは最初からやり直す処理を、自作の葉と、状態を持つライブラリのノード（`RestartAfterInterruption`）に追加
-- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. 配達ロボットは書けないため対象外. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行. Timeout もないため `TimeoutNoop` は対象外. 合成ノードは `std::function` で、tick 毎に合成ノード1個につき1回メモリ確保
+- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. 配達ロボットは書けないため対象外. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行（`Check<N>` は再開位置を持たせず、毎 tick 根から評価）. 合成ノードは `std::function` で、tick 毎に合成ノード1個につき1回メモリ確保
 - py_trees は Python. 計測方法は C++ 側と同じ
 
 ## ツリーの定義
 
-kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`guard`・`lifecycle` の `Halt`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定. 他のライブラリは同じ動作のツリーをコードで組み立て.
+kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`depth` の `Check<N>`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定. 他のライブラリは同じ動作のツリーをコードで組み立て.
 
 CSV の `group` はファイル名、`label` はツリー id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）. グラフはサイズのあるケースが `charts/<group>_<label>.svg`、ないケースが `charts/<group>.svg`.
 
-葉ノードは各ライブラリに同名で用意（1ファイル1ノード、`src/engines/*/nodes/`）. kodama では条件（`Alternate`・`IsPositive`・`IsBatteryLow`）を `Condition` として登録.
+葉ノードは各ライブラリに同名で用意（1ファイル1ノード、`src/engines/*/nodes/`）. kodama では条件（`IsPositive`・`IsBatteryLow`）を `Condition` として登録.
 
 | ノード | 動作 |
 | --- | --- |
 | `Noop` | 常に Success |
 | `Running` | 常に Running |
 | `Counter` | 入ってから `limit` 回目の tick で Success、それまで Running |
-| `Alternate` | Success と Failure を交互に返す（kodama では評価毎に真偽が交互の条件） |
 | `IsPositive` | 入力 `x` > 0 で Success（kodama では真） |
-| `ReadInteger` | 入力 `in` を読んで Success |
-| `WriteInteger` | 出力 `out` に毎回異なる値を書いて Success |
 | `IsBatteryLow` | 入力 `battery` < `threshold` で Success（kodama では真） |
 | `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまで Running |
 | `WaitForItem` | 入力 `visible` > 0 で Success、それまで Running |
 | `Grasp` | 1回おきに Failure. 成功時は出力 `holding` に 1 |
+| `Increment` | `x` に 1 を足して Success（kodama・BT.CPP の Script `x += 1` に当たる. スクリプトのないライブラリのみ） |
 | `Charge` | 入力 `battery` が `target` に達するまで Running、出力 `charging` に 1. 終了時と halt で 0 |
 
 ## 計測とグラフの作り直し

@@ -63,45 +63,6 @@ class IsPositive(py_trees.behaviour.Behaviour):
         return Status.SUCCESS if self.blackboard.get(self.key) > 0 else Status.FAILURE
 
 
-class Alternate(py_trees.behaviour.Behaviour):
-    """Success と Failure を交互に返す"""
-
-    def __init__(self):
-        super().__init__(name="Alternate")
-        self.succeeded = False
-
-    def update(self) -> Status:
-        self.succeeded = not self.succeeded
-        return Status.SUCCESS if self.succeeded else Status.FAILURE
-
-
-class ReadInteger(py_trees.behaviour.Behaviour):
-    def __init__(self, key: str):
-        super().__init__(name="ReadInteger")
-        self.key = key
-        self.sink = 0
-        self.blackboard = self.attach_blackboard_client()
-        self.blackboard.register_key(key=key, access=Access.READ)
-
-    def update(self) -> Status:
-        self.sink += self.blackboard.get(self.key)
-        return Status.SUCCESS
-
-
-class WriteInteger(py_trees.behaviour.Behaviour):
-    def __init__(self, key: str):
-        super().__init__(name="WriteInteger")
-        self.key = key
-        self.count = 0
-        self.blackboard = self.attach_blackboard_client()
-        self.blackboard.register_key(key=key, access=Access.WRITE)
-
-    def update(self) -> Status:
-        self.count += 1
-        self.blackboard.set(self.key, self.count)
-        return Status.SUCCESS
-
-
 class IsBatteryLow(py_trees.behaviour.Behaviour):
     def __init__(self, threshold: int):
         super().__init__(name="IsBatteryLow")
@@ -195,6 +156,20 @@ class Charge(py_trees.behaviour.Behaviour):
             self.blackboard.charging = 0
 
 
+class Increment(py_trees.behaviour.Behaviour):
+    """kodama・BT.CPP の Script "x += 1" に当たる. py_trees にはスクリプトがないので Python で書く"""
+
+    def __init__(self, key: str):
+        super().__init__(name=f"Increment({key})")
+        self.key = key
+        self.blackboard = self.attach_blackboard_client()
+        self.blackboard.register_key(key=key, access=Access.WRITE)
+
+    def update(self) -> Status:
+        self.blackboard.set(self.key, self.blackboard.get(self.key) + 1)
+        return Status.SUCCESS
+
+
 class FinishDelivery(py_trees.behaviour.Behaviour):
     """kodama・BT.CPP の Script "holding = 0; delivered += 1" に当たる"""
 
@@ -213,28 +188,22 @@ class FinishDelivery(py_trees.behaviour.Behaviour):
 # py_trees の memory=True の Sequence・Selector は Running の子から再開し（BT.CPP の Sequence・Fallback）、
 # memory=False は毎 tick 先頭の子から評価し直す（BT.CPP の ReactiveSequence・ReactiveFallback）
 def build(group: str, label: str, size: int) -> py_trees.behaviour.Behaviour | None:
-    if group == "traverse" and label == "Leaf":
+    if group == "leaf":
         return Noop(name="Noop")
-    if group == "traverse" and label == "Wide":
+    if group == "wide":
         return py_trees.composites.Sequence(name="Sequence", memory=True, children=[Noop(name="Noop") for _ in range(size)])
-    if group in ("traverse", "resume") and label == "Deep":
-        node = Noop(name="Noop") if group == "traverse" else Running(name="Running")
+    if group == "depth" and label == "Sequence":
+        node = Running(name="Running")
         for _ in range(size):
             node = py_trees.composites.Sequence(name="Sequence", memory=True, children=[node])
         return node
-    if group == "guard" and label in ("Sequence", "Reactive"):
-        children = [IsPositive("x") for _ in range(size)] + [Running(name="Running")]
-        return py_trees.composites.Sequence(name="Sequence", memory=label == "Sequence", children=children)
-    if group == "port" and label == "ReadBlackboard":
-        return ReadInteger("k")
-    if group == "port" and label == "Write":
-        return WriteInteger("written")
-    if group == "lifecycle" and label == "StartAndSucceed":
-        return Counter(1)
-    if group == "lifecycle" and label == "Halt":
-        return py_trees.composites.Sequence(name="Sequence", memory=False, children=[Alternate(), Running(name="Running")])
-    if group == "decorator" and label == "TimeoutNoop":
-        return py_trees.decorators.Timeout(name="Timeout", child=Noop(name="Noop"), duration=100.0)
+    if group == "depth" and label == "Check":
+        node = Running(name="Running")
+        for _ in range(size):
+            node = py_trees.composites.Sequence(name="Sequence", memory=False, children=[IsPositive("x"), node])
+        return node
+    if group == "script":
+        return py_trees.composites.Sequence(name="Sequence", memory=True, children=[Increment("x") for _ in range(size)])
     if group == "delivery":
         pick_up = py_trees.composites.Sequence(name="PickUp", memory=True, children=[
             MoveTo("conveyor", 40),
@@ -345,20 +314,24 @@ def run_robot(tree: py_trees.trees.BehaviourTree, blackboard: Blackboard) -> dic
 def main() -> None:
     print("group,label,n,engine,ns,allocations")
 
-    operations = [("traverse", "Leaf", 0)]
-    operations += [("traverse", "Wide", size) for size in (1, 16, 256, 1024)]
-    operations += [("traverse", "Deep", size) for size in (1, 16, 64, 200)]
-    operations += [("resume", "Deep", size) for size in (1, 64, 200)]
-    operations += [("guard", label, size) for label in ("Sequence", "Reactive") for size in (1, 16, 64, 256)]
-    operations += [("port", label, 0) for label in ("ReadBlackboard", "Write")]
-    operations += [("lifecycle", label, 0) for label in ("StartAndSucceed", "Halt")]
-    operations += [("decorator", "TimeoutNoop", 0)]
+    # (group, label, n, 根が終わるまで tick した時間（1周）を計るか). 計測するケースは src/main.cpp と同じ
+    operations = [("leaf", "Leaf", 0, False)]
+    operations += [("wide", "Sequence", size, True) for size in (1, 16, 256, 1024)]
+    operations += [("depth", label, size, False) for label in ("Sequence", "Check") for size in (1, 16, 64, 200)]
+    operations += [("script", "Sequence", size, True) for size in (1, 16, 64, 256)]
 
-    for group, label, size in operations:
+    for group, label, size, until_completion in operations:
         tree_id = f"{label}{size}" if size else label
         blackboard = Blackboard(variables(f"operations/{group}", tree_id))
         tree = py_trees.trees.BehaviourTree(root=build(group, label, size))
-        print(f"{group},{label},{size},py_trees,{measure(tree.tick):.1f},", flush=True)
+
+        def tick_until_completion() -> None:
+            tree.tick()
+            while tree.root.status == Status.RUNNING:
+                tree.tick()
+
+        nanoseconds = measure(tick_until_completion if until_completion else tree.tick)
+        print(f"{group},{label},{size},py_trees,{nanoseconds:.1f},", flush=True)
 
     for group, file, tree_id, run in (
         ("delivery", "scenarios/delivery", "Delivery", run_delivery),

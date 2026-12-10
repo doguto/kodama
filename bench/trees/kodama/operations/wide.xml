@@ -1,17 +1,13 @@
 <?xml version="1.0"?>
-<!-- ツリーをたどるコスト。Leaf は葉1個、Wide* は Sequence の下に Noop を N 個、Deep* は Sequence を N 段入れ子にして葉が Noop -->
+<!-- Sequence の下に Noop を N 個並べる（深さ 1）。Sequence が最後まで終わるまでを1周として計測する -->
 <Kodama>
-  <Tree id="Leaf">
-    <Noop/>
-  </Tree>
-
-  <Tree id="Wide1">
+  <Tree id="Sequence1">
     <Sequence>
       <Noop/>
     </Sequence>
   </Tree>
 
-  <Tree id="Wide16">
+  <Tree id="Sequence16">
     <Sequence>
       <Noop/>
       <Noop/>
@@ -32,7 +28,7 @@
     </Sequence>
   </Tree>
 
-  <Tree id="Wide256">
+  <Tree id="Sequence256">
     <Sequence>
       <Noop/>
       <Noop/>
@@ -293,7 +289,7 @@
     </Sequence>
   </Tree>
 
-  <Tree id="Wide1024">
+  <Tree id="Sequence1024">
     <Sequence>
       <Noop/>
       <Noop/>
@@ -1320,21 +1316,5 @@
       <Noop/>
       <Noop/>
     </Sequence>
-  </Tree>
-
-  <Tree id="Deep1">
-    <Sequence><Noop/></Sequence>
-  </Tree>
-
-  <Tree id="Deep16">
-    <Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Noop/></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence>
-  </Tree>
-
-  <Tree id="Deep64">
-    <Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Noop/></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence>
-  </Tree>
-
-  <Tree id="Deep200">
-    <Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Sequence><Noop/></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence></Sequence>
   </Tree>
 </Kodama>

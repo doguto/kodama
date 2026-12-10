@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!-- 葉1個だけのツリー -->
+<Kodama>
+  <Tree id="Leaf">
+    <Noop/>
+  </Tree>
+</Kodama>

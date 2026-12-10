@@ -5,6 +5,8 @@ import matplotlib.patches
 import matplotlib.pyplot as plt
 
 KODAMA = "#257de0"
+# 最適化を切った kodama. 同じ色相を薄くし、線の端の名前で見分ける
+KODAMA_UNOPTIMIZED = "#92bdf0"
 BTCPP = "#f47230"
 INK = "#191919"
 SECONDARY_INK = "#666666"
