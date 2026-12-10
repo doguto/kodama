@@ -13,15 +13,15 @@ Each library runs trees with the same behavior in the same binary, and the time 
 | [bt.cc](https://github.com/hit9/bt.cc) | v0.4.5 (`2355947`) | code ([`src/engines/bt_cc/`](src/engines/bt_cc/)) |
 | [BrainTree](https://github.com/arvidsson/BrainTree) | `ff3bc1f` | code ([`src/engines/brain_tree/`](src/engines/brain_tree/)) |
 | [beehive](https://github.com/cbush/beehive) | `b85c156` | code ([`src/engines/beehive/`](src/engines/beehive/)) |
-| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0 (Python 3.12) | code ([`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)) |
+| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0 (Python 3.13) | code ([`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)) |
 
 ## Environment
 
-OS: Windows 11 Pro 22H2 22621.2215, WSL2 Ubuntu 22.04.3 LTS
-CPU: Intel Core i7-13700H (6 P-cores, 8 E-cores, 20 threads)
-Compiler: GCC 15.2 (Release)
+OS: Ubuntu 24.04.5 LTS (cloud VM)
+CPU: Intel Xeon 2.30GHz (4 vCPUs)
+Compiler: GCC 13.3 (Release)
 
-Median of 50 runs with CPU pinning. The interquartile range per case is about 17% of the median (3–6% for the delivery robot's p50, 25% for bt.cc only), mostly from slow speed drift during the run (presumably thermal).
+Median of 10 runs pinned to one vCPU. The interquartile range per case is about 10% of the median (4–9% for the delivery robot's p50, 27% for bt.cc only).
 
 ## Cases
 
@@ -52,7 +52,7 @@ One tick of a tree with a single leaf (`Noop`): the minimum cost of a tick.
 
 Time until the Sequence finishes (one full pass). kodama advances only one Action per tick, so a pass takes N ticks; the other libraries take 1 tick.
 
-@@WIDE@@
+At N=1024, a pass takes 7.0 μs in kodama (about 6.8 ns per tick). BrainTree (2.2 μs) and beehive (3.8 μs), which run all N in one tick, are faster. BT.CPP takes 155 μs.
 
 ![wide sequence](results/charts/wide_sequence.svg)
 
@@ -67,7 +67,8 @@ Time until the Sequence finishes (one full pass). kodama advances only one Actio
 
 Time per tick. To measure the execution model (strands) rather than the optimizer, kodama runs with optimization off (with it on, single-child Sequences are folded and `Sequence<N>` becomes a single leaf). BT.CPP reads at most 256 levels of XML nesting, so depth goes up to 200.
 
-@@DEPTH@@
+- `Sequence<N>`: kodama resumes from the tip of the running path, so it stays at 4–5 ns regardless of depth. The other libraries walk down from the root to the Running child every tick, so the cost grows with depth (at depth 200: BrainTree 762 ns, BT.CPP 19.9 μs)
+- `Check<N>`: every level's condition is evaluated every tick, so kodama also grows with depth (about 4.3 ns per level, 859 ns at depth 200). At depth 200: BrainTree 3.1 μs, bt.cc 8.1 μs, BT.CPP 63 μs
 
 ![depth sequence](results/charts/depth_sequence.svg)
 ![depth check](results/charts/depth_check.svg)
@@ -82,7 +83,7 @@ Time per tick. To measure the execution model (strands) rather than the optimize
 
 Time per tick (the Sequence finishes in one tick in every library). To show the effect of build-time optimization, kodama is measured with optimization on and off. With it on, adjacent Scripts are merged into one ([`docs/optimization.md`](../docs/optimization.md)). BT.CPP uses its `Script` node. bt.cc, BrainTree, beehive and py_trees have no scripting, so the same work is a C++ / Python leaf (`Increment`), which favors them since nothing is interpreted.
 
-@@SCRIPT@@
+At N=256, kodama takes 695 ns with optimization and 1.9 μs without (2.7x). It is faster than beehive's C++ leaves (886 ns). BT.CPP allocates once per Script and takes 101 μs.
 
 ![script sequence](results/charts/script_sequence.svg)
 
@@ -101,7 +102,7 @@ Same structure as [`example/trees/delivery.xml`](../example/trees/delivery.xml).
 
 ![delivery](results/charts/delivery.svg)
 
-Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and kodama 1363. kodama advances only one Action per tick, so each switch between Actions lags the others by one tick, which shifts the charging cycle relative to item arrival. Time per delivery (mean tick time × 200,000 ÷ deliveries) is 280 μs for BT.CPP and 5.9 μs for kodama, 48x, close to the per-tick comparison (42x on the mean).
+Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and kodama 1363. kodama advances only one Action per tick, so each switch between Actions lags the others by one tick, which shifts the charging cycle relative to item arrival. Time per delivery (mean tick time × 200,000 ÷ deliveries) is 237 μs for BT.CPP and 5.9 μs for kodama, 41x, close to the per-tick comparison (35x on the mean).
 
 #### Reactive tree with 30 conditions
 
@@ -146,10 +147,9 @@ Leaf nodes are provided under the same names for each library (one node per file
 
 ## Measuring and regenerating charts
 
-Requires `behaviortree_cpp`. CMake fetches bt.cc, BrainTree and beehive at pinned commits. `results/latest.csv` is the per-case median of 50 alternating runs each of `bench_compare` and `py_trees_benchmark.py` under the following conditions.
+Requires `behaviortree_cpp`. CMake fetches bt.cc, BrainTree and beehive at pinned commits. `results/latest.csv` is the per-case median of 10 alternating runs each of `bench_compare` and `py_trees_benchmark.py` under the following conditions.
 
-- Windows: with WSL running, run `(Get-Process vmmemWSL).ProcessorAffinity = [IntPtr]0x554` as administrator to pin the VM to P-cores (LP2/4/6/8/10). `wsl --shutdown` resets it
-- WSL: pin to one vCPU with `taskset -c 2`
+- Pin to one vCPU with `taskset -c 2`
 - No other heavy workloads
 
 ```bash

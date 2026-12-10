@@ -13,15 +13,15 @@ Kodama と他の BT ライブラリの比較ベンチマーク
 | [bt.cc](https://github.com/hit9/bt.cc) | v0.4.5（`2355947`） | コード（[`src/engines/bt_cc/`](src/engines/bt_cc/)） |
 | [BrainTree](https://github.com/arvidsson/BrainTree) | `ff3bc1f` | コード（[`src/engines/brain_tree/`](src/engines/brain_tree/)） |
 | [beehive](https://github.com/cbush/beehive) | `b85c156` | コード（[`src/engines/beehive/`](src/engines/beehive/)） |
-| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0（Python 3.12） | コード（[`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)） |
+| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0（Python 3.13） | コード（[`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)） |
 
 ## 計測環境
 
-OS: Windows 11 Pro 22H2 22621.2215、WSL2 Ubuntu 22.04.3 LTS
-CPU: Intel Core i7-13700H（Pコア6、Eコア8、12コア20スレッド）
-コンパイラ: GCC 15.2（Release）
+OS: Ubuntu 24.04.5 LTS（クラウドの VM）
+CPU: Intel Xeon 2.30GHz（4 vCPU）
+コンパイラ: GCC 13.3（Release）
 
-CPU を固定し 50回実行した中での中央値. ケース毎の四分位範囲は中央値の 17% 程度（配達ロボットの p50 は 3〜6%、bt.cc のみ 25%）. 主に実行中のゆるやかな速度変化（温度によるものと推測）.
+1 vCPU に固定し 10回実行した中での中央値. ケース毎の四分位範囲は中央値の 10% 程度（配達ロボットの p50 は 4〜9%、bt.cc のみ 27%）.
 
 ## 計測ケース
 
@@ -52,7 +52,7 @@ CPU を固定し 50回実行した中での中央値. ケース毎の四分位�
 
 Sequence が最後まで終わるまで（1周）の時間. kodama は 1 tick に Action を1つしか進めないため1周に N tick、他のライブラリは 1 tick.
 
-@@WIDE@@
+N=1024 の1周は kodama 7.0 μs（1 tick あたり約 6.8 ns）. 1 tick に N 個を進める BrainTree（2.2 μs）・beehive（3.8 μs）の方が速い. BT.CPP は 155 μs.
 
 ![wide sequence](results/charts/wide_sequence.svg)
 
@@ -67,7 +67,8 @@ Sequence が最後まで終わるまで（1周）の時間. kodama は 1 tick �
 
 1 tick の時間. 最適化ではなく実行方式（ストランド）の効果を見るため、kodama は最適化を切って計測（最適化ありでは単一子の Sequence が畳まれ、`Sequence<N>` は葉1個になる）. BT.CPP は XML の入れ子を 256 段までしか読めないため、深さは 200 まで.
 
-@@DEPTH@@
+- `Sequence<N>`: kodama は実行中経路の先端から再開するため、深さによらず 4〜5 ns で一定. 他のライブラリは毎 tick 根から Running の子をたどり直すため深さに比例（深さ 200 で BrainTree 762 ns、BT.CPP 19.9 μs）
+- `Check<N>`: 毎 tick 全段の条件を評価するため kodama も深さに比例（1段あたり約 4.3 ns、深さ 200 で 859 ns）. 深さ 200 で BrainTree 3.1 μs、bt.cc 8.1 μs、BT.CPP 63 μs
 
 ![depth sequence](results/charts/depth_sequence.svg)
 ![depth check](results/charts/depth_check.svg)
@@ -82,7 +83,7 @@ Sequence が最後まで終わるまで（1周）の時間. kodama は 1 tick �
 
 1 tick の時間（どのライブラリも 1 tick で Sequence が終わる）. ビルド時の最適化の効果を見るため、kodama は最適化あり・なしの両方を計測. 最適化ありでは隣り合う Script を1つにまとめる（[`docs/optimization_ja.md`](../docs/optimization_ja.md)）. BT.CPP は `Script` ノード. bt.cc・BrainTree・beehive・py_trees にはスクリプトがないため、同じ処理を C++・Python の葉（`Increment`）で記述（スクリプトの解釈がない分、これらに有利）.
 
-@@SCRIPT@@
+N=256 で kodama は最適化あり 695 ns、なし 1.9 μs（2.7倍）. C++ の葉の beehive（886 ns）より速い. BT.CPP は Script 1個につき1回メモリを確保し 101 μs.
 
 ![script sequence](results/charts/script_sequence.svg)
 
@@ -101,7 +102,7 @@ Sequence が最後まで終わるまで（1周）の時間. kodama は 1 tick �
 
 ![delivery](results/charts/delivery.svg)
 
-20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 280 μs、kodama 5.9 μs で 48倍となり、1 tick あたりの比較（平均で 42倍）と同程度.
+20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 237 μs、kodama 5.9 μs で 41倍となり、1 tick あたりの比較（平均で 35倍）と同程度.
 
 #### 条件30個の Reactive なツリー
 
@@ -146,10 +147,9 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 
 ## 計測とグラフの作り直し
 
-`behaviortree_cpp` が必要. bt.cc・BrainTree・beehive は CMake がコミットを固定して取得. `results/latest.csv` は以下の状態で `bench_compare` と `py_trees_benchmark.py` を50回ずつ交互に実行し、ケース毎の中央値を取ったもの.
+`behaviortree_cpp` が必要. bt.cc・BrainTree・beehive は CMake がコミットを固定して取得. `results/latest.csv` は以下の状態で `bench_compare` と `py_trees_benchmark.py` を10回ずつ交互に実行し、ケース毎の中央値を取ったもの.
 
-- Windows 側: WSL 起動中に管理者権限で `(Get-Process vmmemWSL).ProcessorAffinity = [IntPtr]0x554` を実行し、VM を P コア（LP2/4/6/8/10）に固定. `wsl --shutdown` で解除
-- WSL 側: `taskset -c 2` で 1 vCPU に固定
+- `taskset -c 2` で 1 vCPU に固定
 - 他の重い処理は動かさない
 
 ```bash
