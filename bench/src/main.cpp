@@ -80,6 +80,7 @@ int main() {
   for (const char* label : { "Sequence", "Check" })
     for (int size : { 1, 16, 64, 200 }) operations.push_back({ "depth", label, size, Optimization::Off });
   for (int size : { 1, 16, 64, 256 }) operations.push_back({ "script", "Sequence", size, Optimization::Both, true });
+  for (int size : { 1, 16, 64, 200 }) operations.push_back({ "subtree", "Nest", size, Optimization::Both });
 
   for (const Case& benchmark_case : operations) {
     const std::string id = benchmark_case.size ? benchmark_case.label + std::to_string(benchmark_case.size) : benchmark_case.label;

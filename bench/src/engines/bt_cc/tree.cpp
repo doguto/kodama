@@ -12,6 +12,7 @@
 #include "engines/bt_cc/nodes/is_positive.hpp"
 #include "engines/bt_cc/nodes/move_to.hpp"
 #include "engines/bt_cc/nodes/noop.hpp"
+#include "engines/bt_cc/nodes/observe.hpp"
 #include "engines/bt_cc/nodes/restart_after_interruption.hpp"
 #include "engines/bt_cc/nodes/running.hpp"
 #include "engines/bt_cc/nodes/wait_for_item.hpp"
@@ -49,6 +50,16 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
     const std::size_t x = world_.index("x");
     root_.StatefulSequence();
     for (int index = 0; index < size; index++) at(1).Action<Increment>(x);
+  } else if (group == "subtree") {
+    // Subtree を N 段入れ子にし、先端の葉が x を読む. bt.cc の Subtree は引数を取らないので、x は World の添字で渡す
+    bt::Tree level("Level0");
+    level.Action<Observe>(world_.index("x")).End();
+    for (int depth = 1; depth < size; depth++) {
+      bt::Tree outer("Level" + std::to_string(depth));
+      outer.Subtree(std::move(level)).End();
+      level = std::move(outer);
+    }
+    root_.Subtree(std::move(level));
   } else if (group == "delivery") {
     const std::size_t battery = world_.index("battery");
     const std::size_t item_visible = world_.index("item_visible");

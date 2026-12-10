@@ -1,0 +1,819 @@
+<?xml version="1.0"?>
+<!-- SubTree を N 段入れ子にし、各段でキー x を引数で渡す. 先端の葉は x を読みながら Running を返し続ける. NestN は NestN → Level(N-1) → … → Level0 で、SubTree の呼び出しが N 段 -->
+<root BTCPP_format="4" main_tree_to_execute="Nest1">
+  <BehaviorTree ID="Nest1">
+    <SubTree ID="Level0" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Nest16">
+    <SubTree ID="Level15" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Nest64">
+    <SubTree ID="Level63" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Nest200">
+    <SubTree ID="Level199" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level199">
+    <SubTree ID="Level198" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level198">
+    <SubTree ID="Level197" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level197">
+    <SubTree ID="Level196" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level196">
+    <SubTree ID="Level195" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level195">
+    <SubTree ID="Level194" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level194">
+    <SubTree ID="Level193" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level193">
+    <SubTree ID="Level192" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level192">
+    <SubTree ID="Level191" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level191">
+    <SubTree ID="Level190" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level190">
+    <SubTree ID="Level189" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level189">
+    <SubTree ID="Level188" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level188">
+    <SubTree ID="Level187" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level187">
+    <SubTree ID="Level186" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level186">
+    <SubTree ID="Level185" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level185">
+    <SubTree ID="Level184" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level184">
+    <SubTree ID="Level183" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level183">
+    <SubTree ID="Level182" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level182">
+    <SubTree ID="Level181" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level181">
+    <SubTree ID="Level180" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level180">
+    <SubTree ID="Level179" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level179">
+    <SubTree ID="Level178" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level178">
+    <SubTree ID="Level177" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level177">
+    <SubTree ID="Level176" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level176">
+    <SubTree ID="Level175" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level175">
+    <SubTree ID="Level174" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level174">
+    <SubTree ID="Level173" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level173">
+    <SubTree ID="Level172" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level172">
+    <SubTree ID="Level171" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level171">
+    <SubTree ID="Level170" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level170">
+    <SubTree ID="Level169" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level169">
+    <SubTree ID="Level168" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level168">
+    <SubTree ID="Level167" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level167">
+    <SubTree ID="Level166" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level166">
+    <SubTree ID="Level165" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level165">
+    <SubTree ID="Level164" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level164">
+    <SubTree ID="Level163" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level163">
+    <SubTree ID="Level162" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level162">
+    <SubTree ID="Level161" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level161">
+    <SubTree ID="Level160" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level160">
+    <SubTree ID="Level159" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level159">
+    <SubTree ID="Level158" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level158">
+    <SubTree ID="Level157" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level157">
+    <SubTree ID="Level156" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level156">
+    <SubTree ID="Level155" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level155">
+    <SubTree ID="Level154" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level154">
+    <SubTree ID="Level153" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level153">
+    <SubTree ID="Level152" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level152">
+    <SubTree ID="Level151" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level151">
+    <SubTree ID="Level150" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level150">
+    <SubTree ID="Level149" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level149">
+    <SubTree ID="Level148" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level148">
+    <SubTree ID="Level147" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level147">
+    <SubTree ID="Level146" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level146">
+    <SubTree ID="Level145" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level145">
+    <SubTree ID="Level144" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level144">
+    <SubTree ID="Level143" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level143">
+    <SubTree ID="Level142" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level142">
+    <SubTree ID="Level141" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level141">
+    <SubTree ID="Level140" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level140">
+    <SubTree ID="Level139" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level139">
+    <SubTree ID="Level138" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level138">
+    <SubTree ID="Level137" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level137">
+    <SubTree ID="Level136" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level136">
+    <SubTree ID="Level135" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level135">
+    <SubTree ID="Level134" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level134">
+    <SubTree ID="Level133" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level133">
+    <SubTree ID="Level132" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level132">
+    <SubTree ID="Level131" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level131">
+    <SubTree ID="Level130" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level130">
+    <SubTree ID="Level129" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level129">
+    <SubTree ID="Level128" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level128">
+    <SubTree ID="Level127" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level127">
+    <SubTree ID="Level126" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level126">
+    <SubTree ID="Level125" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level125">
+    <SubTree ID="Level124" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level124">
+    <SubTree ID="Level123" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level123">
+    <SubTree ID="Level122" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level122">
+    <SubTree ID="Level121" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level121">
+    <SubTree ID="Level120" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level120">
+    <SubTree ID="Level119" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level119">
+    <SubTree ID="Level118" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level118">
+    <SubTree ID="Level117" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level117">
+    <SubTree ID="Level116" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level116">
+    <SubTree ID="Level115" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level115">
+    <SubTree ID="Level114" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level114">
+    <SubTree ID="Level113" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level113">
+    <SubTree ID="Level112" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level112">
+    <SubTree ID="Level111" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level111">
+    <SubTree ID="Level110" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level110">
+    <SubTree ID="Level109" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level109">
+    <SubTree ID="Level108" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level108">
+    <SubTree ID="Level107" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level107">
+    <SubTree ID="Level106" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level106">
+    <SubTree ID="Level105" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level105">
+    <SubTree ID="Level104" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level104">
+    <SubTree ID="Level103" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level103">
+    <SubTree ID="Level102" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level102">
+    <SubTree ID="Level101" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level101">
+    <SubTree ID="Level100" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level100">
+    <SubTree ID="Level99" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level99">
+    <SubTree ID="Level98" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level98">
+    <SubTree ID="Level97" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level97">
+    <SubTree ID="Level96" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level96">
+    <SubTree ID="Level95" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level95">
+    <SubTree ID="Level94" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level94">
+    <SubTree ID="Level93" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level93">
+    <SubTree ID="Level92" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level92">
+    <SubTree ID="Level91" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level91">
+    <SubTree ID="Level90" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level90">
+    <SubTree ID="Level89" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level89">
+    <SubTree ID="Level88" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level88">
+    <SubTree ID="Level87" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level87">
+    <SubTree ID="Level86" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level86">
+    <SubTree ID="Level85" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level85">
+    <SubTree ID="Level84" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level84">
+    <SubTree ID="Level83" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level83">
+    <SubTree ID="Level82" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level82">
+    <SubTree ID="Level81" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level81">
+    <SubTree ID="Level80" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level80">
+    <SubTree ID="Level79" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level79">
+    <SubTree ID="Level78" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level78">
+    <SubTree ID="Level77" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level77">
+    <SubTree ID="Level76" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level76">
+    <SubTree ID="Level75" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level75">
+    <SubTree ID="Level74" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level74">
+    <SubTree ID="Level73" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level73">
+    <SubTree ID="Level72" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level72">
+    <SubTree ID="Level71" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level71">
+    <SubTree ID="Level70" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level70">
+    <SubTree ID="Level69" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level69">
+    <SubTree ID="Level68" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level68">
+    <SubTree ID="Level67" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level67">
+    <SubTree ID="Level66" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level66">
+    <SubTree ID="Level65" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level65">
+    <SubTree ID="Level64" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level64">
+    <SubTree ID="Level63" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level63">
+    <SubTree ID="Level62" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level62">
+    <SubTree ID="Level61" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level61">
+    <SubTree ID="Level60" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level60">
+    <SubTree ID="Level59" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level59">
+    <SubTree ID="Level58" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level58">
+    <SubTree ID="Level57" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level57">
+    <SubTree ID="Level56" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level56">
+    <SubTree ID="Level55" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level55">
+    <SubTree ID="Level54" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level54">
+    <SubTree ID="Level53" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level53">
+    <SubTree ID="Level52" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level52">
+    <SubTree ID="Level51" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level51">
+    <SubTree ID="Level50" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level50">
+    <SubTree ID="Level49" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level49">
+    <SubTree ID="Level48" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level48">
+    <SubTree ID="Level47" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level47">
+    <SubTree ID="Level46" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level46">
+    <SubTree ID="Level45" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level45">
+    <SubTree ID="Level44" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level44">
+    <SubTree ID="Level43" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level43">
+    <SubTree ID="Level42" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level42">
+    <SubTree ID="Level41" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level41">
+    <SubTree ID="Level40" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level40">
+    <SubTree ID="Level39" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level39">
+    <SubTree ID="Level38" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level38">
+    <SubTree ID="Level37" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level37">
+    <SubTree ID="Level36" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level36">
+    <SubTree ID="Level35" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level35">
+    <SubTree ID="Level34" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level34">
+    <SubTree ID="Level33" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level33">
+    <SubTree ID="Level32" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level32">
+    <SubTree ID="Level31" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level31">
+    <SubTree ID="Level30" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level30">
+    <SubTree ID="Level29" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level29">
+    <SubTree ID="Level28" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level28">
+    <SubTree ID="Level27" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level27">
+    <SubTree ID="Level26" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level26">
+    <SubTree ID="Level25" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level25">
+    <SubTree ID="Level24" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level24">
+    <SubTree ID="Level23" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level23">
+    <SubTree ID="Level22" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level22">
+    <SubTree ID="Level21" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level21">
+    <SubTree ID="Level20" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level20">
+    <SubTree ID="Level19" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level19">
+    <SubTree ID="Level18" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level18">
+    <SubTree ID="Level17" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level17">
+    <SubTree ID="Level16" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level16">
+    <SubTree ID="Level15" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level15">
+    <SubTree ID="Level14" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level14">
+    <SubTree ID="Level13" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level13">
+    <SubTree ID="Level12" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level12">
+    <SubTree ID="Level11" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level11">
+    <SubTree ID="Level10" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level10">
+    <SubTree ID="Level9" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level9">
+    <SubTree ID="Level8" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level8">
+    <SubTree ID="Level7" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level7">
+    <SubTree ID="Level6" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level6">
+    <SubTree ID="Level5" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level5">
+    <SubTree ID="Level4" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level4">
+    <SubTree ID="Level3" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level3">
+    <SubTree ID="Level2" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level2">
+    <SubTree ID="Level1" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level1">
+    <SubTree ID="Level0" x="{x}"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Level0">
+    <Observe value="{x}"/>
+  </BehaviorTree>
+</root>

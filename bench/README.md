@@ -87,6 +87,20 @@ At N=256, kodama takes 695 ns with optimization and 1.9 μs without (2.7x). It i
 
 ![script sequence](results/charts/script_sequence.svg)
 
+#### SubTree
+
+`operations/subtree.xml`
+
+| id | Content |
+| --- | --- |
+| `Nest<N>` | SubTrees nested N levels, passing key `x` as an argument at each level. The leaf at the tip (`Observe`) reads `x` and keeps returning Running |
+
+Time per tick. kodama is measured with optimization on and off. kodama expands SubTrees at build time and resolves keys to slots (regardless of optimization). BT.CPP keeps a node and a blackboard per SubTree and connects arguments to the parent blackboard by remapping. Trees in bt.cc (`Subtree`) and beehive (`tree()`) take no arguments, so `x` is passed directly in code. BrainTree and py_trees have no SubTree mechanism and are excluded.
+
+@@SUBTREE@@
+
+![subtree nest](results/charts/subtree_nest.svg)
+
 ### Scenarios
 
 #### Delivery robot
@@ -142,6 +156,7 @@ Leaf nodes are provided under the same names for each library (one node per file
 | `MoveTo` | Reads `goal` on entry; Success on the `ticks`-th tick, Running until then |
 | `WaitForItem` | Success if input `visible` > 0, Running until then |
 | `Grasp` | Failure every other time. On success, writes 1 to output `holding` |
+| `Observe` | Reads input `value` every tick and keeps returning Running |
 | `Increment` | Adds 1 to `x` and succeeds (the Script `x += 1` of kodama and BT.CPP; only in libraries without scripting) |
 | `Charge` | Running until input `battery` reaches `target`, writing 1 to output `charging`. 0 on finish and on halt |
 

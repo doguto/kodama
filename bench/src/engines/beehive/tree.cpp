@@ -72,6 +72,16 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
       });
     sequence.end();
     resume(builder.build());
+  } else if (group == "subtree") {
+    // tree() で別のツリーを N 段埋め込み、先端の葉が x を読む. beehive のツリーは引数を取らないので、x は World の添字で渡す
+    auto tree = Builder<World>{}
+                    .leaf([x = world_.index("x")](World& world) {
+                      global_sink += world[x];
+                      return Status::RUNNING;
+                    })
+                    .build();
+    for (int depth = 0; depth < size; depth++) tree = Builder<World>{}.tree(tree).build();
+    resume(std::move(tree));
   } else if (group == "robot") {
     auto conditions = [&](const std::string& prefix, int count) {
       Builder<World> builder;

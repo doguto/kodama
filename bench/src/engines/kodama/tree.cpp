@@ -18,6 +18,7 @@
 #include "engines/kodama/nodes/is_positive.hpp"
 #include "engines/kodama/nodes/move_to.hpp"
 #include "engines/kodama/nodes/noop.hpp"
+#include "engines/kodama/nodes/observe.hpp"
 #include "engines/kodama/nodes/running.hpp"
 #include "engines/kodama/nodes/wait_for_item.hpp"
 
@@ -30,6 +31,7 @@ kodama::TreeBuilder make_builder(bool optimize) {
 
   builder.register_node<Noop>("Noop");
   builder.register_node<Running>("Running");
+  builder.register_node<Observe>("Observe");
   builder.register_node<Counter>("Counter");
   builder.register_condition<IsPositive>("IsPositive");
   builder.register_condition<IsBatteryLow>("IsBatteryLow");

@@ -87,6 +87,20 @@ N=256 で kodama は最適化あり 695 ns、なし 1.9 μs（2.7倍）. C++ の
 
 ![script sequence](results/charts/script_sequence.svg)
 
+#### SubTree
+
+`operations/subtree.xml`
+
+| id | 内容 |
+| --- | --- |
+| `Nest<N>` | SubTree を N 段入れ子にし、各段でキー `x` を引数で渡す. 先端の葉（`Observe`）は `x` を読みながら Running を返し続ける |
+
+1 tick の時間. kodama は最適化あり・なしの両方を計測. kodama は SubTree を構築時に展開し、キーもスロットに解決する（最適化の有無によらない）. BT.CPP は SubTree ごとにノードとブラックボードを持ち、引数はリマップで親のブラックボードにつなぐ. bt.cc（`Subtree`）・beehive（`tree()`）のツリーは引数を取らないため、`x` はコードで直接渡す. BrainTree・py_trees には SubTree の仕組みがないため対象外.
+
+@@SUBTREE@@
+
+![subtree nest](results/charts/subtree_nest.svg)
+
 ### シナリオ系
 
 #### 配達ロボット
@@ -142,6 +156,7 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 | `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまで Running |
 | `WaitForItem` | 入力 `visible` > 0 で Success、それまで Running |
 | `Grasp` | 1回おきに Failure. 成功時は出力 `holding` に 1 |
+| `Observe` | 入力 `value` を毎 tick 読み、Running を返し続ける |
 | `Increment` | `x` に 1 を足して Success（kodama・BT.CPP の Script `x += 1` に当たる. スクリプトのないライブラリのみ） |
 | `Charge` | 入力 `battery` が `target` に達するまで Running、出力 `charging` に 1. 終了時と halt で 0 |
 

@@ -54,6 +54,7 @@ foreach(tree_file
     trees/kodama/operations/wide.xml
     trees/kodama/operations/depth.xml
     trees/kodama/operations/script.xml
+    trees/kodama/operations/subtree.xml
     trees/kodama/scenarios/delivery.xml
     trees/kodama/scenarios/robot.xml)
   kodama_check_trees(bench_compare FILES ${tree_file})

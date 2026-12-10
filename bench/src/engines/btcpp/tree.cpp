@@ -9,6 +9,7 @@
 #include "engines/btcpp/nodes/is_positive.hpp"
 #include "engines/btcpp/nodes/move_to.hpp"
 #include "engines/btcpp/nodes/noop.hpp"
+#include "engines/btcpp/nodes/observe.hpp"
 #include "engines/btcpp/nodes/running.hpp"
 #include "engines/btcpp/nodes/wait_for_item.hpp"
 
@@ -17,6 +18,7 @@ namespace btcpp_engine {
 Tree::Tree(const std::string& file, const std::string& id, const Variables& variables) {
   factory_.registerNodeType<Noop>("Noop");
   factory_.registerNodeType<Running>("Running");
+  factory_.registerNodeType<Observe>("Observe");
   factory_.registerNodeType<Counter>("Counter");
   factory_.registerNodeType<IsPositive>("IsPositive");
   factory_.registerNodeType<IsBatteryLow>("IsBatteryLow");

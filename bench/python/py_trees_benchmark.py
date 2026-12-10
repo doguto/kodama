@@ -319,6 +319,7 @@ def main() -> None:
     operations += [("wide", "Sequence", size, True) for size in (1, 16, 256, 1024)]
     operations += [("depth", label, size, False) for label in ("Sequence", "Check") for size in (1, 16, 64, 200)]
     operations += [("script", "Sequence", size, True) for size in (1, 16, 64, 256)]
+    # py_trees には引数を渡す SubTree の仕組みがないので subtree は対象外
 
     for group, label, size, until_completion in operations:
         tree_id = f"{label}{size}" if size else label

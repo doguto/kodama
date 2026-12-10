@@ -30,6 +30,10 @@ SCALING_TITLES = {
         "Depth N, a condition checked every tick at each level, leaf keeps Running",
         "1 tick, per depth. While in kodama (without optimization), reactive Sequences elsewhere",
     ),
+    ("subtree", "Nest"): (
+        "SubTree nested N levels, passing a key at each level; the leaf reads it and keeps Running",
+        "1 tick in steady state, per N. kodama expands SubTrees at build time, with or without optimization",
+    ),
     ("script", "Sequence"): (
         "Sequence of N Scripts (x += 1)",
         "1 tick, per N. Libraries without scripting run a C++ / Python action instead",
