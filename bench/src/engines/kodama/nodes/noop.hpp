@@ -7,10 +7,11 @@ using namespace kodama;
 
 namespace kodama_engine {
 
-struct Noop : Action {
-  Status on_tick() override {
+// BT.CPP の SyncActionNode に当たる. すぐ終わるので、1 tick の中で続けて実行される
+struct Noop : SyncAction {
+  NodeResult tick() override {
     global_sink = global_sink + 1;
-    return Status::Success;
+    return done(Status::Success);
   }
 };
 
