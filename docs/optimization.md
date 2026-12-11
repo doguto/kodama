@@ -20,7 +20,7 @@ May change:
 
 - The number of nodes and their indices (`Tree::size()`, `Tree::running_path()`)
 - Unreachable leaves are not created
-- The number of ticks until completion (only decreases), because `AlwaysSuccess` / `AlwaysFailure` become constants and no longer count as Actions
+- The number of ticks until completion (only decreases), because a `Parallel` with one child is removed and no longer counts as an Action
 - The number of Condition calls, because expressions are folded assuming no side effects (`IsBatteryLow(...) && false` → `false`)
 
 ## Main rewrites

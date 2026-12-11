@@ -1,12 +1,12 @@
 #pragma once
 #include "kodama/core/status.hpp"
-#include "kodama/runtime/action.hpp"
+#include "kodama/runtime/sync_action.hpp"
 
 namespace kodama::builtin {
 
-class AlwaysSuccessAction final : public Action {
+class AlwaysSuccessAction final : public SyncAction {
  public:
-  Status on_tick() override { return Status::Success; }
+  NodeResult tick() override { return done(Status::Success); }
 };
 
 }  // namespace kodama::builtin

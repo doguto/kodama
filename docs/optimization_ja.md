@@ -20,7 +20,7 @@
 
 - ノードの数と添字（`Tree::size()`・`Tree::running_path()`）
 - 到達しない葉は生成しない
-- 終了までの tick 数（減る方向のみ）. `AlwaysSuccess`・`AlwaysFailure` は定数になり、Action に数えなくなるため
+- 終了までの tick 数（減る方向のみ）. 子が1つの `Parallel` は外れ、Action に数えなくなるため
 - Condition の呼び出し回数. 式に副作用がない前提で畳むため（`IsBatteryLow(...) && false` → `false`）
 
 ## 主な書き換え
