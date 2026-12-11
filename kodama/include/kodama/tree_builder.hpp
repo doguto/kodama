@@ -15,6 +15,7 @@
 #include "kodama/component/condition.hpp"
 #include "kodama/runtime/control.hpp"
 #include "kodama/runtime/decorator.hpp"
+#include "kodama/runtime/sync_action.hpp"
 #include "kodama/tree.hpp"
 
 namespace kodama {
@@ -58,8 +59,9 @@ class TreeBuilder {
   template <typename T, typename... Arguments>
   void register_node(const std::string& id, Arguments&&... arguments) {
     static_assert(
-      std::is_base_of_v<Action, T> || std::is_base_of_v<Decorator, T> || std::is_base_of_v<Control, T>,
-      "T must derive from kodama::Action, kodama::Decorator or kodama::Control (conditions use register_condition)"
+      std::is_base_of_v<Action, T> || std::is_base_of_v<SyncAction, T> || std::is_base_of_v<Decorator, T> ||
+        std::is_base_of_v<Control, T>,
+      "T must derive from kodama::Action, kodama::SyncAction, kodama::Decorator or kodama::Control (conditions use register_condition)"
     );
     static_assert(std::is_constructible_v<T, const std::decay_t<Arguments>&...>, "T must be constructible from the given arguments");
     add(

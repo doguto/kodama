@@ -84,10 +84,17 @@ struct Approach : Action {
   void on_halt() override { /* stop */ }
 };
 
+// A leaf that finishes at once. It never returns Running, so it runs in the same tick as the leaves around it
+struct SetGoal : SyncAction {
+  Out<double> goal{this, "goal"};
+  NodeResult tick() override { goal.set(1.0); return done(Status::Success); }
+};
+
 int main() {
   TreeBuilder builder;
   builder.register_condition<IsTargetVisible>("IsTargetVisible");
   builder.register_node<Approach>("Approach");
+  builder.register_node<SetGoal>("SetGoal");
 
   // Checking the definition, creating leaves and resolving ports all happen here
   auto blackboard = std::make_shared<Blackboard>();

@@ -100,14 +100,17 @@ flowchart LR
 - 実行時は型が確定済みのため、Blackboard の値はキャストなしでポインタ経由で参照
 - SubTree は構築時に展開. 実行系は SubTree に非依存
 
-## 葉: Action と Condition
+## 葉: Action・SyncAction・Condition
 
-| | `Action` | `Condition` |
-| --- | --- | --- |
-| 記述場所 | XML の要素 | `If`・`While` などの式の中 |
-| フック | `on_start`・`on_tick`・`on_halt` | `bool evaluate()` |
-| Running | 返せる | 返さない |
-| strand | 積む | 積まない |
+| | `Action` | `SyncAction` | `Condition` |
+| --- | --- | --- | --- |
+| 記述場所 | XML の要素 | XML の要素 | `If`・`While` などの式の中 |
+| フック | `on_start`・`on_tick`・`on_halt` | `NodeResult tick()`（`done()` で終わる） | `bool evaluate()` |
+| Running | 返せる | 返さない | 返さない |
+| strand | 積む | 積んですぐ外す | 積まない |
+| 1 tick に1つの制限 | 対象 | 対象外 | 対象外 |
+
+`SyncAction` は Decorator・Control と同じく `tick()` を書き、`done(Status::Success)` か `done(Status::Failure)` で終わる. センサ値の読み込みや目標の計算など、Running にならず止める必要もない処理に使う.
 
 条件を木のノードではなく式の中の呼び出しにすることで、毎 tick の条件確認がノードの出入りなしの関数呼び出しの列になる. Optimizer は式に副作用がない前提で畳み込むため、Condition に副作用を持たせないこと.
 
@@ -132,7 +135,7 @@ flowchart LR
 
 ### 1 tick に Action は1つ
 
-1本の strand で `tick()` する Action は 1 tick に1つまで. 1 tick を制御周期1回分として扱い、tick 毎の仕事量を揃えるため. 2つめの Action は積むだけで、次の tick に開始. `Script` と最適化でできた定数は数えない.
+1本の strand で `tick()` する Action は 1 tick に1つまで. 1 tick を制御周期1回分として扱い、tick 毎の仕事量を揃えるため. 2つめの Action は積むだけで、次の tick に開始. すぐ終わる `SyncAction`・`Script`・最適化でできた定数は数えず、同じ tick の中で続けて実行.
 
 ### 時刻
 

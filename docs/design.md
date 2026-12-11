@@ -100,14 +100,17 @@ Each tree is closed over its own keys, and the types of all keys are fixed witho
 - At runtime types are already fixed, so blackboard values are read through pointers without casts
 - SubTrees are expanded at build time. The executor knows nothing about SubTrees
 
-## Leaves: Action and Condition
+## Leaves: Action, SyncAction and Condition
 
-| | `Action` | `Condition` |
-| --- | --- | --- |
-| Written as | an XML element | a call inside `If` / `While` expressions |
-| Hooks | `on_start`, `on_tick`, `on_halt` | `bool evaluate()` |
-| Running | can return | never returns |
-| Strand | pushed | not pushed |
+| | `Action` | `SyncAction` | `Condition` |
+| --- | --- | --- | --- |
+| Written as | an XML element | an XML element | a call inside `If` / `While` expressions |
+| Hooks | `on_start`, `on_tick`, `on_halt` | `NodeResult tick()` (finishes with `done()`) | `bool evaluate()` |
+| Running | can return | never returns | never returns |
+| Strand | pushed | pushed and popped at once | not pushed |
+| One per tick | counted | not counted | not counted |
+
+Like a Decorator or Control, a `SyncAction` writes `tick()` and finishes with `done(Status::Success)` or `done(Status::Failure)`. Use it for work that never runs over ticks and never needs stopping, such as reading a sensor value or computing a goal.
 
 Because conditions are calls inside expressions rather than tree nodes, checking conditions every tick is a sequence of function calls without entering or leaving nodes. The optimizer folds expressions assuming they have no side effects, so a Condition must not have side effects.
 
@@ -132,7 +135,7 @@ Running nodes are kept on a **strand** (a stack with the root at the bottom), an
 
 ### One Action per tick
 
-A strand ticks at most one Action per tick. A tick is treated as one control period, which keeps the work per tick even. A second Action is only pushed and starts on the next tick. `Script` and constants produced by the optimizer do not count.
+A strand ticks at most one Action per tick. A tick is treated as one control period, which keeps the work per tick even. A second Action is only pushed and starts on the next tick. A `SyncAction`, `Script` and constants produced by the optimizer finish at once, do not count, and run in the same tick.
 
 ### Time
 

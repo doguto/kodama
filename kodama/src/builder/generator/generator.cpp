@@ -148,8 +148,9 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     switch (node.kind) {
       case Kind::Action: {
         auto& action = static_cast<const ir::Action&>(source);
+        // Action か SyncAction
         auto object = make(action.type, action.ports, where(source));
-        created.reset(static_cast<Action*>(object.release()));
+        created.reset(static_cast<Node*>(object.release()));
         break;
       }
 
