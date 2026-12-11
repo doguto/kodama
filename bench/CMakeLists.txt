@@ -56,6 +56,11 @@ foreach(tree_file
     trees/kodama/operations/script.xml
     trees/kodama/operations/subtree.xml
     trees/kodama/scenarios/delivery.xml
-    trees/kodama/scenarios/robot.xml)
+    trees/kodama/scenarios/robot.xml
+    trees/kodama/contests/shooter.xml
+    trees/kodama/contests/relay.xml
+    trees/kodama/contests/treasure.xml
+    trees/kodama/contests/factory.xml
+    trees/kodama/contests/team.xml)
   kodama_check_trees(bench_compare FILES ${tree_file})
 endforeach()

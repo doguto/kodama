@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+#include "common/contest.hpp"
+
 namespace brain_tree_engine {
 
 // XML を読めないので、trees/ の各ケースと同じ動きのツリーをコードで組み立てる
@@ -22,6 +24,8 @@ class Tree {
   int64_t get(const std::string& key) { return blackboard_->getInt(key); }
 
  private:
+  BrainTree::Node::Ptr build_contest(const ::contest::Spec& spec);
+
   BrainTree::Blackboard::Ptr blackboard_ = std::make_shared<BrainTree::Blackboard>();
   BrainTree::BehaviorTree tree_;
   uint64_t tick_ = 0;

@@ -1,0 +1,485 @@
+<?xml version="1.0"?>
+<!-- ⑤ 総合チーム戦（特大）. 自動フェーズ（最初の 15 秒）・回収フェーズ（64 ゾーン、各ゾーンは SubTree）・終盤の駐車. 一時停止と 30 項目の故障（fault*）を毎 tick 見張り、電池が減ったら充電する. bench/contests/generate.py で生成 -->
+<Kodama>
+  <Tree id="Team">
+    <Variable name="pause" type="int" initial_value="0"/>
+    <Variable name="clock" type="int" initial_value="0"/>
+    <Variable name="battery" type="int" initial_value="100"/>
+    <Variable name="opponent" type="int" initial_value="0"/>
+    <Variable name="carry" type="int" initial_value="0"/>
+    <Variable name="zone" type="int" initial_value="0"/>
+    <Variable name="path" type="int" initial_value="0"/>
+    <Variable name="seen" type="int" initial_value="0"/>
+    <Variable name="parked" type="int" initial_value="0"/>
+    <Variable name="auto" type="int" initial_value="0"/>
+    <Variable name="trips" type="int" initial_value="0"/>
+    <Variable name="score" type="int" initial_value="0"/>
+    <Variable name="fault0" type="int" initial_value="0"/>
+    <Variable name="fault1" type="int" initial_value="0"/>
+    <Variable name="fault2" type="int" initial_value="0"/>
+    <Variable name="fault3" type="int" initial_value="0"/>
+    <Variable name="fault4" type="int" initial_value="0"/>
+    <Variable name="fault5" type="int" initial_value="0"/>
+    <Variable name="fault6" type="int" initial_value="0"/>
+    <Variable name="fault7" type="int" initial_value="0"/>
+    <Variable name="fault8" type="int" initial_value="0"/>
+    <Variable name="fault9" type="int" initial_value="0"/>
+    <Variable name="fault10" type="int" initial_value="0"/>
+    <Variable name="fault11" type="int" initial_value="0"/>
+    <Variable name="fault12" type="int" initial_value="0"/>
+    <Variable name="fault13" type="int" initial_value="0"/>
+    <Variable name="fault14" type="int" initial_value="0"/>
+    <Variable name="fault15" type="int" initial_value="0"/>
+    <Variable name="fault16" type="int" initial_value="0"/>
+    <Variable name="fault17" type="int" initial_value="0"/>
+    <Variable name="fault18" type="int" initial_value="0"/>
+    <Variable name="fault19" type="int" initial_value="0"/>
+    <Variable name="fault20" type="int" initial_value="0"/>
+    <Variable name="fault21" type="int" initial_value="0"/>
+    <Variable name="fault22" type="int" initial_value="0"/>
+    <Variable name="fault23" type="int" initial_value="0"/>
+    <Variable name="fault24" type="int" initial_value="0"/>
+    <Variable name="fault25" type="int" initial_value="0"/>
+    <Variable name="fault26" type="int" initial_value="0"/>
+    <Variable name="fault27" type="int" initial_value="0"/>
+    <Variable name="fault28" type="int" initial_value="0"/>
+    <Variable name="fault29" type="int" initial_value="0"/>
+    <Variable name="ball0" type="int" initial_value="0"/>
+    <Variable name="dist0" type="int" initial_value="4"/>
+    <Variable name="ball1" type="int" initial_value="0"/>
+    <Variable name="dist1" type="int" initial_value="5"/>
+    <Variable name="ball2" type="int" initial_value="0"/>
+    <Variable name="dist2" type="int" initial_value="6"/>
+    <Variable name="ball3" type="int" initial_value="0"/>
+    <Variable name="dist3" type="int" initial_value="7"/>
+    <Variable name="ball4" type="int" initial_value="0"/>
+    <Variable name="dist4" type="int" initial_value="8"/>
+    <Variable name="ball5" type="int" initial_value="0"/>
+    <Variable name="dist5" type="int" initial_value="9"/>
+    <Variable name="ball6" type="int" initial_value="0"/>
+    <Variable name="dist6" type="int" initial_value="10"/>
+    <Variable name="ball7" type="int" initial_value="0"/>
+    <Variable name="dist7" type="int" initial_value="4"/>
+    <Variable name="ball8" type="int" initial_value="0"/>
+    <Variable name="dist8" type="int" initial_value="5"/>
+    <Variable name="ball9" type="int" initial_value="0"/>
+    <Variable name="dist9" type="int" initial_value="6"/>
+    <Variable name="ball10" type="int" initial_value="0"/>
+    <Variable name="dist10" type="int" initial_value="7"/>
+    <Variable name="ball11" type="int" initial_value="0"/>
+    <Variable name="dist11" type="int" initial_value="8"/>
+    <Variable name="ball12" type="int" initial_value="0"/>
+    <Variable name="dist12" type="int" initial_value="9"/>
+    <Variable name="ball13" type="int" initial_value="0"/>
+    <Variable name="dist13" type="int" initial_value="10"/>
+    <Variable name="ball14" type="int" initial_value="0"/>
+    <Variable name="dist14" type="int" initial_value="4"/>
+    <Variable name="ball15" type="int" initial_value="0"/>
+    <Variable name="dist15" type="int" initial_value="5"/>
+    <Variable name="ball16" type="int" initial_value="0"/>
+    <Variable name="dist16" type="int" initial_value="6"/>
+    <Variable name="ball17" type="int" initial_value="0"/>
+    <Variable name="dist17" type="int" initial_value="7"/>
+    <Variable name="ball18" type="int" initial_value="0"/>
+    <Variable name="dist18" type="int" initial_value="8"/>
+    <Variable name="ball19" type="int" initial_value="0"/>
+    <Variable name="dist19" type="int" initial_value="9"/>
+    <Variable name="ball20" type="int" initial_value="0"/>
+    <Variable name="dist20" type="int" initial_value="10"/>
+    <Variable name="ball21" type="int" initial_value="0"/>
+    <Variable name="dist21" type="int" initial_value="4"/>
+    <Variable name="ball22" type="int" initial_value="0"/>
+    <Variable name="dist22" type="int" initial_value="5"/>
+    <Variable name="ball23" type="int" initial_value="0"/>
+    <Variable name="dist23" type="int" initial_value="6"/>
+    <Variable name="ball24" type="int" initial_value="0"/>
+    <Variable name="dist24" type="int" initial_value="7"/>
+    <Variable name="ball25" type="int" initial_value="0"/>
+    <Variable name="dist25" type="int" initial_value="8"/>
+    <Variable name="ball26" type="int" initial_value="0"/>
+    <Variable name="dist26" type="int" initial_value="9"/>
+    <Variable name="ball27" type="int" initial_value="0"/>
+    <Variable name="dist27" type="int" initial_value="10"/>
+    <Variable name="ball28" type="int" initial_value="0"/>
+    <Variable name="dist28" type="int" initial_value="4"/>
+    <Variable name="ball29" type="int" initial_value="0"/>
+    <Variable name="dist29" type="int" initial_value="5"/>
+    <Variable name="ball30" type="int" initial_value="0"/>
+    <Variable name="dist30" type="int" initial_value="6"/>
+    <Variable name="ball31" type="int" initial_value="0"/>
+    <Variable name="dist31" type="int" initial_value="7"/>
+    <Variable name="ball32" type="int" initial_value="0"/>
+    <Variable name="dist32" type="int" initial_value="8"/>
+    <Variable name="ball33" type="int" initial_value="0"/>
+    <Variable name="dist33" type="int" initial_value="9"/>
+    <Variable name="ball34" type="int" initial_value="0"/>
+    <Variable name="dist34" type="int" initial_value="10"/>
+    <Variable name="ball35" type="int" initial_value="0"/>
+    <Variable name="dist35" type="int" initial_value="4"/>
+    <Variable name="ball36" type="int" initial_value="0"/>
+    <Variable name="dist36" type="int" initial_value="5"/>
+    <Variable name="ball37" type="int" initial_value="0"/>
+    <Variable name="dist37" type="int" initial_value="6"/>
+    <Variable name="ball38" type="int" initial_value="0"/>
+    <Variable name="dist38" type="int" initial_value="7"/>
+    <Variable name="ball39" type="int" initial_value="0"/>
+    <Variable name="dist39" type="int" initial_value="8"/>
+    <Variable name="ball40" type="int" initial_value="0"/>
+    <Variable name="dist40" type="int" initial_value="9"/>
+    <Variable name="ball41" type="int" initial_value="0"/>
+    <Variable name="dist41" type="int" initial_value="10"/>
+    <Variable name="ball42" type="int" initial_value="0"/>
+    <Variable name="dist42" type="int" initial_value="4"/>
+    <Variable name="ball43" type="int" initial_value="0"/>
+    <Variable name="dist43" type="int" initial_value="5"/>
+    <Variable name="ball44" type="int" initial_value="0"/>
+    <Variable name="dist44" type="int" initial_value="6"/>
+    <Variable name="ball45" type="int" initial_value="0"/>
+    <Variable name="dist45" type="int" initial_value="7"/>
+    <Variable name="ball46" type="int" initial_value="0"/>
+    <Variable name="dist46" type="int" initial_value="8"/>
+    <Variable name="ball47" type="int" initial_value="0"/>
+    <Variable name="dist47" type="int" initial_value="9"/>
+    <Variable name="ball48" type="int" initial_value="0"/>
+    <Variable name="dist48" type="int" initial_value="10"/>
+    <Variable name="ball49" type="int" initial_value="0"/>
+    <Variable name="dist49" type="int" initial_value="4"/>
+    <Variable name="ball50" type="int" initial_value="0"/>
+    <Variable name="dist50" type="int" initial_value="5"/>
+    <Variable name="ball51" type="int" initial_value="0"/>
+    <Variable name="dist51" type="int" initial_value="6"/>
+    <Variable name="ball52" type="int" initial_value="0"/>
+    <Variable name="dist52" type="int" initial_value="7"/>
+    <Variable name="ball53" type="int" initial_value="0"/>
+    <Variable name="dist53" type="int" initial_value="8"/>
+    <Variable name="ball54" type="int" initial_value="0"/>
+    <Variable name="dist54" type="int" initial_value="9"/>
+    <Variable name="ball55" type="int" initial_value="0"/>
+    <Variable name="dist55" type="int" initial_value="10"/>
+    <Variable name="ball56" type="int" initial_value="0"/>
+    <Variable name="dist56" type="int" initial_value="4"/>
+    <Variable name="ball57" type="int" initial_value="0"/>
+    <Variable name="dist57" type="int" initial_value="5"/>
+    <Variable name="ball58" type="int" initial_value="0"/>
+    <Variable name="dist58" type="int" initial_value="6"/>
+    <Variable name="ball59" type="int" initial_value="0"/>
+    <Variable name="dist59" type="int" initial_value="7"/>
+    <Variable name="ball60" type="int" initial_value="0"/>
+    <Variable name="dist60" type="int" initial_value="8"/>
+    <Variable name="ball61" type="int" initial_value="0"/>
+    <Variable name="dist61" type="int" initial_value="9"/>
+    <Variable name="ball62" type="int" initial_value="0"/>
+    <Variable name="dist62" type="int" initial_value="10"/>
+    <Variable name="ball63" type="int" initial_value="0"/>
+    <Variable name="dist63" type="int" initial_value="4"/>
+
+    <While if="pause == 0 &amp;&amp; fault0 == 0 &amp;&amp; fault1 == 0 &amp;&amp; fault2 == 0 &amp;&amp; fault3 == 0 &amp;&amp; fault4 == 0 &amp;&amp; fault5 == 0 &amp;&amp; fault6 == 0 &amp;&amp; fault7 == 0 &amp;&amp; fault8 == 0 &amp;&amp; fault9 == 0 &amp;&amp; fault10 == 0 &amp;&amp; fault11 == 0 &amp;&amp; fault12 == 0 &amp;&amp; fault13 == 0 &amp;&amp; fault14 == 0 &amp;&amp; fault15 == 0 &amp;&amp; fault16 == 0 &amp;&amp; fault17 == 0 &amp;&amp; fault18 == 0 &amp;&amp; fault19 == 0 &amp;&amp; fault20 == 0 &amp;&amp; fault21 == 0 &amp;&amp; fault22 == 0 &amp;&amp; fault23 == 0 &amp;&amp; fault24 == 0 &amp;&amp; fault25 == 0 &amp;&amp; fault26 == 0 &amp;&amp; fault27 == 0 &amp;&amp; fault28 == 0 &amp;&amp; fault29 == 0" loop_count="1">
+      <Fallback>
+        <If if="clock &gt;= 1650" else="Failure">
+          <Fallback>
+            <If if="parked == 1" else="Failure">
+              <Work ticks="10" hold="0"/>
+            </If>
+            <Sequence>
+              <Work ticks="20" hold="0"/>
+              <Script code="parked = 1; score += 5"/>
+            </Sequence>
+          </Fallback>
+        </If>
+        <If if="clock &lt; 150" else="Failure">
+          <Sequence>
+            <Compute out="{path}" a="0" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="1" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="2" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="3" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="4" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="5" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="6" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="7" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="8" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="9" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="10" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="11" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="12" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="13" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="14" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+            <Compute out="{path}" a="15" b="5" mod="16"/>
+            <Work ticks="4" hold="0"/>
+            <Script code="auto += 1"/>
+          </Sequence>
+        </If>
+        <While if="battery &gt;= 30" loop_count="1">
+          <Sequence>
+            <Compute out="{zone}" a="{clock}" b="{carry}" mod="64"/>
+            <Fallback>
+              <If if="zone == 0" else="Failure">
+                <SubTree id="Zone" ball="{ball0}" dist="{dist0}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 1" else="Failure">
+                <SubTree id="Zone" ball="{ball1}" dist="{dist1}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 2" else="Failure">
+                <SubTree id="Zone" ball="{ball2}" dist="{dist2}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 3" else="Failure">
+                <SubTree id="Zone" ball="{ball3}" dist="{dist3}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 4" else="Failure">
+                <SubTree id="Zone" ball="{ball4}" dist="{dist4}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 5" else="Failure">
+                <SubTree id="Zone" ball="{ball5}" dist="{dist5}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 6" else="Failure">
+                <SubTree id="Zone" ball="{ball6}" dist="{dist6}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 7" else="Failure">
+                <SubTree id="Zone" ball="{ball7}" dist="{dist7}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 8" else="Failure">
+                <SubTree id="Zone" ball="{ball8}" dist="{dist8}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 9" else="Failure">
+                <SubTree id="Zone" ball="{ball9}" dist="{dist9}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 10" else="Failure">
+                <SubTree id="Zone" ball="{ball10}" dist="{dist10}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 11" else="Failure">
+                <SubTree id="Zone" ball="{ball11}" dist="{dist11}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 12" else="Failure">
+                <SubTree id="Zone" ball="{ball12}" dist="{dist12}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 13" else="Failure">
+                <SubTree id="Zone" ball="{ball13}" dist="{dist13}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 14" else="Failure">
+                <SubTree id="Zone" ball="{ball14}" dist="{dist14}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 15" else="Failure">
+                <SubTree id="Zone" ball="{ball15}" dist="{dist15}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 16" else="Failure">
+                <SubTree id="Zone" ball="{ball16}" dist="{dist16}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 17" else="Failure">
+                <SubTree id="Zone" ball="{ball17}" dist="{dist17}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 18" else="Failure">
+                <SubTree id="Zone" ball="{ball18}" dist="{dist18}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 19" else="Failure">
+                <SubTree id="Zone" ball="{ball19}" dist="{dist19}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 20" else="Failure">
+                <SubTree id="Zone" ball="{ball20}" dist="{dist20}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 21" else="Failure">
+                <SubTree id="Zone" ball="{ball21}" dist="{dist21}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 22" else="Failure">
+                <SubTree id="Zone" ball="{ball22}" dist="{dist22}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 23" else="Failure">
+                <SubTree id="Zone" ball="{ball23}" dist="{dist23}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 24" else="Failure">
+                <SubTree id="Zone" ball="{ball24}" dist="{dist24}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 25" else="Failure">
+                <SubTree id="Zone" ball="{ball25}" dist="{dist25}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 26" else="Failure">
+                <SubTree id="Zone" ball="{ball26}" dist="{dist26}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 27" else="Failure">
+                <SubTree id="Zone" ball="{ball27}" dist="{dist27}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 28" else="Failure">
+                <SubTree id="Zone" ball="{ball28}" dist="{dist28}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 29" else="Failure">
+                <SubTree id="Zone" ball="{ball29}" dist="{dist29}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 30" else="Failure">
+                <SubTree id="Zone" ball="{ball30}" dist="{dist30}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 31" else="Failure">
+                <SubTree id="Zone" ball="{ball31}" dist="{dist31}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 32" else="Failure">
+                <SubTree id="Zone" ball="{ball32}" dist="{dist32}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 33" else="Failure">
+                <SubTree id="Zone" ball="{ball33}" dist="{dist33}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 34" else="Failure">
+                <SubTree id="Zone" ball="{ball34}" dist="{dist34}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 35" else="Failure">
+                <SubTree id="Zone" ball="{ball35}" dist="{dist35}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 36" else="Failure">
+                <SubTree id="Zone" ball="{ball36}" dist="{dist36}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 37" else="Failure">
+                <SubTree id="Zone" ball="{ball37}" dist="{dist37}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 38" else="Failure">
+                <SubTree id="Zone" ball="{ball38}" dist="{dist38}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 39" else="Failure">
+                <SubTree id="Zone" ball="{ball39}" dist="{dist39}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 40" else="Failure">
+                <SubTree id="Zone" ball="{ball40}" dist="{dist40}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 41" else="Failure">
+                <SubTree id="Zone" ball="{ball41}" dist="{dist41}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 42" else="Failure">
+                <SubTree id="Zone" ball="{ball42}" dist="{dist42}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 43" else="Failure">
+                <SubTree id="Zone" ball="{ball43}" dist="{dist43}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 44" else="Failure">
+                <SubTree id="Zone" ball="{ball44}" dist="{dist44}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 45" else="Failure">
+                <SubTree id="Zone" ball="{ball45}" dist="{dist45}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 46" else="Failure">
+                <SubTree id="Zone" ball="{ball46}" dist="{dist46}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 47" else="Failure">
+                <SubTree id="Zone" ball="{ball47}" dist="{dist47}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 48" else="Failure">
+                <SubTree id="Zone" ball="{ball48}" dist="{dist48}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 49" else="Failure">
+                <SubTree id="Zone" ball="{ball49}" dist="{dist49}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 50" else="Failure">
+                <SubTree id="Zone" ball="{ball50}" dist="{dist50}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 51" else="Failure">
+                <SubTree id="Zone" ball="{ball51}" dist="{dist51}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 52" else="Failure">
+                <SubTree id="Zone" ball="{ball52}" dist="{dist52}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 53" else="Failure">
+                <SubTree id="Zone" ball="{ball53}" dist="{dist53}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 54" else="Failure">
+                <SubTree id="Zone" ball="{ball54}" dist="{dist54}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 55" else="Failure">
+                <SubTree id="Zone" ball="{ball55}" dist="{dist55}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 56" else="Failure">
+                <SubTree id="Zone" ball="{ball56}" dist="{dist56}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 57" else="Failure">
+                <SubTree id="Zone" ball="{ball57}" dist="{dist57}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 58" else="Failure">
+                <SubTree id="Zone" ball="{ball58}" dist="{dist58}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 59" else="Failure">
+                <SubTree id="Zone" ball="{ball59}" dist="{dist59}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 60" else="Failure">
+                <SubTree id="Zone" ball="{ball60}" dist="{dist60}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 61" else="Failure">
+                <SubTree id="Zone" ball="{ball61}" dist="{dist61}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 62" else="Failure">
+                <SubTree id="Zone" ball="{ball62}" dist="{dist62}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+              <If if="zone == 63" else="Failure">
+                <SubTree id="Zone" ball="{ball63}" dist="{dist63}" carry="{carry}" opponent="{opponent}" path="{path}" seen="{seen}"/>
+              </If>
+            </Fallback>
+            <Fallback>
+              <If if="carry &gt;= 3" else="Failure">
+                <Sequence>
+                  <Work ticks="15" hold="{opponent}"/>
+                  <Retry attempts="2">
+                    <Try ticks="3"/>
+                  </Retry>
+                  <Script code="score += carry; carry = 0"/>
+                </Sequence>
+              </If>
+              <Script code="trips += 1"/>
+            </Fallback>
+          </Sequence>
+        </While>
+        <Sequence>
+          <Work ticks="8" hold="0"/>
+          <ChargeTo level="{battery}" target="90"/>
+        </Sequence>
+      </Fallback>
+    </While>
+  </Tree>
+
+  <Tree id="Zone">
+    <Variable name="ball" type="int" initial_value="0"/>
+    <Variable name="dist" type="int" initial_value="0"/>
+    <Variable name="carry" type="int" initial_value="0"/>
+    <Variable name="opponent" type="int" initial_value="0"/>
+    <Variable name="path" type="int" initial_value="0"/>
+    <Variable name="seen" type="int" initial_value="0"/>
+
+    <Sequence>
+      <Compute out="{path}" a="{dist}" b="1" mod="16"/>
+      <Work ticks="{dist}" hold="{opponent}"/>
+      <Fallback>
+        <If if="ball &gt; 0" else="Failure">
+          <Script code="seen += 1"/>
+        </If>
+        <WaitFor flag="{ball}" budget="30"/>
+      </Fallback>
+      <Retry attempts="3">
+        <Try ticks="2"/>
+      </Retry>
+      <Script code="ball = 0; carry += 1"/>
+      <Compute out="{path}" a="{carry}" b="2" mod="16"/>
+      <Work ticks="2" hold="0"/>
+    </Sequence>
+  </Tree>
+</Kodama>

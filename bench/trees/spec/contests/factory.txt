@@ -1,0 +1,380 @@
+# ④ 工場ライン（大）. 5 本のラインそれぞれで、コンベア・色の仕分け（4色. 満杯の箱は交換）・検査を同時に動かす. bench/contests/generate.py で生成
+contest factory
+score sorted
+var belt 0
+var sorted 0
+var swaps 0
+var passed 0
+var rejected 0
+var jam0 0
+var part0 0
+var color0 0
+var pick0 0
+var arm0 0
+var speed0 0
+var inspect0 0
+var quality0 0
+var count0_0 0
+var count0_1 0
+var count0_2 0
+var count0_3 0
+var jam1 0
+var part1 0
+var color1 0
+var pick1 0
+var arm1 0
+var speed1 0
+var inspect1 0
+var quality1 0
+var count1_0 0
+var count1_1 0
+var count1_2 0
+var count1_3 0
+var jam2 0
+var part2 0
+var color2 0
+var pick2 0
+var arm2 0
+var speed2 0
+var inspect2 0
+var quality2 0
+var count2_0 0
+var count2_1 0
+var count2_2 0
+var count2_3 0
+var jam3 0
+var part3 0
+var color3 0
+var pick3 0
+var arm3 0
+var speed3 0
+var inspect3 0
+var quality3 0
+var count3_0 0
+var count3_1 0
+var count3_2 0
+var count3_3 0
+var jam4 0
+var part4 0
+var color4 0
+var pick4 0
+var arm4 0
+var speed4 0
+var inspect4 0
+var quality4 0
+var count4_0 0
+var count4_1 0
+var count4_2 0
+var count4_3 0
+event pulse jam0 41 5 2
+event set part0 5 0 1
+event cycle color0 3 0 1 2 3 1 0 2 3
+event set inspect0 9 0 1
+event pulse jam1 41 6 2
+event set part1 5 1 1
+event cycle color1 3 1 2 3 0 2 1 3 0
+event set inspect1 9 2 1
+event pulse jam2 41 7 2
+event set part2 5 2 1
+event cycle color2 3 2 3 0 1 3 2 0 1
+event set inspect2 9 4 1
+event pulse jam3 41 8 2
+event set part3 5 3 1
+event cycle color3 3 3 0 1 2 0 3 1 2
+event set inspect3 9 6 1
+event pulse jam4 41 9 2
+event set part4 5 4 1
+event cycle color4 3 0 1 2 3 1 0 2 3
+event set inspect4 9 8 1
+tree
+par 5
+par 3
+seq 3
+compute speed0 $part0 0 5
+work 4 jam0
+set 1 belt += 1
+seq 3
+wait part0 60
+set 2 part0 = 0 pick0 = $color0
+sel 4
+if 1 pick0 == 0
+seq 3
+compute arm0 0 0 4
+work 2 -
+sel 2
+if 1 count0_0 < 8
+set 2 count0_0 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count0_0 = 1 swaps += 1
+if 1 pick0 == 1
+seq 3
+compute arm0 1 0 4
+work 3 -
+sel 2
+if 1 count0_1 < 8
+set 2 count0_1 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count0_1 = 1 swaps += 1
+if 1 pick0 == 2
+seq 3
+compute arm0 2 0 4
+work 4 -
+sel 2
+if 1 count0_2 < 8
+set 2 count0_2 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count0_2 = 1 swaps += 1
+seq 3
+compute arm0 3 0 4
+work 5 -
+sel 2
+if 1 count0_3 < 8
+set 2 count0_3 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count0_3 = 1 swaps += 1
+seq 5
+wait inspect0 100
+set 1 inspect0 = 0
+retry 3
+try 2
+compute quality0 $pick0 0 10
+sel 2
+if 1 quality0 > 2
+set 1 passed += 1
+set 1 rejected += 1
+par 3
+seq 3
+compute speed1 $part1 1 5
+work 4 jam1
+set 1 belt += 1
+seq 3
+wait part1 60
+set 2 part1 = 0 pick1 = $color1
+sel 4
+if 1 pick1 == 0
+seq 3
+compute arm1 0 1 4
+work 2 -
+sel 2
+if 1 count1_0 < 8
+set 2 count1_0 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count1_0 = 1 swaps += 1
+if 1 pick1 == 1
+seq 3
+compute arm1 1 1 4
+work 3 -
+sel 2
+if 1 count1_1 < 8
+set 2 count1_1 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count1_1 = 1 swaps += 1
+if 1 pick1 == 2
+seq 3
+compute arm1 2 1 4
+work 4 -
+sel 2
+if 1 count1_2 < 8
+set 2 count1_2 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count1_2 = 1 swaps += 1
+seq 3
+compute arm1 3 1 4
+work 5 -
+sel 2
+if 1 count1_3 < 8
+set 2 count1_3 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count1_3 = 1 swaps += 1
+seq 5
+wait inspect1 100
+set 1 inspect1 = 0
+retry 3
+try 2
+compute quality1 $pick1 1 10
+sel 2
+if 1 quality1 > 2
+set 1 passed += 1
+set 1 rejected += 1
+par 3
+seq 3
+compute speed2 $part2 2 5
+work 4 jam2
+set 1 belt += 1
+seq 3
+wait part2 60
+set 2 part2 = 0 pick2 = $color2
+sel 4
+if 1 pick2 == 0
+seq 3
+compute arm2 0 2 4
+work 2 -
+sel 2
+if 1 count2_0 < 8
+set 2 count2_0 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count2_0 = 1 swaps += 1
+if 1 pick2 == 1
+seq 3
+compute arm2 1 2 4
+work 3 -
+sel 2
+if 1 count2_1 < 8
+set 2 count2_1 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count2_1 = 1 swaps += 1
+if 1 pick2 == 2
+seq 3
+compute arm2 2 2 4
+work 4 -
+sel 2
+if 1 count2_2 < 8
+set 2 count2_2 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count2_2 = 1 swaps += 1
+seq 3
+compute arm2 3 2 4
+work 5 -
+sel 2
+if 1 count2_3 < 8
+set 2 count2_3 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count2_3 = 1 swaps += 1
+seq 5
+wait inspect2 100
+set 1 inspect2 = 0
+retry 3
+try 2
+compute quality2 $pick2 2 10
+sel 2
+if 1 quality2 > 2
+set 1 passed += 1
+set 1 rejected += 1
+par 3
+seq 3
+compute speed3 $part3 3 5
+work 4 jam3
+set 1 belt += 1
+seq 3
+wait part3 60
+set 2 part3 = 0 pick3 = $color3
+sel 4
+if 1 pick3 == 0
+seq 3
+compute arm3 0 3 4
+work 2 -
+sel 2
+if 1 count3_0 < 8
+set 2 count3_0 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count3_0 = 1 swaps += 1
+if 1 pick3 == 1
+seq 3
+compute arm3 1 3 4
+work 3 -
+sel 2
+if 1 count3_1 < 8
+set 2 count3_1 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count3_1 = 1 swaps += 1
+if 1 pick3 == 2
+seq 3
+compute arm3 2 3 4
+work 4 -
+sel 2
+if 1 count3_2 < 8
+set 2 count3_2 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count3_2 = 1 swaps += 1
+seq 3
+compute arm3 3 3 4
+work 5 -
+sel 2
+if 1 count3_3 < 8
+set 2 count3_3 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count3_3 = 1 swaps += 1
+seq 5
+wait inspect3 100
+set 1 inspect3 = 0
+retry 3
+try 2
+compute quality3 $pick3 3 10
+sel 2
+if 1 quality3 > 2
+set 1 passed += 1
+set 1 rejected += 1
+par 3
+seq 3
+compute speed4 $part4 4 5
+work 4 jam4
+set 1 belt += 1
+seq 3
+wait part4 60
+set 2 part4 = 0 pick4 = $color4
+sel 4
+if 1 pick4 == 0
+seq 3
+compute arm4 0 4 4
+work 2 -
+sel 2
+if 1 count4_0 < 8
+set 2 count4_0 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count4_0 = 1 swaps += 1
+if 1 pick4 == 1
+seq 3
+compute arm4 1 4 4
+work 3 -
+sel 2
+if 1 count4_1 < 8
+set 2 count4_1 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count4_1 = 1 swaps += 1
+if 1 pick4 == 2
+seq 3
+compute arm4 2 4 4
+work 4 -
+sel 2
+if 1 count4_2 < 8
+set 2 count4_2 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count4_2 = 1 swaps += 1
+seq 3
+compute arm4 3 4 4
+work 5 -
+sel 2
+if 1 count4_3 < 8
+set 2 count4_3 += 1 sorted += 1
+seq 2
+work 6 -
+set 2 count4_3 = 1 swaps += 1
+seq 5
+wait inspect4 100
+set 1 inspect4 = 0
+retry 3
+try 2
+compute quality4 $pick4 4 10
+sel 2
+if 1 quality4 > 2
+set 1 passed += 1
+set 1 rejected += 1

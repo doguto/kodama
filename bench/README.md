@@ -130,6 +130,31 @@ A stress test with many condition nodes evaluated every tick. BT.CPP uses 66 nod
 
 ![robot](results/charts/robot.svg)
 
+#### Five custom robot contests
+
+Trees written by `contests/generate.py` (`trees/kodama/contests/`, `trees/btcpp/contests/`) and their specs (`trees/spec/contests/`)
+
+Five made-up robot-contest rule sets, each with one tree built for it, from small to very large, to compare speed on trees shaped like real robot trees. No results table or chart is included; measure with `bench_compare shooter relay treasure factory team` (passing group names measures only those groups).
+
+| Rule | Nodes | Description |
+| --- | ---: | --- |
+| ① Ball shooter `shooter` | 11 | Wait for a load, pick a lit target, aim and shoot. Stop while paused |
+| ② Line-trace relay `relay` | 52 | Visit 12 stops in order; at each, compute the next stop, move, read the baton and record. Stop while an obstacle is present; do not run after the time limit |
+| ③ Treasure hunt `treasure` | 121 | Search 16 cells in order (up to 3 retries on failure), dig at the treasure cell and bring it back. Interrupt and recharge when the battery drops below 30 |
+| ④ Factory line `factory` | 291 | Five lines, each running a conveyor, colour sorting (4 colours; full bins are swapped) and inspection in parallel |
+| ⑤ Team match `team` | 906 | Autonomous phase, collection phase (64 zones, each a SubTree) and end-game parking. Watches a pause and 30 faults every tick and recharges when the battery is low |
+
+- Building blocks: `Sequence`, `Fallback`, `ParallelAll`, conditions checked every tick (`While` in kodama, `ReactiveSequence` in BT.CPP), conditions checked on entry (`If`), `Retry`, `Script`, SubTree, and the leaves `Work`, `WaitFor`, `Try`, `ChargeTo` and `Compute`
+- Changes in the environment (obstacles, battery drain, lit targets, ...) are the spec's `event` lines, applied the same way to every library at the sensor update every 10 ticks
+- Libraries that cannot read XML (bt.cc, BrainTree, beehive, py_trees) build the tree in code from the spec (`src/common/contest.hpp`, `python/py_trees_benchmark.py`)
+- The score after 200k ticks is printed to stderr to check that the libraries behaved alike. Scores differ because of these behaviours:
+  - kodama advances only one Action per tick, so each Action switch costs one tick more than elsewhere and it scores less. Keep in mind that the amount of work done differs when comparing time per tick
+  - `Retry` in bt.cc and py_trees retries on the next tick (BT.CPP and BrainTree retry in the same tick)
+  - bt.cc and BrainTree have no halt and detect interruption as "not ticked on the previous tick", which shifts ④ by a few points
+  - py_trees' `Parallel` fails as soon as one child fails (BT.CPP's `ParallelAll` waits for all children)
+- beehive cannot resume nested composites, so only ① and ②, where every leaf that can be Running is a direct child of the outermost Sequence
+- `kodama_all_action` is kodama with `Compute` registered as an `Action` instead of a `SyncAction`, to show how making one-tick leaves `SyncAction` changes the weight of a tick (p99, max) and the score
+
 ## Differences between libraries
 
 - bt.cc's `Sequence` and `Selector` re-evaluate from the first child every tick (BT.CPP's Reactive variants). BT.CPP's `Sequence` and `Fallback` correspond to `StatefulSequence` and `StatefulSelector`

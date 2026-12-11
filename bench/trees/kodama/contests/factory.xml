@@ -1,0 +1,499 @@
+<?xml version="1.0"?>
+<!-- ④ 工場ライン（大）. 5 本のラインそれぞれで、コンベア・色の仕分け（4色. 満杯の箱は交換）・検査を同時に動かす. bench/contests/generate.py で生成 -->
+<Kodama>
+  <Tree id="Factory">
+    <Variable name="belt" type="int" initial_value="0"/>
+    <Variable name="sorted" type="int" initial_value="0"/>
+    <Variable name="swaps" type="int" initial_value="0"/>
+    <Variable name="passed" type="int" initial_value="0"/>
+    <Variable name="rejected" type="int" initial_value="0"/>
+    <Variable name="jam0" type="int" initial_value="0"/>
+    <Variable name="part0" type="int" initial_value="0"/>
+    <Variable name="color0" type="int" initial_value="0"/>
+    <Variable name="pick0" type="int" initial_value="0"/>
+    <Variable name="arm0" type="int" initial_value="0"/>
+    <Variable name="speed0" type="int" initial_value="0"/>
+    <Variable name="inspect0" type="int" initial_value="0"/>
+    <Variable name="quality0" type="int" initial_value="0"/>
+    <Variable name="count0_0" type="int" initial_value="0"/>
+    <Variable name="count0_1" type="int" initial_value="0"/>
+    <Variable name="count0_2" type="int" initial_value="0"/>
+    <Variable name="count0_3" type="int" initial_value="0"/>
+    <Variable name="jam1" type="int" initial_value="0"/>
+    <Variable name="part1" type="int" initial_value="0"/>
+    <Variable name="color1" type="int" initial_value="0"/>
+    <Variable name="pick1" type="int" initial_value="0"/>
+    <Variable name="arm1" type="int" initial_value="0"/>
+    <Variable name="speed1" type="int" initial_value="0"/>
+    <Variable name="inspect1" type="int" initial_value="0"/>
+    <Variable name="quality1" type="int" initial_value="0"/>
+    <Variable name="count1_0" type="int" initial_value="0"/>
+    <Variable name="count1_1" type="int" initial_value="0"/>
+    <Variable name="count1_2" type="int" initial_value="0"/>
+    <Variable name="count1_3" type="int" initial_value="0"/>
+    <Variable name="jam2" type="int" initial_value="0"/>
+    <Variable name="part2" type="int" initial_value="0"/>
+    <Variable name="color2" type="int" initial_value="0"/>
+    <Variable name="pick2" type="int" initial_value="0"/>
+    <Variable name="arm2" type="int" initial_value="0"/>
+    <Variable name="speed2" type="int" initial_value="0"/>
+    <Variable name="inspect2" type="int" initial_value="0"/>
+    <Variable name="quality2" type="int" initial_value="0"/>
+    <Variable name="count2_0" type="int" initial_value="0"/>
+    <Variable name="count2_1" type="int" initial_value="0"/>
+    <Variable name="count2_2" type="int" initial_value="0"/>
+    <Variable name="count2_3" type="int" initial_value="0"/>
+    <Variable name="jam3" type="int" initial_value="0"/>
+    <Variable name="part3" type="int" initial_value="0"/>
+    <Variable name="color3" type="int" initial_value="0"/>
+    <Variable name="pick3" type="int" initial_value="0"/>
+    <Variable name="arm3" type="int" initial_value="0"/>
+    <Variable name="speed3" type="int" initial_value="0"/>
+    <Variable name="inspect3" type="int" initial_value="0"/>
+    <Variable name="quality3" type="int" initial_value="0"/>
+    <Variable name="count3_0" type="int" initial_value="0"/>
+    <Variable name="count3_1" type="int" initial_value="0"/>
+    <Variable name="count3_2" type="int" initial_value="0"/>
+    <Variable name="count3_3" type="int" initial_value="0"/>
+    <Variable name="jam4" type="int" initial_value="0"/>
+    <Variable name="part4" type="int" initial_value="0"/>
+    <Variable name="color4" type="int" initial_value="0"/>
+    <Variable name="pick4" type="int" initial_value="0"/>
+    <Variable name="arm4" type="int" initial_value="0"/>
+    <Variable name="speed4" type="int" initial_value="0"/>
+    <Variable name="inspect4" type="int" initial_value="0"/>
+    <Variable name="quality4" type="int" initial_value="0"/>
+    <Variable name="count4_0" type="int" initial_value="0"/>
+    <Variable name="count4_1" type="int" initial_value="0"/>
+    <Variable name="count4_2" type="int" initial_value="0"/>
+    <Variable name="count4_3" type="int" initial_value="0"/>
+
+    <ParallelAll>
+      <ParallelAll>
+        <Sequence>
+          <Compute out="{speed0}" a="{part0}" b="0" mod="5"/>
+          <Work ticks="4" hold="{jam0}"/>
+          <Script code="belt += 1"/>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{part0}" budget="60"/>
+          <Script code="part0 = 0; pick0 = color0"/>
+          <Fallback>
+            <If if="pick0 == 0" else="Failure">
+              <Sequence>
+                <Compute out="{arm0}" a="0" b="0" mod="4"/>
+                <Work ticks="2" hold="0"/>
+                <Fallback>
+                  <If if="count0_0 &lt; 8" else="Failure">
+                    <Script code="count0_0 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count0_0 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick0 == 1" else="Failure">
+              <Sequence>
+                <Compute out="{arm0}" a="1" b="0" mod="4"/>
+                <Work ticks="3" hold="0"/>
+                <Fallback>
+                  <If if="count0_1 &lt; 8" else="Failure">
+                    <Script code="count0_1 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count0_1 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick0 == 2" else="Failure">
+              <Sequence>
+                <Compute out="{arm0}" a="2" b="0" mod="4"/>
+                <Work ticks="4" hold="0"/>
+                <Fallback>
+                  <If if="count0_2 &lt; 8" else="Failure">
+                    <Script code="count0_2 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count0_2 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <Sequence>
+              <Compute out="{arm0}" a="3" b="0" mod="4"/>
+              <Work ticks="5" hold="0"/>
+              <Fallback>
+                <If if="count0_3 &lt; 8" else="Failure">
+                  <Script code="count0_3 += 1; sorted += 1"/>
+                </If>
+                <Sequence>
+                  <Work ticks="6" hold="0"/>
+                  <Script code="count0_3 = 1; swaps += 1"/>
+                </Sequence>
+              </Fallback>
+            </Sequence>
+          </Fallback>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{inspect0}" budget="100"/>
+          <Script code="inspect0 = 0"/>
+          <Retry attempts="3">
+            <Try ticks="2"/>
+          </Retry>
+          <Compute out="{quality0}" a="{pick0}" b="0" mod="10"/>
+          <Fallback>
+            <If if="quality0 &gt; 2" else="Failure">
+              <Script code="passed += 1"/>
+            </If>
+            <Script code="rejected += 1"/>
+          </Fallback>
+        </Sequence>
+      </ParallelAll>
+      <ParallelAll>
+        <Sequence>
+          <Compute out="{speed1}" a="{part1}" b="1" mod="5"/>
+          <Work ticks="4" hold="{jam1}"/>
+          <Script code="belt += 1"/>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{part1}" budget="60"/>
+          <Script code="part1 = 0; pick1 = color1"/>
+          <Fallback>
+            <If if="pick1 == 0" else="Failure">
+              <Sequence>
+                <Compute out="{arm1}" a="0" b="1" mod="4"/>
+                <Work ticks="2" hold="0"/>
+                <Fallback>
+                  <If if="count1_0 &lt; 8" else="Failure">
+                    <Script code="count1_0 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count1_0 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick1 == 1" else="Failure">
+              <Sequence>
+                <Compute out="{arm1}" a="1" b="1" mod="4"/>
+                <Work ticks="3" hold="0"/>
+                <Fallback>
+                  <If if="count1_1 &lt; 8" else="Failure">
+                    <Script code="count1_1 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count1_1 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick1 == 2" else="Failure">
+              <Sequence>
+                <Compute out="{arm1}" a="2" b="1" mod="4"/>
+                <Work ticks="4" hold="0"/>
+                <Fallback>
+                  <If if="count1_2 &lt; 8" else="Failure">
+                    <Script code="count1_2 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count1_2 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <Sequence>
+              <Compute out="{arm1}" a="3" b="1" mod="4"/>
+              <Work ticks="5" hold="0"/>
+              <Fallback>
+                <If if="count1_3 &lt; 8" else="Failure">
+                  <Script code="count1_3 += 1; sorted += 1"/>
+                </If>
+                <Sequence>
+                  <Work ticks="6" hold="0"/>
+                  <Script code="count1_3 = 1; swaps += 1"/>
+                </Sequence>
+              </Fallback>
+            </Sequence>
+          </Fallback>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{inspect1}" budget="100"/>
+          <Script code="inspect1 = 0"/>
+          <Retry attempts="3">
+            <Try ticks="2"/>
+          </Retry>
+          <Compute out="{quality1}" a="{pick1}" b="1" mod="10"/>
+          <Fallback>
+            <If if="quality1 &gt; 2" else="Failure">
+              <Script code="passed += 1"/>
+            </If>
+            <Script code="rejected += 1"/>
+          </Fallback>
+        </Sequence>
+      </ParallelAll>
+      <ParallelAll>
+        <Sequence>
+          <Compute out="{speed2}" a="{part2}" b="2" mod="5"/>
+          <Work ticks="4" hold="{jam2}"/>
+          <Script code="belt += 1"/>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{part2}" budget="60"/>
+          <Script code="part2 = 0; pick2 = color2"/>
+          <Fallback>
+            <If if="pick2 == 0" else="Failure">
+              <Sequence>
+                <Compute out="{arm2}" a="0" b="2" mod="4"/>
+                <Work ticks="2" hold="0"/>
+                <Fallback>
+                  <If if="count2_0 &lt; 8" else="Failure">
+                    <Script code="count2_0 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count2_0 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick2 == 1" else="Failure">
+              <Sequence>
+                <Compute out="{arm2}" a="1" b="2" mod="4"/>
+                <Work ticks="3" hold="0"/>
+                <Fallback>
+                  <If if="count2_1 &lt; 8" else="Failure">
+                    <Script code="count2_1 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count2_1 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick2 == 2" else="Failure">
+              <Sequence>
+                <Compute out="{arm2}" a="2" b="2" mod="4"/>
+                <Work ticks="4" hold="0"/>
+                <Fallback>
+                  <If if="count2_2 &lt; 8" else="Failure">
+                    <Script code="count2_2 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count2_2 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <Sequence>
+              <Compute out="{arm2}" a="3" b="2" mod="4"/>
+              <Work ticks="5" hold="0"/>
+              <Fallback>
+                <If if="count2_3 &lt; 8" else="Failure">
+                  <Script code="count2_3 += 1; sorted += 1"/>
+                </If>
+                <Sequence>
+                  <Work ticks="6" hold="0"/>
+                  <Script code="count2_3 = 1; swaps += 1"/>
+                </Sequence>
+              </Fallback>
+            </Sequence>
+          </Fallback>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{inspect2}" budget="100"/>
+          <Script code="inspect2 = 0"/>
+          <Retry attempts="3">
+            <Try ticks="2"/>
+          </Retry>
+          <Compute out="{quality2}" a="{pick2}" b="2" mod="10"/>
+          <Fallback>
+            <If if="quality2 &gt; 2" else="Failure">
+              <Script code="passed += 1"/>
+            </If>
+            <Script code="rejected += 1"/>
+          </Fallback>
+        </Sequence>
+      </ParallelAll>
+      <ParallelAll>
+        <Sequence>
+          <Compute out="{speed3}" a="{part3}" b="3" mod="5"/>
+          <Work ticks="4" hold="{jam3}"/>
+          <Script code="belt += 1"/>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{part3}" budget="60"/>
+          <Script code="part3 = 0; pick3 = color3"/>
+          <Fallback>
+            <If if="pick3 == 0" else="Failure">
+              <Sequence>
+                <Compute out="{arm3}" a="0" b="3" mod="4"/>
+                <Work ticks="2" hold="0"/>
+                <Fallback>
+                  <If if="count3_0 &lt; 8" else="Failure">
+                    <Script code="count3_0 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count3_0 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick3 == 1" else="Failure">
+              <Sequence>
+                <Compute out="{arm3}" a="1" b="3" mod="4"/>
+                <Work ticks="3" hold="0"/>
+                <Fallback>
+                  <If if="count3_1 &lt; 8" else="Failure">
+                    <Script code="count3_1 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count3_1 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick3 == 2" else="Failure">
+              <Sequence>
+                <Compute out="{arm3}" a="2" b="3" mod="4"/>
+                <Work ticks="4" hold="0"/>
+                <Fallback>
+                  <If if="count3_2 &lt; 8" else="Failure">
+                    <Script code="count3_2 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count3_2 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <Sequence>
+              <Compute out="{arm3}" a="3" b="3" mod="4"/>
+              <Work ticks="5" hold="0"/>
+              <Fallback>
+                <If if="count3_3 &lt; 8" else="Failure">
+                  <Script code="count3_3 += 1; sorted += 1"/>
+                </If>
+                <Sequence>
+                  <Work ticks="6" hold="0"/>
+                  <Script code="count3_3 = 1; swaps += 1"/>
+                </Sequence>
+              </Fallback>
+            </Sequence>
+          </Fallback>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{inspect3}" budget="100"/>
+          <Script code="inspect3 = 0"/>
+          <Retry attempts="3">
+            <Try ticks="2"/>
+          </Retry>
+          <Compute out="{quality3}" a="{pick3}" b="3" mod="10"/>
+          <Fallback>
+            <If if="quality3 &gt; 2" else="Failure">
+              <Script code="passed += 1"/>
+            </If>
+            <Script code="rejected += 1"/>
+          </Fallback>
+        </Sequence>
+      </ParallelAll>
+      <ParallelAll>
+        <Sequence>
+          <Compute out="{speed4}" a="{part4}" b="4" mod="5"/>
+          <Work ticks="4" hold="{jam4}"/>
+          <Script code="belt += 1"/>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{part4}" budget="60"/>
+          <Script code="part4 = 0; pick4 = color4"/>
+          <Fallback>
+            <If if="pick4 == 0" else="Failure">
+              <Sequence>
+                <Compute out="{arm4}" a="0" b="4" mod="4"/>
+                <Work ticks="2" hold="0"/>
+                <Fallback>
+                  <If if="count4_0 &lt; 8" else="Failure">
+                    <Script code="count4_0 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count4_0 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick4 == 1" else="Failure">
+              <Sequence>
+                <Compute out="{arm4}" a="1" b="4" mod="4"/>
+                <Work ticks="3" hold="0"/>
+                <Fallback>
+                  <If if="count4_1 &lt; 8" else="Failure">
+                    <Script code="count4_1 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count4_1 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <If if="pick4 == 2" else="Failure">
+              <Sequence>
+                <Compute out="{arm4}" a="2" b="4" mod="4"/>
+                <Work ticks="4" hold="0"/>
+                <Fallback>
+                  <If if="count4_2 &lt; 8" else="Failure">
+                    <Script code="count4_2 += 1; sorted += 1"/>
+                  </If>
+                  <Sequence>
+                    <Work ticks="6" hold="0"/>
+                    <Script code="count4_2 = 1; swaps += 1"/>
+                  </Sequence>
+                </Fallback>
+              </Sequence>
+            </If>
+            <Sequence>
+              <Compute out="{arm4}" a="3" b="4" mod="4"/>
+              <Work ticks="5" hold="0"/>
+              <Fallback>
+                <If if="count4_3 &lt; 8" else="Failure">
+                  <Script code="count4_3 += 1; sorted += 1"/>
+                </If>
+                <Sequence>
+                  <Work ticks="6" hold="0"/>
+                  <Script code="count4_3 = 1; swaps += 1"/>
+                </Sequence>
+              </Fallback>
+            </Sequence>
+          </Fallback>
+        </Sequence>
+        <Sequence>
+          <WaitFor flag="{inspect4}" budget="100"/>
+          <Script code="inspect4 = 0"/>
+          <Retry attempts="3">
+            <Try ticks="2"/>
+          </Retry>
+          <Compute out="{quality4}" a="{pick4}" b="4" mod="10"/>
+          <Fallback>
+            <If if="quality4 &gt; 2" else="Failure">
+              <Script code="passed += 1"/>
+            </If>
+            <Script code="rejected += 1"/>
+          </Fallback>
+        </Sequence>
+      </ParallelAll>
+    </ParallelAll>
+  </Tree>
+</Kodama>

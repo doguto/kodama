@@ -1,5 +1,7 @@
 // kodama と他の BT ライブラリを、同じ動きのツリーで比較し、CSV を標準出力に書く.
 // BT.CPP・kodama は trees/ の XML を読み、XML を読めないライブラリは同じ動きのツリーをコードで組み立てる
+#include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -70,7 +72,11 @@ void each_engine(const Case& benchmark_case, const std::string& file, const std:
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  // 引数でグループを指定したら、そのグループだけを測る（例: bench_compare shooter team）
+  const std::vector<std::string> only(argv + 1, argv + argc);
+  auto selected = [&](const std::string& group) { return only.empty() || std::find(only.begin(), only.end(), group) != only.end(); };
+
   std::printf("group,label,n,engine,ns,allocations\n");
 
   std::vector<Case> operations;
@@ -83,6 +89,7 @@ int main() {
   for (int size : { 1, 16, 64, 200 }) operations.push_back({ "subtree", "Nest", size, Optimization::Both });
 
   for (const Case& benchmark_case : operations) {
+    if (!selected(benchmark_case.group)) continue;
     const std::string id = benchmark_case.size ? benchmark_case.label + std::to_string(benchmark_case.size) : benchmark_case.label;
     each_engine(benchmark_case, "operations/" + benchmark_case.group, id, [&](auto& tree, const char* engine) {
       Result result = benchmark_case.until_completion ? measure([&] { while (!tree.tick()) {} }) : measure([&] { tree.tick(); });
@@ -99,14 +106,28 @@ int main() {
   };
 
   const Case delivery{ "delivery", "", 0 };
-  each_engine(delivery, "scenarios/delivery", "Delivery", [&](auto& tree, const char* engine) {
+  if (selected("delivery")) each_engine(delivery, "scenarios/delivery", "Delivery", [&](auto& tree, const char* engine) {
     print_latency(delivery, engine, run_delivery(tree, engine));
   });
 
   const Case robot{ "robot", "", 0 };
-  each_engine(robot, "scenarios/robot", "Robot", [&](auto& tree, const char* engine) {
+  if (selected("robot")) each_engine(robot, "scenarios/robot", "Robot", [&](auto& tree, const char* engine) {
     print_latency(robot, engine, run_robot(tree));
   });
+
+  // 独自ロボコン. kodama は最適化なしと、すぐ終わる計算を Action にした版（kodama_all_action）も測る
+  for (const std::string& name : contest::names) {
+    if (!selected(name)) continue;
+    const contest::Spec spec = contest::load(name);
+    const std::string id = char(std::toupper(name[0])) + name.substr(1);
+    const std::string file = "contests/" + name;
+    const Case contest_case{ name, "", 0, Optimization::Both };
+    each_engine(contest_case, file, id, [&](auto& tree, const char* engine) {
+      print_latency(contest_case, engine, run_contest(tree, spec, engine));
+    });
+    kodama_engine::Tree all_action(file, id, true, false);
+    print_latency(contest_case, "kodama_all_action", run_contest(all_action, spec, "kodama_all_action"));
+  }
 
   return 0;
 }

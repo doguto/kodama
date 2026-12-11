@@ -130,6 +130,31 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 
 ![robot](results/charts/robot.svg)
 
+#### 独自ロボコン5種
+
+`contests/generate.py` が書き出すツリー（`trees/kodama/contests/`・`trees/btcpp/contests/`）と仕様（`trees/spec/contests/`）
+
+架空のロボコンのルールを5つ考え、それぞれに合わせたツリーを1つずつ作成. 小規模から特大まで、実際のロボットのツリーに近い形での速さを比較. 結果の表・グラフは載せず、`bench_compare shooter relay treasure factory team` で計測（グループ名を渡すとそのグループだけを計測）.
+
+| ルール | ノード数 | 内容 |
+| --- | ---: | --- |
+| ① 玉入れシューター `shooter` | 11 | 装填を待ち、点灯中の的を選んで狙い、撃つ. 一時停止の間は止まる |
+| ② ライントレース・リレー `relay` | 52 | 12 か所を順に回り、各地点で次の地点の計算・移動・バトンの読み取り・記録. 障害物の間は止まり、制限時間を過ぎたら走らない |
+| ③ 宝探し `treasure` | 121 | 16 マスを順に調べ（失敗したら3回まで再試行）、宝のマスで掘って持ち帰る. 電池が 30 を切ったら中断して充電 |
+| ④ 工場ライン `factory` | 291 | 5 本のラインそれぞれで、コンベア・色の仕分け（4色. 満杯の箱は交換）・検査を同時に動かす |
+| ⑤ 総合チーム戦 `team` | 906 | 自動フェーズ・回収フェーズ（64 ゾーン、各ゾーンは SubTree）・終盤の駐車. 一時停止と 30 項目の故障を毎 tick 見張り、電池が減ったら充電 |
+
+- 部品は `Sequence`・`Fallback`・`ParallelAll`・毎 tick 確かめる条件（kodama は `While`、BT.CPP は `ReactiveSequence`）・入るときだけ確かめる条件（`If`）・`Retry`・`Script`・SubTree と、葉 `Work`・`WaitFor`・`Try`・`ChargeTo`・`Compute`
+- 環境の変化（障害物・電池の減少・的の点灯など）は仕様の `event` 行に書き、10 tick 毎のセンサ更新で全ライブラリに同じように与える
+- XML を読めないライブラリ（bt.cc・BrainTree・beehive・py_trees）は、仕様からツリーをコードで組み立て（`src/common/contest.hpp`・`python/py_trees_benchmark.py`）
+- 20万 tick 後の得点を標準エラーに出し、ライブラリ間で同じように動いたかを確認. 得点の違いは以下の動作の違いによる
+  - kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、得点が少ない. 1 tick あたりの時間を比べるときは、進んだ仕事の量が違うことに注意
+  - bt.cc・py_trees の `Retry` は次の tick でやり直す（BT.CPP・BrainTree は同じ tick でやり直す）
+  - bt.cc・BrainTree は halt がなく、中断を「前の tick に tick されなかったか」で検出するため、④で数点ずれる
+  - py_trees の `Parallel` は子が1つ失敗した時点で失敗する（BT.CPP の `ParallelAll` は全部の子が終わるまで待つ）
+- beehive は入れ子の合成ノードを途中から再開できないため、Running を返しうる葉が一番外側の Sequence の直下にしかない①②のみ
+- `kodama_all_action` は `Compute` を `SyncAction` ではなく `Action` で登録した kodama. 1 tick で終わる葉を `SyncAction` にしたときの 1 tick の重さ（p99・max）と得点の変化を見るためのもの
+
 ## ライブラリ毎の違い
 
 - bt.cc の `Sequence`・`Selector` は毎 tick 先頭から評価（BT.CPP の Reactive 相当）. BT.CPP の `Sequence`・`Fallback` に当たるのは `StatefulSequence`・`StatefulSelector`

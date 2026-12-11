@@ -1,0 +1,1179 @@
+# ⑤ 総合チーム戦（特大）. 自動フェーズ（最初の 15 秒）・回収フェーズ（64 ゾーン、各ゾーンは SubTree）・終盤の駐車. 一時停止と 30 項目の故障（fault*）を毎 tick 見張り、電池が減ったら充電する. bench/contests/generate.py で生成
+contest team
+score score
+var pause 0
+var clock 0
+var battery 100
+var opponent 0
+var carry 0
+var zone 0
+var path 0
+var seen 0
+var parked 0
+var auto 0
+var trips 0
+var score 0
+var fault0 0
+var fault1 0
+var fault2 0
+var fault3 0
+var fault4 0
+var fault5 0
+var fault6 0
+var fault7 0
+var fault8 0
+var fault9 0
+var fault10 0
+var fault11 0
+var fault12 0
+var fault13 0
+var fault14 0
+var fault15 0
+var fault16 0
+var fault17 0
+var fault18 0
+var fault19 0
+var fault20 0
+var fault21 0
+var fault22 0
+var fault23 0
+var fault24 0
+var fault25 0
+var fault26 0
+var fault27 0
+var fault28 0
+var fault29 0
+var ball0 0
+var dist0 4
+var ball1 0
+var dist1 5
+var ball2 0
+var dist2 6
+var ball3 0
+var dist3 7
+var ball4 0
+var dist4 8
+var ball5 0
+var dist5 9
+var ball6 0
+var dist6 10
+var ball7 0
+var dist7 4
+var ball8 0
+var dist8 5
+var ball9 0
+var dist9 6
+var ball10 0
+var dist10 7
+var ball11 0
+var dist11 8
+var ball12 0
+var dist12 9
+var ball13 0
+var dist13 10
+var ball14 0
+var dist14 4
+var ball15 0
+var dist15 5
+var ball16 0
+var dist16 6
+var ball17 0
+var dist17 7
+var ball18 0
+var dist18 8
+var ball19 0
+var dist19 9
+var ball20 0
+var dist20 10
+var ball21 0
+var dist21 4
+var ball22 0
+var dist22 5
+var ball23 0
+var dist23 6
+var ball24 0
+var dist24 7
+var ball25 0
+var dist25 8
+var ball26 0
+var dist26 9
+var ball27 0
+var dist27 10
+var ball28 0
+var dist28 4
+var ball29 0
+var dist29 5
+var ball30 0
+var dist30 6
+var ball31 0
+var dist31 7
+var ball32 0
+var dist32 8
+var ball33 0
+var dist33 9
+var ball34 0
+var dist34 10
+var ball35 0
+var dist35 4
+var ball36 0
+var dist36 5
+var ball37 0
+var dist37 6
+var ball38 0
+var dist38 7
+var ball39 0
+var dist39 8
+var ball40 0
+var dist40 9
+var ball41 0
+var dist41 10
+var ball42 0
+var dist42 4
+var ball43 0
+var dist43 5
+var ball44 0
+var dist44 6
+var ball45 0
+var dist45 7
+var ball46 0
+var dist46 8
+var ball47 0
+var dist47 9
+var ball48 0
+var dist48 10
+var ball49 0
+var dist49 4
+var ball50 0
+var dist50 5
+var ball51 0
+var dist51 6
+var ball52 0
+var dist52 7
+var ball53 0
+var dist53 8
+var ball54 0
+var dist54 9
+var ball55 0
+var dist55 10
+var ball56 0
+var dist56 4
+var ball57 0
+var dist57 5
+var ball58 0
+var dist58 6
+var ball59 0
+var dist59 7
+var ball60 0
+var dist60 8
+var ball61 0
+var dist61 9
+var ball62 0
+var dist62 10
+var ball63 0
+var dist63 4
+event pulse pause 900 450 10
+event clock clock 1800
+event drain battery 1 0
+event pulse opponent 31 3 4
+event set parked 1800 0 0
+event pulse fault0 3000 0 2
+event pulse fault1 3000 97 2
+event pulse fault2 3000 194 2
+event pulse fault3 3000 291 2
+event pulse fault4 3000 388 2
+event pulse fault5 3000 485 2
+event pulse fault6 3000 582 2
+event pulse fault7 3000 679 2
+event pulse fault8 3000 776 2
+event pulse fault9 3000 873 2
+event pulse fault10 3000 970 2
+event pulse fault11 3000 1067 2
+event pulse fault12 3000 1164 2
+event pulse fault13 3000 1261 2
+event pulse fault14 3000 1358 2
+event pulse fault15 3000 1455 2
+event pulse fault16 3000 1552 2
+event pulse fault17 3000 1649 2
+event pulse fault18 3000 1746 2
+event pulse fault19 3000 1843 2
+event pulse fault20 3000 1940 2
+event pulse fault21 3000 2037 2
+event pulse fault22 3000 2134 2
+event pulse fault23 3000 2231 2
+event pulse fault24 3000 2328 2
+event pulse fault25 3000 2425 2
+event pulse fault26 3000 2522 2
+event pulse fault27 3000 2619 2
+event pulse fault28 3000 2716 2
+event pulse fault29 3000 2813 2
+event set ball0 40 0 1
+event set ball1 40 1 1
+event set ball2 40 2 1
+event set ball3 40 3 1
+event set ball4 40 4 1
+event set ball5 40 5 1
+event set ball6 40 6 1
+event set ball7 40 7 1
+event set ball8 40 8 1
+event set ball9 40 9 1
+event set ball10 40 10 1
+event set ball11 40 11 1
+event set ball12 40 12 1
+event set ball13 40 13 1
+event set ball14 40 14 1
+event set ball15 40 15 1
+event set ball16 40 16 1
+event set ball17 40 17 1
+event set ball18 40 18 1
+event set ball19 40 19 1
+event set ball20 40 20 1
+event set ball21 40 21 1
+event set ball22 40 22 1
+event set ball23 40 23 1
+event set ball24 40 24 1
+event set ball25 40 25 1
+event set ball26 40 26 1
+event set ball27 40 27 1
+event set ball28 40 28 1
+event set ball29 40 29 1
+event set ball30 40 30 1
+event set ball31 40 31 1
+event set ball32 40 32 1
+event set ball33 40 33 1
+event set ball34 40 34 1
+event set ball35 40 35 1
+event set ball36 40 36 1
+event set ball37 40 37 1
+event set ball38 40 38 1
+event set ball39 40 39 1
+event set ball40 40 0 1
+event set ball41 40 1 1
+event set ball42 40 2 1
+event set ball43 40 3 1
+event set ball44 40 4 1
+event set ball45 40 5 1
+event set ball46 40 6 1
+event set ball47 40 7 1
+event set ball48 40 8 1
+event set ball49 40 9 1
+event set ball50 40 10 1
+event set ball51 40 11 1
+event set ball52 40 12 1
+event set ball53 40 13 1
+event set ball54 40 14 1
+event set ball55 40 15 1
+event set ball56 40 16 1
+event set ball57 40 17 1
+event set ball58 40 18 1
+event set ball59 40 19 1
+event set ball60 40 20 1
+event set ball61 40 21 1
+event set ball62 40 22 1
+event set ball63 40 23 1
+tree
+guard 31 pause == 0 fault0 == 0 fault1 == 0 fault2 == 0 fault3 == 0 fault4 == 0 fault5 == 0 fault6 == 0 fault7 == 0 fault8 == 0 fault9 == 0 fault10 == 0 fault11 == 0 fault12 == 0 fault13 == 0 fault14 == 0 fault15 == 0 fault16 == 0 fault17 == 0 fault18 == 0 fault19 == 0 fault20 == 0 fault21 == 0 fault22 == 0 fault23 == 0 fault24 == 0 fault25 == 0 fault26 == 0 fault27 == 0 fault28 == 0 fault29 == 0
+sel 4
+if 1 clock >= 1650
+sel 2
+if 1 parked == 1
+work 10 -
+seq 2
+work 20 -
+set 2 parked = 1 score += 5
+if 1 clock < 150
+seq 48
+compute path 0 5 16
+work 4 -
+set 1 auto += 1
+compute path 1 5 16
+work 4 -
+set 1 auto += 1
+compute path 2 5 16
+work 4 -
+set 1 auto += 1
+compute path 3 5 16
+work 4 -
+set 1 auto += 1
+compute path 4 5 16
+work 4 -
+set 1 auto += 1
+compute path 5 5 16
+work 4 -
+set 1 auto += 1
+compute path 6 5 16
+work 4 -
+set 1 auto += 1
+compute path 7 5 16
+work 4 -
+set 1 auto += 1
+compute path 8 5 16
+work 4 -
+set 1 auto += 1
+compute path 9 5 16
+work 4 -
+set 1 auto += 1
+compute path 10 5 16
+work 4 -
+set 1 auto += 1
+compute path 11 5 16
+work 4 -
+set 1 auto += 1
+compute path 12 5 16
+work 4 -
+set 1 auto += 1
+compute path 13 5 16
+work 4 -
+set 1 auto += 1
+compute path 14 5 16
+work 4 -
+set 1 auto += 1
+compute path 15 5 16
+work 4 -
+set 1 auto += 1
+guard 1 battery >= 30
+seq 3
+compute zone $clock $carry 64
+sel 64
+if 1 zone == 0
+seq 7
+compute path $dist0 1 16
+work $dist0 opponent
+sel 2
+if 1 ball0 > 0
+set 1 seen += 1
+wait ball0 30
+retry 3
+try 2
+set 2 ball0 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 1
+seq 7
+compute path $dist1 1 16
+work $dist1 opponent
+sel 2
+if 1 ball1 > 0
+set 1 seen += 1
+wait ball1 30
+retry 3
+try 2
+set 2 ball1 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 2
+seq 7
+compute path $dist2 1 16
+work $dist2 opponent
+sel 2
+if 1 ball2 > 0
+set 1 seen += 1
+wait ball2 30
+retry 3
+try 2
+set 2 ball2 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 3
+seq 7
+compute path $dist3 1 16
+work $dist3 opponent
+sel 2
+if 1 ball3 > 0
+set 1 seen += 1
+wait ball3 30
+retry 3
+try 2
+set 2 ball3 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 4
+seq 7
+compute path $dist4 1 16
+work $dist4 opponent
+sel 2
+if 1 ball4 > 0
+set 1 seen += 1
+wait ball4 30
+retry 3
+try 2
+set 2 ball4 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 5
+seq 7
+compute path $dist5 1 16
+work $dist5 opponent
+sel 2
+if 1 ball5 > 0
+set 1 seen += 1
+wait ball5 30
+retry 3
+try 2
+set 2 ball5 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 6
+seq 7
+compute path $dist6 1 16
+work $dist6 opponent
+sel 2
+if 1 ball6 > 0
+set 1 seen += 1
+wait ball6 30
+retry 3
+try 2
+set 2 ball6 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 7
+seq 7
+compute path $dist7 1 16
+work $dist7 opponent
+sel 2
+if 1 ball7 > 0
+set 1 seen += 1
+wait ball7 30
+retry 3
+try 2
+set 2 ball7 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 8
+seq 7
+compute path $dist8 1 16
+work $dist8 opponent
+sel 2
+if 1 ball8 > 0
+set 1 seen += 1
+wait ball8 30
+retry 3
+try 2
+set 2 ball8 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 9
+seq 7
+compute path $dist9 1 16
+work $dist9 opponent
+sel 2
+if 1 ball9 > 0
+set 1 seen += 1
+wait ball9 30
+retry 3
+try 2
+set 2 ball9 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 10
+seq 7
+compute path $dist10 1 16
+work $dist10 opponent
+sel 2
+if 1 ball10 > 0
+set 1 seen += 1
+wait ball10 30
+retry 3
+try 2
+set 2 ball10 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 11
+seq 7
+compute path $dist11 1 16
+work $dist11 opponent
+sel 2
+if 1 ball11 > 0
+set 1 seen += 1
+wait ball11 30
+retry 3
+try 2
+set 2 ball11 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 12
+seq 7
+compute path $dist12 1 16
+work $dist12 opponent
+sel 2
+if 1 ball12 > 0
+set 1 seen += 1
+wait ball12 30
+retry 3
+try 2
+set 2 ball12 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 13
+seq 7
+compute path $dist13 1 16
+work $dist13 opponent
+sel 2
+if 1 ball13 > 0
+set 1 seen += 1
+wait ball13 30
+retry 3
+try 2
+set 2 ball13 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 14
+seq 7
+compute path $dist14 1 16
+work $dist14 opponent
+sel 2
+if 1 ball14 > 0
+set 1 seen += 1
+wait ball14 30
+retry 3
+try 2
+set 2 ball14 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 15
+seq 7
+compute path $dist15 1 16
+work $dist15 opponent
+sel 2
+if 1 ball15 > 0
+set 1 seen += 1
+wait ball15 30
+retry 3
+try 2
+set 2 ball15 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 16
+seq 7
+compute path $dist16 1 16
+work $dist16 opponent
+sel 2
+if 1 ball16 > 0
+set 1 seen += 1
+wait ball16 30
+retry 3
+try 2
+set 2 ball16 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 17
+seq 7
+compute path $dist17 1 16
+work $dist17 opponent
+sel 2
+if 1 ball17 > 0
+set 1 seen += 1
+wait ball17 30
+retry 3
+try 2
+set 2 ball17 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 18
+seq 7
+compute path $dist18 1 16
+work $dist18 opponent
+sel 2
+if 1 ball18 > 0
+set 1 seen += 1
+wait ball18 30
+retry 3
+try 2
+set 2 ball18 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 19
+seq 7
+compute path $dist19 1 16
+work $dist19 opponent
+sel 2
+if 1 ball19 > 0
+set 1 seen += 1
+wait ball19 30
+retry 3
+try 2
+set 2 ball19 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 20
+seq 7
+compute path $dist20 1 16
+work $dist20 opponent
+sel 2
+if 1 ball20 > 0
+set 1 seen += 1
+wait ball20 30
+retry 3
+try 2
+set 2 ball20 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 21
+seq 7
+compute path $dist21 1 16
+work $dist21 opponent
+sel 2
+if 1 ball21 > 0
+set 1 seen += 1
+wait ball21 30
+retry 3
+try 2
+set 2 ball21 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 22
+seq 7
+compute path $dist22 1 16
+work $dist22 opponent
+sel 2
+if 1 ball22 > 0
+set 1 seen += 1
+wait ball22 30
+retry 3
+try 2
+set 2 ball22 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 23
+seq 7
+compute path $dist23 1 16
+work $dist23 opponent
+sel 2
+if 1 ball23 > 0
+set 1 seen += 1
+wait ball23 30
+retry 3
+try 2
+set 2 ball23 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 24
+seq 7
+compute path $dist24 1 16
+work $dist24 opponent
+sel 2
+if 1 ball24 > 0
+set 1 seen += 1
+wait ball24 30
+retry 3
+try 2
+set 2 ball24 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 25
+seq 7
+compute path $dist25 1 16
+work $dist25 opponent
+sel 2
+if 1 ball25 > 0
+set 1 seen += 1
+wait ball25 30
+retry 3
+try 2
+set 2 ball25 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 26
+seq 7
+compute path $dist26 1 16
+work $dist26 opponent
+sel 2
+if 1 ball26 > 0
+set 1 seen += 1
+wait ball26 30
+retry 3
+try 2
+set 2 ball26 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 27
+seq 7
+compute path $dist27 1 16
+work $dist27 opponent
+sel 2
+if 1 ball27 > 0
+set 1 seen += 1
+wait ball27 30
+retry 3
+try 2
+set 2 ball27 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 28
+seq 7
+compute path $dist28 1 16
+work $dist28 opponent
+sel 2
+if 1 ball28 > 0
+set 1 seen += 1
+wait ball28 30
+retry 3
+try 2
+set 2 ball28 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 29
+seq 7
+compute path $dist29 1 16
+work $dist29 opponent
+sel 2
+if 1 ball29 > 0
+set 1 seen += 1
+wait ball29 30
+retry 3
+try 2
+set 2 ball29 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 30
+seq 7
+compute path $dist30 1 16
+work $dist30 opponent
+sel 2
+if 1 ball30 > 0
+set 1 seen += 1
+wait ball30 30
+retry 3
+try 2
+set 2 ball30 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 31
+seq 7
+compute path $dist31 1 16
+work $dist31 opponent
+sel 2
+if 1 ball31 > 0
+set 1 seen += 1
+wait ball31 30
+retry 3
+try 2
+set 2 ball31 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 32
+seq 7
+compute path $dist32 1 16
+work $dist32 opponent
+sel 2
+if 1 ball32 > 0
+set 1 seen += 1
+wait ball32 30
+retry 3
+try 2
+set 2 ball32 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 33
+seq 7
+compute path $dist33 1 16
+work $dist33 opponent
+sel 2
+if 1 ball33 > 0
+set 1 seen += 1
+wait ball33 30
+retry 3
+try 2
+set 2 ball33 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 34
+seq 7
+compute path $dist34 1 16
+work $dist34 opponent
+sel 2
+if 1 ball34 > 0
+set 1 seen += 1
+wait ball34 30
+retry 3
+try 2
+set 2 ball34 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 35
+seq 7
+compute path $dist35 1 16
+work $dist35 opponent
+sel 2
+if 1 ball35 > 0
+set 1 seen += 1
+wait ball35 30
+retry 3
+try 2
+set 2 ball35 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 36
+seq 7
+compute path $dist36 1 16
+work $dist36 opponent
+sel 2
+if 1 ball36 > 0
+set 1 seen += 1
+wait ball36 30
+retry 3
+try 2
+set 2 ball36 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 37
+seq 7
+compute path $dist37 1 16
+work $dist37 opponent
+sel 2
+if 1 ball37 > 0
+set 1 seen += 1
+wait ball37 30
+retry 3
+try 2
+set 2 ball37 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 38
+seq 7
+compute path $dist38 1 16
+work $dist38 opponent
+sel 2
+if 1 ball38 > 0
+set 1 seen += 1
+wait ball38 30
+retry 3
+try 2
+set 2 ball38 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 39
+seq 7
+compute path $dist39 1 16
+work $dist39 opponent
+sel 2
+if 1 ball39 > 0
+set 1 seen += 1
+wait ball39 30
+retry 3
+try 2
+set 2 ball39 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 40
+seq 7
+compute path $dist40 1 16
+work $dist40 opponent
+sel 2
+if 1 ball40 > 0
+set 1 seen += 1
+wait ball40 30
+retry 3
+try 2
+set 2 ball40 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 41
+seq 7
+compute path $dist41 1 16
+work $dist41 opponent
+sel 2
+if 1 ball41 > 0
+set 1 seen += 1
+wait ball41 30
+retry 3
+try 2
+set 2 ball41 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 42
+seq 7
+compute path $dist42 1 16
+work $dist42 opponent
+sel 2
+if 1 ball42 > 0
+set 1 seen += 1
+wait ball42 30
+retry 3
+try 2
+set 2 ball42 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 43
+seq 7
+compute path $dist43 1 16
+work $dist43 opponent
+sel 2
+if 1 ball43 > 0
+set 1 seen += 1
+wait ball43 30
+retry 3
+try 2
+set 2 ball43 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 44
+seq 7
+compute path $dist44 1 16
+work $dist44 opponent
+sel 2
+if 1 ball44 > 0
+set 1 seen += 1
+wait ball44 30
+retry 3
+try 2
+set 2 ball44 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 45
+seq 7
+compute path $dist45 1 16
+work $dist45 opponent
+sel 2
+if 1 ball45 > 0
+set 1 seen += 1
+wait ball45 30
+retry 3
+try 2
+set 2 ball45 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 46
+seq 7
+compute path $dist46 1 16
+work $dist46 opponent
+sel 2
+if 1 ball46 > 0
+set 1 seen += 1
+wait ball46 30
+retry 3
+try 2
+set 2 ball46 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 47
+seq 7
+compute path $dist47 1 16
+work $dist47 opponent
+sel 2
+if 1 ball47 > 0
+set 1 seen += 1
+wait ball47 30
+retry 3
+try 2
+set 2 ball47 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 48
+seq 7
+compute path $dist48 1 16
+work $dist48 opponent
+sel 2
+if 1 ball48 > 0
+set 1 seen += 1
+wait ball48 30
+retry 3
+try 2
+set 2 ball48 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 49
+seq 7
+compute path $dist49 1 16
+work $dist49 opponent
+sel 2
+if 1 ball49 > 0
+set 1 seen += 1
+wait ball49 30
+retry 3
+try 2
+set 2 ball49 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 50
+seq 7
+compute path $dist50 1 16
+work $dist50 opponent
+sel 2
+if 1 ball50 > 0
+set 1 seen += 1
+wait ball50 30
+retry 3
+try 2
+set 2 ball50 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 51
+seq 7
+compute path $dist51 1 16
+work $dist51 opponent
+sel 2
+if 1 ball51 > 0
+set 1 seen += 1
+wait ball51 30
+retry 3
+try 2
+set 2 ball51 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 52
+seq 7
+compute path $dist52 1 16
+work $dist52 opponent
+sel 2
+if 1 ball52 > 0
+set 1 seen += 1
+wait ball52 30
+retry 3
+try 2
+set 2 ball52 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 53
+seq 7
+compute path $dist53 1 16
+work $dist53 opponent
+sel 2
+if 1 ball53 > 0
+set 1 seen += 1
+wait ball53 30
+retry 3
+try 2
+set 2 ball53 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 54
+seq 7
+compute path $dist54 1 16
+work $dist54 opponent
+sel 2
+if 1 ball54 > 0
+set 1 seen += 1
+wait ball54 30
+retry 3
+try 2
+set 2 ball54 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 55
+seq 7
+compute path $dist55 1 16
+work $dist55 opponent
+sel 2
+if 1 ball55 > 0
+set 1 seen += 1
+wait ball55 30
+retry 3
+try 2
+set 2 ball55 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 56
+seq 7
+compute path $dist56 1 16
+work $dist56 opponent
+sel 2
+if 1 ball56 > 0
+set 1 seen += 1
+wait ball56 30
+retry 3
+try 2
+set 2 ball56 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 57
+seq 7
+compute path $dist57 1 16
+work $dist57 opponent
+sel 2
+if 1 ball57 > 0
+set 1 seen += 1
+wait ball57 30
+retry 3
+try 2
+set 2 ball57 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 58
+seq 7
+compute path $dist58 1 16
+work $dist58 opponent
+sel 2
+if 1 ball58 > 0
+set 1 seen += 1
+wait ball58 30
+retry 3
+try 2
+set 2 ball58 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 59
+seq 7
+compute path $dist59 1 16
+work $dist59 opponent
+sel 2
+if 1 ball59 > 0
+set 1 seen += 1
+wait ball59 30
+retry 3
+try 2
+set 2 ball59 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 60
+seq 7
+compute path $dist60 1 16
+work $dist60 opponent
+sel 2
+if 1 ball60 > 0
+set 1 seen += 1
+wait ball60 30
+retry 3
+try 2
+set 2 ball60 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 61
+seq 7
+compute path $dist61 1 16
+work $dist61 opponent
+sel 2
+if 1 ball61 > 0
+set 1 seen += 1
+wait ball61 30
+retry 3
+try 2
+set 2 ball61 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 62
+seq 7
+compute path $dist62 1 16
+work $dist62 opponent
+sel 2
+if 1 ball62 > 0
+set 1 seen += 1
+wait ball62 30
+retry 3
+try 2
+set 2 ball62 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+if 1 zone == 63
+seq 7
+compute path $dist63 1 16
+work $dist63 opponent
+sel 2
+if 1 ball63 > 0
+set 1 seen += 1
+wait ball63 30
+retry 3
+try 2
+set 2 ball63 = 0 carry += 1
+compute path $carry 2 16
+work 2 -
+sel 2
+if 1 carry >= 3
+seq 3
+work 15 opponent
+retry 2
+try 3
+set 2 score += $carry carry = 0
+set 1 trips += 1
+seq 2
+work 8 -
+charge battery 90

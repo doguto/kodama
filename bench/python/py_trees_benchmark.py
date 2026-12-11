@@ -185,6 +185,226 @@ class FinishDelivery(py_trees.behaviour.Behaviour):
         return Status.SUCCESS
 
 
+# ---- 独自ロボコン（trees/spec/contests/）. 仕様は bench/contests/generate.py が書き、src/common/contest.hpp と同じに読む ----
+
+SPEC_DIRECTORY = Path(__file__).resolve().parent.parent / "trees" / "spec" / "contests"
+CONTESTS = ("shooter", "relay", "treasure", "factory", "team")
+COMPARE = {"==": lambda a, b: a == b, "!=": lambda a, b: a != b, "<": lambda a, b: a < b,
+           "<=": lambda a, b: a <= b, ">": lambda a, b: a > b, ">=": lambda a, b: a >= b}
+
+
+class Spec:
+    def __init__(self, name: str):
+        self.name = name
+        self.score = ""
+        self.variables: dict[str, int] = {}
+        self.events: list[tuple[str, str, list[int]]] = []
+        lines = [line.split() for line in (SPEC_DIRECTORY / f"{name}.txt").read_text().splitlines()
+                 if line and not line.startswith("#")]
+        index = 0
+        while lines[index][0] != "tree":
+            head, *rest = lines[index]
+            if head == "score":
+                self.score = rest[0]
+            elif head == "var":
+                self.variables[rest[0]] = int(rest[1])
+            elif head == "event":
+                self.events.append((rest[0], rest[1], [int(value) for value in rest[2:]]))
+            index += 1
+        self.lines = lines[index + 1:]
+
+    def apply_events(self, change: int, blackboard: "Blackboard") -> None:
+        """src/common/contest.hpp の apply_events と同じ"""
+        for kind, key, argument in self.events:
+            if kind == "pulse":
+                blackboard.set(key, 1 if (change - argument[1]) % argument[0] < argument[2] else 0)
+            elif kind == "set":
+                if (change - argument[1]) % argument[0] == 0:
+                    blackboard.set(key, argument[2])
+            elif kind == "cycle":
+                blackboard.set(key, argument[1 + (change // argument[0]) % (len(argument) - 1)])
+            elif kind == "clock":
+                blackboard.set(key, change % argument[0])
+            elif kind == "drain":
+                blackboard.set(key, max(argument[1], blackboard.get(key) - argument[0]))
+
+
+def operand_keys(*tokens: str) -> list[str]:
+    return [token[1:] for token in tokens if token.startswith("$")]
+
+
+class ContestLeaf(py_trees.behaviour.Behaviour):
+    """変数を読み書きする葉. $key は変数、それ以外は数"""
+
+    def __init__(self, name: str, reads: list[str], writes: list[str]):
+        super().__init__(name=name)
+        self.blackboard = self.attach_blackboard_client()
+        for key in set(reads) - set(writes):
+            self.blackboard.register_key(key=key, access=Access.READ)
+        for key in set(writes):
+            self.blackboard.register_key(key=key, access=Access.WRITE)
+
+    def value(self, token: str) -> int:
+        return self.blackboard.get(token[1:]) if token.startswith("$") else int(token)
+
+
+class Conditions(ContestLeaf):
+    """条件をすべて満たせば Success"""
+
+    def __init__(self, conditions: list[tuple[str, str, str]]):
+        super().__init__("Conditions", [key for key, _, _ in conditions] + operand_keys(*[value for _, _, value in conditions]), [])
+        self.conditions = [(key, COMPARE[op], value) for key, op, value in conditions]
+
+    def update(self) -> Status:
+        for key, compare, value in self.conditions:
+            if not compare(self.blackboard.get(key), self.value(value)):
+                return Status.FAILURE
+        return Status.SUCCESS
+
+
+class Work(ContestLeaf):
+    """ticks tick かけて終わる動作. hold が 0 でない間は進まない"""
+
+    def __init__(self, ticks: str, hold: str):
+        super().__init__("Work", operand_keys(ticks) + ([hold] if hold != "-" else []), [])
+        self.ticks = ticks
+        self.hold = hold if hold != "-" else ""
+        self.elapsed = 0
+
+    def initialise(self) -> None:
+        self.elapsed = 0
+
+    def update(self) -> Status:
+        if self.hold and self.blackboard.get(self.hold) != 0:
+            return Status.RUNNING
+        self.elapsed += 1
+        return Status.SUCCESS if self.elapsed >= self.value(self.ticks) else Status.RUNNING
+
+
+class WaitFor(ContestLeaf):
+    """flag が正になるまで待つ. budget tick 待っても来なければ失敗"""
+
+    def __init__(self, flag: str, budget: int):
+        super().__init__("WaitFor", [flag], [])
+        self.flag = flag
+        self.budget = budget
+        self.waited = 0
+
+    def initialise(self) -> None:
+        self.waited = 0
+
+    def update(self) -> Status:
+        if self.blackboard.get(self.flag) > 0:
+            return Status.SUCCESS
+        self.waited += 1
+        return Status.FAILURE if self.waited >= self.budget else Status.RUNNING
+
+
+class Try(ContestLeaf):
+    """ticks tick かけて試し、1回おきに失敗する"""
+
+    def __init__(self, ticks: int):
+        super().__init__("Try", [], [])
+        self.ticks = ticks
+        self.elapsed = 0
+        self.attempts = 0
+
+    def initialise(self) -> None:
+        self.elapsed = 0
+
+    def update(self) -> Status:
+        self.elapsed += 1
+        if self.elapsed < self.ticks:
+            return Status.RUNNING
+        self.attempts += 1
+        return Status.FAILURE if self.attempts % 2 == 1 else Status.SUCCESS
+
+
+class ChargeTo(ContestLeaf):
+    """level を 1 tick に 1 ずつ上げ、target に届いたら終わる"""
+
+    def __init__(self, level: str, target: int):
+        super().__init__("ChargeTo", [], [level])
+        self.level = level
+        self.target = target
+
+    def update(self) -> Status:
+        level = self.blackboard.get(self.level) + 1
+        self.blackboard.set(self.level, level)
+        return Status.SUCCESS if level >= self.target else Status.RUNNING
+
+
+class Compute(ContestLeaf):
+    """すぐ終わる計算. out = (a * 7 + b) % mod"""
+
+    def __init__(self, out: str, a: str, b: str, mod: int):
+        super().__init__("Compute", operand_keys(a, b), [out])
+        self.out, self.a, self.b, self.mod = out, a, b, mod
+
+    def update(self) -> Status:
+        self.blackboard.set(self.out, (self.value(self.a) * 7 + self.value(self.b)) % self.mod)
+        return Status.SUCCESS
+
+
+class Assign(ContestLeaf):
+    """kodama・BT.CPP の Script に当たる代入. op は = か +="""
+
+    def __init__(self, assignments: list[tuple[str, str, str]]):
+        values = [value for _, _, value in assignments]
+        super().__init__("Assign", operand_keys(*values), [key for key, _, _ in assignments])
+        self.assignments = assignments
+
+    def update(self) -> Status:
+        for key, op, value in self.assignments:
+            self.blackboard.set(key, self.value(value) + (self.blackboard.get(key) if op == "+=" else 0))
+        return Status.SUCCESS
+
+
+def build_contest(spec: Spec) -> py_trees.behaviour.Behaviour:
+    """guard は memory=False の Sequence（BT.CPP の ReactiveSequence）、if は memory=True の Sequence の先頭の条件.
+    Parallel・Retry は py_trees のもの. Parallel は子が1つ失敗した時点で失敗し、Retry は次の tick でやり直す"""
+    lines = iter(spec.lines)
+
+    def node() -> py_trees.behaviour.Behaviour:
+        kind, *words = next(lines)
+        if kind in ("seq", "sel", "par"):
+            children = [node() for _ in range(int(words[0]))]
+            if kind == "seq":
+                return py_trees.composites.Sequence(name="Sequence", memory=True, children=children)
+            if kind == "sel":
+                return py_trees.composites.Selector(name="Selector", memory=True, children=children)
+            return py_trees.composites.Parallel(
+                name="Parallel", policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=True), children=children)
+        if kind in ("guard", "if"):
+            count = int(words[0])
+            conditions = [tuple(words[1 + 3 * index:4 + 3 * index]) for index in range(count)]
+            return py_trees.composites.Sequence(name=kind, memory=kind == "if", children=[Conditions(conditions), node()])
+        if kind == "retry":
+            return py_trees.decorators.Retry(name="Retry", child=node(), num_failures=int(words[0]))
+        if kind == "work":
+            return Work(words[0], words[1])
+        if kind == "wait":
+            return WaitFor(words[0], int(words[1]))
+        if kind == "try":
+            return Try(int(words[0]))
+        if kind == "compute":
+            return Compute(words[0], words[1], words[2], int(words[3]))
+        if kind == "charge":
+            return ChargeTo(words[0], int(words[1]))
+        if kind == "set":
+            count = int(words[0])
+            return Assign([tuple(words[1 + 3 * index:4 + 3 * index]) for index in range(count)])
+        raise ValueError(f"unknown node: {kind}")
+
+    return node()
+
+
+def run_contest(spec: Spec, tree: py_trees.trees.BehaviourTree, blackboard: Blackboard) -> dict[str, float]:
+    result = latency(200000, 10, tree.tick, lambda change: spec.apply_events(change, blackboard))
+    print(f"{spec.name}: py_trees scored {blackboard.get(spec.score)}", file=sys.stderr)
+    return result
+
+
 # py_trees の memory=True の Sequence・Selector は Running の子から再開し（BT.CPP の Sequence・Fallback）、
 # memory=False は毎 tick 先頭の子から評価し直す（BT.CPP の ReactiveSequence・ReactiveFallback）
 def build(group: str, label: str, size: int) -> py_trees.behaviour.Behaviour | None:
@@ -342,6 +562,13 @@ def main() -> None:
         tree = py_trees.trees.BehaviourTree(root=build(group, "", 0))
         for label, nanoseconds in run(tree, blackboard).items():
             print(f"{group},{label},0,py_trees,{nanoseconds:.1f},", flush=True)
+
+    for name in CONTESTS:
+        spec = Spec(name)
+        blackboard = Blackboard(spec.variables)
+        tree = py_trees.trees.BehaviourTree(root=build_contest(spec))
+        for label, nanoseconds in run_contest(spec, tree, blackboard).items():
+            print(f"{name},{label},0,py_trees,{nanoseconds:.1f},", flush=True)
 
 
 if __name__ == "__main__":

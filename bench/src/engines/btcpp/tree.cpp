@@ -3,6 +3,7 @@
 #include <string>
 
 #include "engines/btcpp/nodes/charge.hpp"
+#include "engines/btcpp/nodes/contest.hpp"
 #include "engines/btcpp/nodes/counter.hpp"
 #include "engines/btcpp/nodes/grasp.hpp"
 #include "engines/btcpp/nodes/is_battery_low.hpp"
@@ -26,6 +27,7 @@ Tree::Tree(const std::string& file, const std::string& id, const Variables& vari
   factory_.registerNodeType<WaitForItem>("WaitForItem");
   factory_.registerNodeType<Grasp>("Grasp");
   factory_.registerNodeType<Charge>("Charge");
+  contest::register_nodes(factory_);
 
   factory_.registerBehaviorTreeFromFile(std::string(BENCH_TREE_DIRECTORY) + "/btcpp/" + file + ".xml");
 
