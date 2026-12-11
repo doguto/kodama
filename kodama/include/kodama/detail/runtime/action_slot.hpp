@@ -7,10 +7,4 @@ struct UsesActionSlot {
   explicit UsesActionSlot() = default;
 };
 
-// Action の枠を使わない Action にする。黒板のほかに作用せずすぐ終わる Script と定数だけが渡す。
-// ユーザーの Action が枠を使わずにすむと、Action は 1 tick に1回という約束が破れる
-struct InstantAction {
-  explicit InstantAction() = default;
-};
-
 }  // namespace kodama::detail

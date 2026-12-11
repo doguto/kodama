@@ -82,10 +82,17 @@ struct Approach : Action {
   void on_halt() override { /* 停止 */ }
 };
 
+// すぐ終わる葉. Running にならないので、1 tick の中で他の葉と続けて実行される
+struct SetGoal : SyncAction {
+  Out<double> goal{this, "goal"};
+  NodeResult tick() override { goal.set(1.0); return done(Status::Success); }
+};
+
 int main() {
   TreeBuilder builder;
   builder.register_condition<IsTargetVisible>("IsTargetVisible");
   builder.register_node<Approach>("Approach");
+  builder.register_node<SetGoal>("SetGoal");
 
   // 定義ファイルの検査・葉の生成・ポートの解決は、ここですべて終わる
   auto blackboard = std::make_shared<Blackboard>();

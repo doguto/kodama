@@ -5,6 +5,19 @@
 
 using namespace test;
 
+// すぐ終わる葉. 入るたびに count を増やし、ok に応じて終わる
+struct Quick : SyncAction {
+  In<int> ok{this, "ok", 1};
+  Out<int> count{this, "count"};
+  inline static int ticks = 0;
+
+  NodeResult tick() override {
+    ticks++;
+    count.set(ticks);
+    return done(*ok ? Status::Success : Status::Failure);
+  }
+};
+
 int main() {
   // 定義ファイルどおりの木で実行系を確かめる。最適化は test_optimizer で確かめる
   Fixture::optimization = false;
@@ -766,6 +779,39 @@ int main() {
     CHECK(has(error_of([&] { fixture.builder.build({{main_xml, "main.xml"}}, "Main"); }), "main.xml:1:35: unknown tree 'Work'"));
     CHECK(has(error_of([&] { fixture.builder.build({{main_xml, "main.xml"}, {"<Kodama><Tree id='Work'><Nope/></Tree></Kodama>", "work.xml"}}, "Main"); }),
               "work.xml:1:25: unknown node type 'Nope'"));
+  }
+
+  // SyncAction は Action の枠を使わず、同じ tick の中で続けて tick される
+  {
+    Fixture fixture;
+    fixture.builder.register_node<Quick>("Quick");
+    auto blackboard = std::make_shared<Blackboard>();
+    auto tree = fixture.build("<Sequence><Quick count='{c}'/><Quick count='{c}'/><S/><Quick count='{c}'/><S/><Quick count='{n}'/></Sequence>", blackboard);
+
+    Quick::ticks = 0;
+    CHECK(tree->tick() == Status::Running);  // Quick 2つと S0 が進み、S0 のあとの Quick も同じ tick に進む
+    CHECK(Quick::ticks == 3 && fixture.scripts[0]->ticks == 1 && fixture.scripts[1]->ticks == 0);
+    CHECK(tree->tick() == Status::Success);  // S1 と最後の Quick
+    CHECK(Quick::ticks == 4 && fixture.scripts[1]->ticks == 1);
+    CHECK(blackboard->get<int>("n") == 4);
+  }
+
+  // SyncAction の Failure で Fallback が次の子に進み、Running の Action の前でも止まらない
+  {
+    Fixture fixture;
+    fixture.builder.register_node<Quick>("Quick");
+    auto tree = fixture.build("<Fallback><Quick ok='0' count='{c}'/><Quick ok='0' count='{c}'/><Quick ok='1' count='{c}'/><S/></Fallback>");
+
+    Quick::ticks = 0;
+    CHECK(tree->tick() == Status::Success);  // 1 tick で終わる
+    CHECK(Quick::ticks == 3 && fixture.scripts[0]->ticks == 0);
+  }
+
+  // SyncAction は子を持てない
+  {
+    Fixture fixture;
+    fixture.builder.register_node<Quick>("Quick");
+    CHECK(has(error_of([&] { fixture.build("<Quick count='{c}'><S/></Quick>"); }), "'Quick' is an action and cannot have a child"));
   }
 
   return report();

@@ -19,9 +19,6 @@ class Action : public Node {
   // Running 中に外から中断されたときだけ呼ばれる
   virtual void on_halt() {}
 
- protected:
-  explicit Action(detail::InstantAction) {}
-
  private:
   NodeResult tick() final;
   void halt() final;
