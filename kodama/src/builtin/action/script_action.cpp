@@ -2,11 +2,11 @@
 
 namespace kodama::builtin {
 
-Status ScriptAction::on_tick() {
+NodeResult ScriptAction::tick() {
   for (const auto& assignment : assignments_) {
     assignment->execute();
   }
-  return Status::Success;
+  return done(Status::Success);
 }
 
 }  // namespace kodama::builtin

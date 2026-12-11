@@ -1,14 +1,14 @@
 #pragma once
-#include "kodama/runtime/action.hpp"
+#include "kodama/runtime/sync_action.hpp"
 
 namespace kodama::builtin {
 
-// 最適化でできた定数。Action の枠を使わない
-class ConstantAction final : public Action {
+// 最適化でできた定数
+class ConstantAction final : public SyncAction {
  public:
-  explicit ConstantAction(const Status status) : Action(detail::InstantAction{}), status_(status) {}
+  explicit ConstantAction(const Status status) : status_(status) {}
 
-  Status on_tick() override { return status_; }
+  NodeResult tick() override { return done(status_); }
 
  private:
   Status status_;
