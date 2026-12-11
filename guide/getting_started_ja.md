@@ -17,7 +17,7 @@
 include(FetchContent)
 FetchContent_Declare(kodama
   GIT_REPOSITORY https://github.com/doguto/kodama.git
-  GIT_TAG v0.1.0
+  GIT_TAG v0.2.0
   SOURCE_SUBDIR kodama)
 set(KODAMA_BUILD_TESTS OFF)
 FetchContent_MakeAvailable(kodama)

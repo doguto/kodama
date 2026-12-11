@@ -1,10 +1,10 @@
 #!/bin/sh
 # curl -fsSL https://raw.githubusercontent.com/doguto/kodama/main/install.sh | sh
-#   KODAMA_VERSION  取得するタグかブランチ（既定 v0.1.0）
+#   KODAMA_VERSION  取得するタグかブランチ（既定 v0.2.0）
 #   PREFIX          入れ先（既定 ~/.local）
 set -eu
 
-version="${KODAMA_VERSION:-v0.1.0}"
+version="${KODAMA_VERSION:-v0.2.0}"
 prefix="${PREFIX:-$HOME/.local}"
 
 for command in curl tar cmake; do
