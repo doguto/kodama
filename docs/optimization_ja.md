@@ -33,6 +33,7 @@
 | 入れ子の平坦化 | `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)`（同じ種類同士のみ） |
 | 定数の子の除去 | 止める定数より後ろの子を削除 |
 | 子が1つの制御ノードの除去 | `Sequence(x)` → `x` |
+| すぐ終わる子のまとめ | `Sequence(a, b, Move)` → `Sequence(SyncSequence(a, b), Move)`. `SyncAction`・`Script`・定数が2つ以上続くところを、strand に積まず続けて tick する1つの葉に（`Sequence`・`Fallback` のみ） |
 | スロット配置 | 未作成のキーをアラインメント順に1つの領域へ |
 
 ## 性能

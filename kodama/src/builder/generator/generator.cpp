@@ -18,6 +18,7 @@
 #include "builtin/control/parallel_node.hpp"
 #include "builtin/control/sequence_node.hpp"
 #include "builtin/control/switch_node.hpp"
+#include "builtin/control/sync_sequence_node.hpp"
 #include "builtin/decorator/delay_node.hpp"
 #include "builtin/decorator/force_failure_node.hpp"
 #include "builtin/decorator/force_success_node.hpp"
@@ -173,6 +174,11 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         created = place<builtin::FallbackNode>(node_memory);
         break;
 
+      case Kind::SyncSequence:
+      case Kind::SyncFallback:
+        created = place<builtin::SyncSequenceNode>(node_memory, node.kind == Kind::SyncSequence ? Status::Failure : Status::Success);
+        break;
+
       case Kind::Parallel:
         created = place<builtin::ParallelNode>(node_memory, *out, control->children.size(), control->parameter, control->second_parameter);
         break;
@@ -232,6 +238,18 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     }
 
     nodes[index] = std::move(created);
+  }
+
+  // まとめたノードには、子を添字ではなく直接渡す
+  for (uint32_t index = 0; index < flat.nodes.size(); index++) {
+    const Kind kind = flat.nodes[index].kind;
+    if (kind != Kind::SyncSequence && kind != Kind::SyncFallback) continue;
+
+    std::vector<Node*> children;
+    for (uint32_t child = flat.first_child(index); child < flat.nodes[index].end; child = flat.next_sibling(child)) {
+      children.push_back(nodes[child].get());
+    }
+    static_cast<builtin::SyncSequenceNode&>(*nodes[index]).set_children(std::move(children));
   }
 
   out->nodes_ = std::move(nodes);

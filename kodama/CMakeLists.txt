@@ -55,6 +55,7 @@ add_library(kodama
   src/builder/optimizer/single_child_optimizer.cpp
   src/builder/optimizer/slot_layout_optimizer.cpp
   src/builder/optimizer/status_map_optimizer.cpp
+  src/builder/optimizer/sync_group_optimizer.cpp
   src/builder/optimizer/transparent_decorator_optimizer.cpp
   src/builder/parser/xml.cpp
   src/builder/tree_builder.cpp
@@ -67,6 +68,7 @@ add_library(kodama
   src/builtin/control/parallel_node.cpp
   src/builtin/control/sequence_node.cpp
   src/builtin/control/switch_node.cpp
+  src/builtin/control/sync_sequence_node.cpp
   src/builtin/decorator/delay_node.cpp
   src/builtin/decorator/force_failure_node.cpp
   src/builtin/decorator/force_success_node.cpp

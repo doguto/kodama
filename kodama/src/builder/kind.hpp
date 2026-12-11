@@ -57,6 +57,10 @@ enum class Kind : uint8_t {
 
   // 最適化でできた定数。いつも同じ Status を返し、Action に数えない
   Constant,
+
+  // 最適化でまとめた、すぐ終わる子だけの Sequence・Fallback。子を strand に積まず、その場で順に tick する
+  SyncSequence,
+  SyncFallback,
 };
 
 const char* kind_name(Kind kind);
