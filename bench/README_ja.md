@@ -21,7 +21,7 @@ OS: Ubuntu 24.04.5 LTS（クラウドの VM）
 CPU: Intel Xeon 2.30GHz（4 vCPU）
 コンパイラ: GCC 13.3（Release）
 
-1 vCPU に固定し 10回実行した中での中央値（`subtree` のみ別の10回）. ケース毎の四分位範囲は中央値の 10% 程度（配達ロボットの p50 は 4〜9%、bt.cc のみ 27%）.
+1 vCPU に固定し 10回実行した中での中央値. ケース毎の四分位範囲は多くが中央値の 10% 以下（中央値で 7%）. 5 ns 前後のケース（kodama の `subtree` など）は 1〜2 ns の揺れで 40〜50%. 配達ロボットの p50 は 2〜3%（bt.cc のみ 24%）.
 
 ## 計測ケース
 
@@ -50,9 +50,9 @@ CPU: Intel Xeon 2.30GHz（4 vCPU）
 | --- | --- |
 | `Sequence<N>` | Sequence の下に Noop を N 個（深さ 1） |
 
-Sequence が最後まで終わるまで（1周）の時間. kodama は 1 tick に Action を1つしか進めないため1周に N tick、他のライブラリは 1 tick.
+Sequence が最後まで終わるまで（1周）の時間. `Noop` はすぐ終わる葉（kodama は `SyncAction`、BT.CPP は `SyncActionNode`）なので、どのライブラリも1周は 1 tick.
 
-N=1024 の1周は kodama 7.0 μs（1 tick あたり約 6.8 ns）. 1 tick に N 個を進める BrainTree（2.2 μs）・beehive（3.8 μs）の方が速い. BT.CPP は 155 μs.
+N=1024 の1周は kodama 3.8 μs（葉1個あたり約 3.7 ns）で beehive（3.8 μs）と同程度. BrainTree は 2.2 μs、BT.CPP は 155 μs.
 
 ![wide sequence](results/charts/wide_sequence.svg)
 
@@ -67,8 +67,8 @@ N=1024 の1周は kodama 7.0 μs（1 tick あたり約 6.8 ns）. 1 tick に N �
 
 1 tick の時間. 最適化ではなく実行方式（ストランド）の効果を見るため、kodama は最適化を切って計測（最適化ありでは単一子の Sequence が畳まれ、`Sequence<N>` は葉1個になる）. BT.CPP は XML の入れ子を 256 段までしか読めないため、深さは 200 まで.
 
-- `Sequence<N>`: kodama は実行中経路の先端から再開するため、深さによらず 4〜5 ns で一定. 他のライブラリは毎 tick 根から Running の子をたどり直すため深さに比例（深さ 200 で BrainTree 762 ns、BT.CPP 19.9 μs）
-- `Check<N>`: 毎 tick 全段の条件を評価するため kodama も深さに比例（1段あたり約 4.3 ns、深さ 200 で 859 ns）. 深さ 200 で BrainTree 3.1 μs、bt.cc 8.1 μs、BT.CPP 63 μs
+- `Sequence<N>`: kodama は実行中経路の先端から再開するため、深さによらず約 5 ns で一定. 他のライブラリは毎 tick 根から Running の子をたどり直すため深さに比例（深さ 200 で BrainTree 802 ns、BT.CPP 20.8 μs）
+- `Check<N>`: 毎 tick 全段の条件を評価するため kodama も深さに比例（1段あたり約 4.0 ns、深さ 200 で 798 ns）. 深さ 200 で BrainTree 3.2 μs、bt.cc 8.3 μs、BT.CPP 63 μs
 
 ![depth sequence](results/charts/depth_sequence.svg)
 ![depth check](results/charts/depth_check.svg)
@@ -83,7 +83,7 @@ N=1024 の1周は kodama 7.0 μs（1 tick あたり約 6.8 ns）. 1 tick に N �
 
 1 tick の時間（どのライブラリも 1 tick で Sequence が終わる）. ビルド時の最適化の効果を見るため、kodama は最適化あり・なしの両方を計測. 最適化ありでは隣り合う Script を1つにまとめる（[`docs/optimization_ja.md`](../docs/optimization_ja.md)）. BT.CPP は `Script` ノード. bt.cc・BrainTree・beehive・py_trees にはスクリプトがないため、同じ処理を C++・Python の葉（`Increment`）で記述（スクリプトの解釈がない分、これらに有利）.
 
-N=256 で kodama は最適化あり 695 ns、なし 1.9 μs（2.7倍）. C++ の葉の beehive（886 ns）より速い. BT.CPP は Script 1個につき1回メモリを確保し 101 μs.
+N=256 で kodama は最適化あり 558 ns、なし 1.6 μs（2.9倍）. C++ の葉の beehive（859 ns）より速い. BT.CPP は Script 1個につき1回メモリを確保し 109 μs.
 
 ![script sequence](results/charts/script_sequence.svg)
 
@@ -97,7 +97,7 @@ N=256 で kodama は最適化あり 695 ns、なし 1.9 μs（2.7倍）. C++ の
 
 1 tick の時間. kodama は最適化あり・なしの両方を計測. kodama は SubTree を構築時に展開し、キーもスロットに解決する（最適化の有無によらない）. BT.CPP は SubTree ごとにノードとブラックボードを持ち、引数はリマップで親のブラックボードにつなぐ. bt.cc（`Subtree`）・beehive（`tree()`）のツリーは引数を取らないため、`x` はコードで直接渡す. BrainTree・py_trees には SubTree の仕組みがないため対象外.
 
-kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定. 他のライブラリは深さに比例し、深さ 200 で beehive 564 ns、bt.cc 3.8 μs、BT.CPP 46.9 μs（1段あたり約 230 ns. リマップされたキーの読み込みで親のブラックボードをたどるため）.
+kodama は最適化の有無によらず、深さによらず約 5 ns で一定. 他のライブラリは深さに比例し、深さ 200 で beehive 219 ns、bt.cc 1.6 μs、BT.CPP 26.1 μs（1段あたり約 130 ns. リマップされたキーの読み込みで親のブラックボードをたどるため）.
 
 ![subtree nest](results/charts/subtree_nest.svg)
 
@@ -116,7 +116,7 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 
 ![delivery](results/charts/delivery.svg)
 
-20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 237 μs、kodama 5.9 μs で 41倍となり、1 tick あたりの比較（平均で 35倍）と同程度.
+20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は何 tick もかかる Action（`MoveTo`・`WaitForItem`・`Charge`）を 1 tick に1つしか進めないため、その切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 239 μs、kodama 5.9 μs で 40倍となり、1 tick あたりの比較（平均で 35倍）と同程度.
 
 #### 条件30個の Reactive なツリー
 
@@ -148,14 +148,14 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 
 | ノード | 動作 |
 | --- | --- |
-| `Noop` | 常に Success |
+| `Noop` | 常に Success（kodama は `SyncAction`、BT.CPP は `SyncActionNode`） |
 | `Running` | 常に Running |
 | `Counter` | 入ってから `limit` 回目の tick で Success、それまで Running |
 | `IsPositive` | 入力 `x` > 0 で Success（kodama では真） |
 | `IsBatteryLow` | 入力 `battery` < `threshold` で Success（kodama では真） |
 | `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまで Running |
 | `WaitForItem` | 入力 `visible` > 0 で Success、それまで Running |
-| `Grasp` | 1回おきに Failure. 成功時は出力 `holding` に 1 |
+| `Grasp` | 1回おきに Failure. 成功時は出力 `holding` に 1（kodama は `SyncAction`、BT.CPP は `SyncActionNode`） |
 | `Observe` | 入力 `value` を毎 tick 読み、Running を返し続ける |
 | `Increment` | `x` に 1 を足して Success（kodama・BT.CPP の Script `x += 1` に当たる. スクリプトのないライブラリのみ） |
 | `Charge` | 入力 `battery` が `target` に達するまで Running、出力 `charging` に 1. 終了時と halt で 0 |

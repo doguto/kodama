@@ -20,7 +20,7 @@ ENGINES = {
 SCALING_TITLES = {
     ("wide", "Sequence"): (
         "Sequence with N Noop leaves (depth 1)",
-        "one full pass of the Sequence, per N. kodama takes N ticks (one Action per tick), the others 1 tick",
+        "one full pass of the Sequence (1 tick), per N",
     ),
     ("depth", "Sequence"): (
         "Nested Sequences of depth N, leaf keeps Running",
