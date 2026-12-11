@@ -17,6 +17,7 @@
 #include "builtin/control/parallel_all_node.hpp"
 #include "builtin/control/parallel_node.hpp"
 #include "builtin/control/sequence_node.hpp"
+#include "builtin/control/sequence_with_memory_node.hpp"
 #include "builtin/control/switch_node.hpp"
 #include "builtin/control/sync_fallback_node.hpp"
 #include "builtin/control/sync_sequence_node.hpp"
@@ -122,7 +123,7 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     return object;
   };
 
-  script::CallCompiler call = [&](const script::Expression& expression) -> std::unique_ptr<script::BooleanExpression> {
+  const script::CallCompiler call = [&](const script::Expression& expression) -> std::unique_ptr<script::BooleanExpression> {
     ir::Ports ports;
     for (auto& argument : expression.arguments) {
       ports.emplace_back(argument.port, ir::Argument{argument.is_key ? ir::Argument::Form::Key : ir::Argument::Form::Literal, argument.text});
@@ -167,8 +168,11 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         break;
 
       case Kind::Sequence:
+        created = place<builtin::SequenceNode>(node_memory);
+        break;
+
       case Kind::SequenceWithMemory:
-        created = place<builtin::SequenceNode>(node_memory, node.kind == Kind::SequenceWithMemory);
+        created = place<builtin::SequenceWithMemoryNode>(node_memory);
         break;
 
       case Kind::Fallback:

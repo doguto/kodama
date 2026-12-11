@@ -9,7 +9,7 @@ NodeResult SequenceNode::tick() {
 
 NodeResult SequenceNode::next(const Status child_status) {
   if (child_status == Status::Failure) {
-    if (!memory_) position_ = 0;
+    position_ = 0;
     return done(Status::Failure);
   }
 

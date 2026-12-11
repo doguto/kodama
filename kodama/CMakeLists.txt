@@ -67,6 +67,7 @@ add_library(kodama
   src/builtin/control/parallel_all_node.cpp
   src/builtin/control/parallel_node.cpp
   src/builtin/control/sequence_node.cpp
+  src/builtin/control/sequence_with_memory_node.cpp
   src/builtin/control/switch_node.cpp
   src/builtin/control/sync_fallback_node.cpp
   src/builtin/control/sync_sequence_node.cpp
