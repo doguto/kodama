@@ -34,7 +34,7 @@ curl -fsSL https://raw.githubusercontent.com/doguto/kodama/main/install.sh | sh
 ```
 
 ```cmake
-find_package(kodama 0.1 REQUIRED)
+find_package(kodama 0.2 REQUIRED)
 target_link_libraries(app PRIVATE kodama::kodama)
 ```
 

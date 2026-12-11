@@ -6,7 +6,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 if(NOT TARGET kodama::kodama)
-  find_package(kodama 0.1 QUIET)
+  find_package(kodama 0.2 QUIET)
 endif()
 if(NOT TARGET kodama::kodama)
   set(KODAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
