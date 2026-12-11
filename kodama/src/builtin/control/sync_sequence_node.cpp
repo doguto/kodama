@@ -10,9 +10,9 @@ NodeResult SyncSequenceNode::tick() {
 
   try {
     for (; child != last; ++child) {
-      if ((*child)->tick().status == stop_) {
+      if ((*child)->tick().status == Status::Failure) {
         resume_ = 0;
-        return done(stop_);
+        return done(Status::Failure);
       }
     }
   } catch (...) {
@@ -21,7 +21,7 @@ NodeResult SyncSequenceNode::tick() {
   }
 
   resume_ = 0;
-  return done(stop_ == Status::Failure ? Status::Success : Status::Failure);
+  return done(Status::Success);
 }
 
 void SyncSequenceNode::halt() {

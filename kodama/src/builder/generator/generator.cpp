@@ -18,6 +18,7 @@
 #include "builtin/control/parallel_node.hpp"
 #include "builtin/control/sequence_node.hpp"
 #include "builtin/control/switch_node.hpp"
+#include "builtin/control/sync_fallback_node.hpp"
 #include "builtin/control/sync_sequence_node.hpp"
 #include "builtin/decorator/delay_node.hpp"
 #include "builtin/decorator/force_failure_node.hpp"
@@ -175,8 +176,11 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
         break;
 
       case Kind::SyncSequence:
+        created = place<builtin::SyncSequenceNode>(node_memory);
+        break;
+
       case Kind::SyncFallback:
-        created = place<builtin::SyncSequenceNode>(node_memory, node.kind == Kind::SyncSequence ? Status::Failure : Status::Success);
+        created = place<builtin::SyncFallbackNode>(node_memory);
         break;
 
       case Kind::Parallel:
@@ -249,7 +253,11 @@ std::unique_ptr<Tree> Generator::generate(const ir::Tree& tree, std::shared_ptr<
     for (uint32_t child = flat.first_child(index); child < flat.nodes[index].end; child = flat.next_sibling(child)) {
       children.push_back(nodes[child].get());
     }
-    static_cast<builtin::SyncSequenceNode&>(*nodes[index]).set_children(std::move(children));
+    if (kind == Kind::SyncSequence) {
+      static_cast<builtin::SyncSequenceNode&>(*nodes[index]).set_children(std::move(children));
+    } else {
+      static_cast<builtin::SyncFallbackNode&>(*nodes[index]).set_children(std::move(children));
+    }
   }
 
   out->nodes_ = std::move(nodes);

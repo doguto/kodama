@@ -6,12 +6,10 @@
 
 namespace kodama::builtin {
 
-// 最適化でまとめた、すぐ終わる子だけの Sequence（stop = Failure）・Fallback（stop = Success）。
+// 最適化でまとめた、すぐ終わる子だけの Sequence。失敗した子で止まる
 // 子を strand に積まず、その場で順に tick する
 class SyncSequenceNode final : public SyncAction {
  public:
-  explicit SyncSequenceNode(const Status stop) : stop_(stop) {}
-
   // 子は自分より後に作られるので、Generator が全部作ってから渡す
   void set_children(std::vector<Node*> children) { children_ = std::move(children); }
 
@@ -22,7 +20,6 @@ class SyncSequenceNode final : public SyncAction {
 
  private:
   std::vector<Node*> children_;
-  Status stop_;
 
   // 子が例外を投げたら、次の tick はその子から再開する。積んでいたときと同じ
   uint32_t resume_ = 0;
