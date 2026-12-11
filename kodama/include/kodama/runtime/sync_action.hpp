@@ -18,6 +18,7 @@ class SyncAction : public Node {
   }
 
  private:
+  using Node::enable_check;
   using Node::stay;
 };
 

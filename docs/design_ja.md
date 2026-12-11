@@ -110,7 +110,7 @@ flowchart LR
 | strand | 積む | 積んですぐ外す | 積まない |
 | 1 tick に1つの制限 | 対象 | 対象外 | 対象外 |
 
-`SyncAction` は Decorator・Control と同じく `tick()` を書き、`done(Status::Success)` か `done(Status::Failure)` で終わる. センサ値の読み込みや目標の計算など、Running にならず止める必要もない処理に使う.
+`SyncAction` は Decorator・Control と同じく `tick()` を書き、`done(Status::Success)` か `done(Status::Failure)` で終わる. センサ値の読み込みや目標の計算など、Running にならず止める必要もない処理に使う. strand に残らないため、`enable_check()` による見張りは使えない.
 
 条件を木のノードではなく式の中の呼び出しにすることで、毎 tick の条件確認がノードの出入りなしの関数呼び出しの列になる. Optimizer は式に副作用がない前提で畳み込むため、Condition に副作用を持たせないこと.
 
@@ -135,7 +135,7 @@ flowchart LR
 
 ### 1 tick に Action は1つ
 
-1本の strand で `tick()` する Action は 1 tick に1つまで. 1 tick を制御周期1回分として扱い、tick 毎の仕事量を揃えるため. 2つめの Action は積むだけで、次の tick に開始. すぐ終わる `SyncAction`・`Script`・最適化でできた定数は数えず、同じ tick の中で続けて実行.
+1本の strand で `tick()` する Action は 1 tick に1つまで. 1 tick を制御周期1回分として扱い、tick 毎の仕事量を揃えるため. 2つめの Action は積むだけで、次の tick に開始. すぐ終わる `SyncAction`（`AlwaysSuccess`・`AlwaysFailure` を含む）・`Script`・最適化でできた定数は数えず、同じ tick の中で続けて実行.
 
 ### 時刻
 

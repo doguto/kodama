@@ -302,7 +302,7 @@ static bool evaluate(const ConditionDescription& condition) {
 // 素朴な実装: ノードをポインタでつなぎ、毎 tick 根から辿る。
 // Action（と Parallel）は strand ごとに 1 tick に1つだけ tick する。2つめは入っただけ（始めない）にして Running を返し、
 // 次の tick に始める。Parallel の子はそれぞれ別の strand。
-// 最適化しないときは AlwaysSuccess・AlwaysFailure も Action。最適化すると定数になり、閾値が 1/1 で子が1つの Parallel は外れる。
+// 最適化すると、閾値が 1/1 で子が1つの Parallel は外れる。
 struct ReferenceNode {
   const Description& description;
   std::vector<std::unique_ptr<ReferenceNode>> children;
@@ -333,7 +333,6 @@ struct ReferenceNode {
 
   bool uses_action() const {
     if (is_parallel()) return !(optimized && removed_by_optimization());
-    if (description.leaf == LeafType::Constant) return !optimized;
     return description.kind == Kind::Action;
   }
 

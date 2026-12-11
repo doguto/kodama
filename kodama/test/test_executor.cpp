@@ -729,8 +729,8 @@ int main() {
     CHECK(tip.tick() == Status::Success && fixture.scripts[0]->ticks == 1);
   }
 
-  // AlwaysSuccess・AlwaysFailure は最適化しなければ Action として 1 tick 使い、最適化すると定数になって数えない。
-  // 子が1つの Parallel も最適化で外れ、Action の枠を使わなくなる
+  // AlwaysSuccess・AlwaysFailure は SyncAction なので、最適化の有無によらず Action の枠を使わない。
+  // 子が1つの Parallel は最適化で外れ、Action の枠を使わなくなる
   {
     struct Case {
       std::string body;
@@ -738,8 +738,8 @@ int main() {
       std::string with_optimization;
     };
     const Case cases[] = {
-        {"<Sequence><S/><AlwaysFailure/></Sequence>", "RFR", "FFF"},
-        {"<Sequence><S/><AlwaysSuccess/><S/></Sequence>", "RRS", "RSR"},
+        {"<Sequence><S/><AlwaysFailure/></Sequence>", "FFF", "FFF"},
+        {"<Sequence><S/><AlwaysSuccess/><S/></Sequence>", "RSR", "RSR"},
         {"<Sequence><S/><Parallel><Script code='a := 1'/></Parallel><S/></Sequence>", "RRS", "RSR"},
     };
 
