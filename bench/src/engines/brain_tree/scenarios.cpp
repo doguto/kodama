@@ -48,6 +48,13 @@ struct Trees {
   Node parallel(std::initializer_list<Node> children) const { return composite<RestartAfterInterruption<ParallelAll>>(children, tick); }
   Node guard(Node condition, Node body) const { return composite<ReactiveSequence>({ std::move(condition), std::move(body) }); }
 
+  // 止まらずに回り続ける. BrainTree の Repeater は子が終わっても（失敗しても）次の tick にまた tick する
+  Node forever(Node child) const {
+    auto node = std::make_shared<BrainTree::Repeater>();
+    node->setChild(std::move(child));
+    return node;
+  }
+
   Node retry(int attempts, Node child) const {
     auto node = std::make_shared<Retry>(attempts, tick);
     node->setChild(std::move(child));
@@ -77,14 +84,14 @@ struct Trees {
   Node set_int(const std::string& key, int value) const { return std::make_shared<SetInt>(bb, key, value); }
 
   Node shooter() const {
-    return guard(is_bool("emergency", false), sequence({ wait_for("loaded"), detect_target(), aim(), shoot() }));
+    return forever(guard(is_bool("emergency", false), sequence({ wait_for("loaded"), detect_target(), aim(), shoot() })));
   }
 
   // 次のチェックポイントまでライントレースし、信号が青になるのを待つ
   Node leg(const std::string& checkpoint) const { return sequence({ line_trace(checkpoint), wait_for("green") }); }
 
   Node relay() const {
-    return guard(is_bool("time_up", false),
+    return forever(guard(is_bool("time_up", false),
                  sequence({
                      navigate_to("start"),
                      wait_for("baton"),
@@ -94,7 +101,7 @@ struct Trees {
                      leg("checkpoint3"),
                      line_trace("goal"),
                      release(),
-                 }));
+                 })));
   }
 
   // ゾーンへ行き、玉があれば拾ってゴールに置く
@@ -111,11 +118,11 @@ struct Trees {
   Node recharge() const { return sequence({ navigate_to("dock"), charge(90) }); }
 
   Node collector() const {
-    return selector({
+    return forever(selector({
         guard(is_not_battery_low(30),
               sequence({ collect("zone_a", "ball_a"), collect("zone_b", "ball_b"), collect("zone_c", "ball_c"), collect("zone_d", "ball_d") })),
         recharge(),
-    });
+    }));
   }
 
   // 箱へ運んで入れる. 満杯なら取り替えてから入れる. 箱へ向かう移動とアームの姿勢合わせは同時に行う
@@ -129,7 +136,7 @@ struct Trees {
   }
 
   Node sorter() const {
-    return guard(is_bool("emergency", false),
+    return forever(guard(is_bool("emergency", false),
                  sequence({
                      navigate_to("feeder"),
                      wait_for("block"),
@@ -141,7 +148,7 @@ struct Trees {
                          sequence({ is_string("color", "blue"), place("blue_bin", "blue_count") }),
                          place("yellow_bin", "yellow_count"),
                      }),
-                 }));
+                 })));
   }
 
   // 自動フェーズ. 決まったルートで2球撃つ
@@ -184,14 +191,14 @@ struct Trees {
   }
 
   Node match() const {
-    return guard(is_bool("emergency", false),
+    return forever(guard(is_bool("emergency", false),
                  selector({
                      sequence({ is_string("phase", "setup"), set_bool("auto_done", false), set_bool("parked", false) }),
                      sequence({ is_string("phase", "auto"), selector({ is_bool("auto_done", true), autonomous() }) }),
                      sequence({ is_string("phase", "endgame"),
                                 selector({ is_bool("parked", true), sequence({ line_trace("park"), set_bool("parked", true) }) }) }),
                      teleop(),
-                 }));
+                 })));
   }
 };
 

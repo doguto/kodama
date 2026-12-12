@@ -3,21 +3,26 @@
      障害物の前ではライントレースが止まる. 試合時間が終わったら走らない -->
 <root BTCPP_format="4" main_tree_to_execute="Relay">
   <BehaviorTree ID="Relay">
-    <ReactiveSequence>
-      <ScriptCondition code="!time_up"/>
-      <Sequence>
-        <NavigateTo goal="start"/>
-        <WaitFor signal="{baton}"/>
-        <RetryUntilSuccessful num_attempts="3">
-          <Grasp/>
-        </RetryUntilSuccessful>
-        <SubTree ID="Leg" checkpoint="checkpoint1" green="{green}"/>
-        <SubTree ID="Leg" checkpoint="checkpoint2" green="{green}"/>
-        <SubTree ID="Leg" checkpoint="checkpoint3" green="{green}"/>
-        <LineTrace goal="goal"/>
-        <Release/>
-      </Sequence>
-    </ReactiveSequence>
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <ReactiveSequence>
+          <ScriptCondition code="!time_up"/>
+          <Sequence>
+            <NavigateTo goal="start"/>
+            <WaitFor signal="{baton}"/>
+            <RetryUntilSuccessful num_attempts="3">
+              <Grasp/>
+            </RetryUntilSuccessful>
+            <SubTree ID="Leg" checkpoint="checkpoint1" green="{green}"/>
+            <SubTree ID="Leg" checkpoint="checkpoint2" green="{green}"/>
+            <SubTree ID="Leg" checkpoint="checkpoint3" green="{green}"/>
+            <LineTrace goal="goal"/>
+            <Release/>
+          </Sequence>
+        </ReactiveSequence>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
   </BehaviorTree>
 
   <!-- 次のチェックポイントまでライントレースし、信号が青になるのを待つ -->

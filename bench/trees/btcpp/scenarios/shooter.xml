@@ -2,14 +2,19 @@
 <!-- 玉入れ. 3つの的のうち光っている的を狙い、装填された玉を撃つ. 非常停止の間は止まる -->
 <root BTCPP_format="4" main_tree_to_execute="Shooter">
   <BehaviorTree ID="Shooter">
-    <ReactiveSequence>
-      <ScriptCondition code="!emergency"/>
-      <Sequence>
-        <WaitFor signal="{loaded}"/>
-        <DetectTarget target="{target}"/>
-        <Aim target="{target}"/>
-        <Shoot/>
-      </Sequence>
-    </ReactiveSequence>
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <ReactiveSequence>
+          <ScriptCondition code="!emergency"/>
+          <Sequence>
+            <WaitFor signal="{loaded}"/>
+            <DetectTarget target="{target}"/>
+            <Aim target="{target}"/>
+            <Shoot/>
+          </Sequence>
+        </ReactiveSequence>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
   </BehaviorTree>
 </root>

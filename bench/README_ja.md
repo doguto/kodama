@@ -50,7 +50,7 @@ CPU: Intel Xeon 2.30GHz（4 vCPU）
 | --- | --- |
 | `Sequence<N>` | Sequence の下に Noop を N 個（深さ 1） |
 
-Sequence が最後まで終わるまで（1周）の時間. kodama は 1 tick に Action を1つしか進めないため1周に N tick、他のライブラリは 1 tick.
+Sequence が最後まで終わるまで（1周）の時間. Noop は kodama では `SyncAction`、BT.CPP では `SyncActionNode` なので、どのライブラリも1周 1 tick.
 
 N=1024 の1周は kodama 7.4 μs（1 tick あたり約 7.2 ns）. 1 tick に N 個を進める BrainTree（2.2 μs）・beehive（4.1 μs）の方が速い. BT.CPP は 163 μs.
 
@@ -120,11 +120,13 @@ kodama は最適化の有無によらず、深さによらず 5〜6 ns で一定
 - ほかの5種は、ROS 2 で動くロボット向けに書くのと同じ形で手書きしたロボコンのツリー. ロボット・競技場・審判は [`src/scenarios/robot.cpp`](src/scenarios/robot.cpp)（py_trees は [`python/robot.py`](python/robot.py)）の模擬で、全ライブラリが同じものを使う
   - Nav2・アーム・発射機はアクションサーバー. `NavigateTo`・`LineTrace`・`Aim`・`MoveArm` はアクションクライアントで、始めにゴールを送り、Running の間は状態を見て、halt で取り消す
   - グリッパーとカメラはサービス（`Grasp`・`Release`・`Shoot`・`DetectTarget`・`DetectColor`）. 1 tick で終わる
-  - センサと審判はトピック. 10 tick 毎に、購読コールバックと同じようにツリーへ書く（kodama は `tree->post()`、BT.CPP・BrainTree・py_trees はブラックボード、bt.cc・beehive はメンバー変数）. ツリーは毎 tick（10 ms のタイマー）tick し、終わったら次の tick に最初から
+  - センサと審判はトピック. 10 tick 毎に、購読コールバックと同じようにツリーへ書く（kodama は `tree->post()`、BT.CPP・BrainTree・py_trees はブラックボード、bt.cc・beehive はメンバー変数）. ツリーは毎 tick（10 ms のタイマー）tick する
+- ツリーは自分でループする: kodama・BT.CPP は `KeepRunningUntilFailure` + `ForceSuccess`、bt.cc は `Repeat(-1)`、BrainTree は `Repeater`、py_trees は `Repeat(num_success=-1)` + `FailureIsSuccess`. beehive には繰り返しのノードがないので、終わったら呼び出し側が最初から回す
+- すぐ終わる葉（サービス・ブラックボードへの書き込み）は kodama では `SyncAction`、BT.CPP では `SyncActionNode` で、前のノードと同じ tick に進む
 - 各ライブラリの葉は `src/engines/*/robot/`、ツリーは `trees/{kodama,btcpp}/scenarios/`・`src/engines/{bt_cc,brain_tree,beehive}/scenarios.cpp`・`python/robocon.py`
 - `bench_compare` にグループ名を渡すと、そのグループだけを計測（例: `bench_compare shooter match`）
 - 成果の違いは以下の動作の違いによる
-  - kodama は 1 tick に Action を1つしか進めないため、次の Action が他より 1 tick 遅れて始まる. 1 tick あたりの時間を比べるときは、進んだ仕事の量が違うことに注意
+  - kodama は 1 tick に `Action`（複数 tick にまたがるノード）を1つしか進めないため、`Action` が終わると次の `Action` は他より 1 tick 遅れて始まる（`SyncAction` は同じ tick に進む）. 1 tick あたりの時間を比べるときは、進んだ仕事の量が違うことに注意
   - bt.cc・py_trees の `Retry` は次の tick でやり直す（BT.CPP・BrainTree・kodama は同じ tick でやり直す）
   - bt.cc・BrainTree・beehive は halt がなく、中断されたゴールが取り消されない. 試合時間切れや非常停止のあとも、新しいゴールに置き換わるまでロボットは走り続ける
   - bt.cc の `Case` は毎 tick 確認するため、総合チーム戦では審判が局面を変えるとすぐに抜ける（kodama の `Switch`・BT.CPP の `Switch3` は入るときに1回選ぶ）

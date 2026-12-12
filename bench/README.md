@@ -50,7 +50,7 @@ One tick of a tree with a single leaf (`Noop`): the minimum cost of a tick.
 | --- | --- |
 | `Sequence<N>` | N Noops under a Sequence (depth 1) |
 
-Time until the Sequence finishes (one full pass). kodama advances only one Action per tick, so a pass takes N ticks; the other libraries take 1 tick.
+Time until the Sequence finishes (one full pass). Noop is a `SyncAction` in kodama and a `SyncActionNode` in BT.CPP, so a pass takes one tick in every library.
 
 At N=1024, a pass takes 7.4 μs in kodama (about 7.2 ns per tick). BrainTree (2.2 μs) and beehive (4.1 μs), which run all N in one tick, are faster. BT.CPP takes 163 μs.
 
@@ -120,11 +120,13 @@ Nodes are counted in kodama's XML with SubTrees expanded.
 - The other five are robot-contest trees written by hand, the way they would be written for a robot running ROS 2. The robot, the field and the referee are simulated in [`src/scenarios/robot.cpp`](src/scenarios/robot.cpp) (and [`python/robot.py`](python/robot.py) for py_trees), shared by every library:
   - Nav2, the arm and the launcher are action servers. `NavigateTo`, `LineTrace`, `Aim` and `MoveArm` are action clients: they send a goal when they start, poll it while Running and cancel it on halt
   - The gripper and the cameras are services (`Grasp`, `Release`, `Shoot`, `DetectTarget`, `DetectColor`), one tick each
-  - Sensors and the referee are topics. Every 10 ticks their values are written to the tree the way a subscription callback would: `tree->post()` in kodama, the blackboard in BT.CPP, BrainTree and py_trees, member variables in bt.cc and beehive. The tree is ticked every tick (a 10 ms timer), and a tree that finishes starts over on the next tick
+  - Sensors and the referee are topics. Every 10 ticks their values are written to the tree the way a subscription callback would: `tree->post()` in kodama, the blackboard in BT.CPP, BrainTree and py_trees, member variables in bt.cc and beehive. The tree is ticked every tick (a 10 ms timer)
+- Each tree loops by itself: `KeepRunningUntilFailure` + `ForceSuccess` in kodama and BT.CPP, `Repeat(-1)` in bt.cc, `Repeater` in BrainTree, `Repeat(num_success=-1)` + `FailureIsSuccess` in py_trees. beehive has no repeating node, so the caller starts the tree again when it finishes
+- Leaves that finish at once (services, blackboard writes) are `SyncAction` in kodama and `SyncActionNode` in BT.CPP, so they run in the same tick as the node before them
 - The leaves of each library are in `src/engines/*/robot/` and the trees in `trees/{kodama,btcpp}/scenarios/`, `src/engines/{bt_cc,brain_tree,beehive}/scenarios.cpp` and `python/robocon.py`
 - Passing group names to `bench_compare` measures only those groups (e.g. `bench_compare shooter match`)
 - Outcomes differ because of these behaviours:
-  - kodama advances only one Action per tick, so the next Action starts one tick later than in the other libraries. Keep in mind that the amount of work done differs when comparing time per tick
+  - kodama advances only one `Action` (a node that spans ticks) per tick, so after an `Action` finishes, the next `Action` starts one tick later than in the other libraries (`SyncAction`s run in the same tick). Keep in mind that the amount of work done differs when comparing time per tick
   - `Retry` in bt.cc and py_trees retries on the next tick (BT.CPP, BrainTree and kodama retry in the same tick)
   - bt.cc, BrainTree and beehive have no halt, so an interrupted goal is not cancelled: the robot keeps driving after time is up or during an emergency stop, until a new goal replaces it
   - bt.cc's `Case` is checked every tick, so the team match leaves a phase as soon as the referee changes it (kodama's `Switch` and BT.CPP's `Switch3` choose once)

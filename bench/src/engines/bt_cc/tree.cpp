@@ -86,20 +86,25 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
         ._().Action<Charge>(battery, 90, charging)
         .End();
 
-    root_.StatefulSelector()
-        ._().Sequence()
-        ._()._().Not()
-        ._()._()._().Condition<IsBatteryLow>(battery, 30)
-        ._()._().C<RestartAfterInterruption>()
-        ._()._()._().StatefulSequence()
-        // 運んでいる途中で充電に割り込まれたら、拾い直さない
+    // 止まらずに回り続ける. 失敗のあとも次の tick に最初から
+    root_.Repeat(-1)
+        ._().Selector()
+        ._()._().StatefulSelector()
+        ._()._()._().Sequence()
+        ._()._()._()._().Not()
+        ._()._()._()._()._().Condition<IsBatteryLow>(battery, 30)
         ._()._()._()._().C<RestartAfterInterruption>()
-        ._()._()._()._()._().StatefulSelector()
-        ._()._()._()._()._()._().Condition<IsPositive>(holding)
-        ._()._()._()._()._()._().Subtree(std::move(pick_up))
-        ._()._()._()._().Action<MoveTo>("shelf", 40)
-        ._()._()._()._().Action<FinishDelivery>(holding, delivered)
-        ._().Subtree(std::move(recharge));
+        ._()._()._()._()._().StatefulSequence()
+        // 運んでいる途中で充電に割り込まれたら、拾い直さない
+        ._()._()._()._()._()._().C<RestartAfterInterruption>()
+        ._()._()._()._()._()._()._().StatefulSelector()
+        ._()._()._()._()._()._()._()._().Condition<IsPositive>(holding)
+        ._()._()._()._()._()._()._()._().Subtree(std::move(pick_up))
+        ._()._()._()._()._()._().Action<MoveTo>("shelf", 40)
+        ._()._()._()._()._()._().Action<FinishDelivery>(holding, delivered)
+        ._()._()._().Subtree(std::move(recharge))
+        // 失敗しても次の周回へ. bt.cc の ForceSuccess は子の OnEnter・OnTerminate を飛ばすので使わない
+        ._()._().Condition([](const bt::Context&) { return true; });
   } else {
     return false;
   }

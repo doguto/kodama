@@ -7,20 +7,25 @@
     <Variable name="baton" type="bool"/>
     <Variable name="green" type="bool"/>
 
-    <While if="!time_up">
-      <Sequence>
-        <NavigateTo goal="start"/>
-        <WaitFor signal="{baton}"/>
-        <Retry attempts="3">
-          <Grasp/>
-        </Retry>
-        <SubTree id="Leg" checkpoint="checkpoint1" green="{green}"/>
-        <SubTree id="Leg" checkpoint="checkpoint2" green="{green}"/>
-        <SubTree id="Leg" checkpoint="checkpoint3" green="{green}"/>
-        <LineTrace goal="goal"/>
-        <Release/>
-      </Sequence>
-    </While>
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <While if="!time_up">
+          <Sequence>
+            <NavigateTo goal="start"/>
+            <WaitFor signal="{baton}"/>
+            <Retry attempts="3">
+              <Grasp/>
+            </Retry>
+            <SubTree id="Leg" checkpoint="checkpoint1" green="{green}"/>
+            <SubTree id="Leg" checkpoint="checkpoint2" green="{green}"/>
+            <SubTree id="Leg" checkpoint="checkpoint3" green="{green}"/>
+            <LineTrace goal="goal"/>
+            <Release/>
+          </Sequence>
+        </While>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
   </Tree>
 
   <!-- 次のチェックポイントまでライントレースし、信号が青になるのを待つ -->

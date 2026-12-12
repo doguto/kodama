@@ -21,7 +21,10 @@ using namespace std::chrono_literals;
 // bt.cc の Sequence・Selector は毎 tick 先頭の子から評価し直す（kodama の While、BT.CPP の ReactiveSequence に当たる）.
 // 途中から再開するのは StatefulSequence・StatefulSelector. bt.cc には halt がないので、中断されうる
 // Stateful の合成ノードと Retry には RestartAfterInterruption を被せ、入り直したら最初からやり直す.
-// Retry(n) は失敗のあと n 回やり直す. kodama・BT.CPP の「3回まで試す」は Retry(2)
+// Retry(n) は失敗のあと n 回やり直す. kodama・BT.CPP の「3回まで試す」は Retry(2).
+// 根は Repeat(-1) で包み、止まらずに回り続ける（kodama・BT.CPP の KeepRunningUntilFailure + ForceSuccess）.
+// 失敗を成功に変えるのは「最後に true の Condition を置いた Selector」. bt.cc の ForceSuccess は子の Update を直に呼び、
+// 子の OnEnter・OnTerminate を飛ばすので、Stateful の合成ノードが周回ごとに初期化されない
 namespace bt_cc_engine {
 namespace {
 
@@ -31,14 +34,17 @@ using scenario::Robot;
 
 bt::Tree shooter(Robot& robot, Blackboard& bb) {
   bt::Tree root("Shooter");
-  root.Sequence()
-      ._().Condition([&](const bt::Context&) { return !bb.emergency; })
-      ._().C<RestartAfterInterruption>()
-      ._()._().StatefulSequence()
-      ._()._()._().Action<WaitFor>(&bb.loaded)
-      ._()._()._().Action<DetectTarget>(&robot, &bb.target)
-      ._()._()._().Action<Aim>(&robot, &bb.target)
-      ._()._()._().Action<Shoot>(&robot)
+  root.Repeat(-1)
+      ._().Selector()
+      ._()._().Sequence()
+      ._()._()._().Condition([&](const bt::Context&) { return !bb.emergency; })
+      ._()._()._().C<RestartAfterInterruption>()
+      ._()._()._()._().StatefulSequence()
+      ._()._()._()._()._().Action<WaitFor>(&bb.loaded)
+      ._()._()._()._()._().Action<DetectTarget>(&robot, &bb.target)
+      ._()._()._()._()._().Action<Aim>(&robot, &bb.target)
+      ._()._()._()._()._().Action<Shoot>(&robot)
+      ._()._().Condition([](const bt::Context&) { return true; })  // 失敗しても次の周回へ
       .End();
   return root;
 }
@@ -56,20 +62,23 @@ bt::Tree leg(Robot& robot, Blackboard& bb, const std::string& checkpoint) {
 
 bt::Tree relay(Robot& robot, Blackboard& bb) {
   bt::Tree root("Relay");
-  root.Sequence()
-      ._().Condition([&](const bt::Context&) { return !bb.time_up; })
-      ._().C<RestartAfterInterruption>()
-      ._()._().StatefulSequence()
-      ._()._()._().Action<NavigateTo>(&robot, "start")
-      ._()._()._().Action<WaitFor>(&bb.baton)
+  root.Repeat(-1)
+      ._().Selector()
+      ._()._().Sequence()
+      ._()._()._().Condition([&](const bt::Context&) { return !bb.time_up; })
       ._()._()._().C<RestartAfterInterruption>()
-      ._()._()._()._().Retry(2, 0ms)
-      ._()._()._()._()._().Action<Grasp>(&robot)
-      ._()._()._().Subtree(leg(robot, bb, "checkpoint1"))
-      ._()._()._().Subtree(leg(robot, bb, "checkpoint2"))
-      ._()._()._().Subtree(leg(robot, bb, "checkpoint3"))
-      ._()._()._().Action<LineTrace>(&robot, "goal")
-      ._()._()._().Action<Release>(&robot)
+      ._()._()._()._().StatefulSequence()
+      ._()._()._()._()._().Action<NavigateTo>(&robot, "start")
+      ._()._()._()._()._().Action<WaitFor>(&bb.baton)
+      ._()._()._()._()._().C<RestartAfterInterruption>()
+      ._()._()._()._()._()._().Retry(2, 0ms)
+      ._()._()._()._()._()._()._().Action<Grasp>(&robot)
+      ._()._()._()._()._().Subtree(leg(robot, bb, "checkpoint1"))
+      ._()._()._()._()._().Subtree(leg(robot, bb, "checkpoint2"))
+      ._()._()._()._()._().Subtree(leg(robot, bb, "checkpoint3"))
+      ._()._()._()._()._().Action<LineTrace>(&robot, "goal")
+      ._()._()._()._()._().Action<Release>(&robot)
+      ._()._().Condition([](const bt::Context&) { return true; })  // 失敗しても次の周回へ
       .End();
   return root;
 }
@@ -107,16 +116,19 @@ bt::Tree recharge(Robot& robot, Blackboard& bb) {
 
 bt::Tree collector(Robot& robot, Blackboard& bb) {
   bt::Tree root("Collector");
-  root.StatefulSelector()
-      ._().Sequence()
-      ._()._().Condition([&](const bt::Context&) { return bb.battery >= 30; })
-      ._()._().C<RestartAfterInterruption>()
-      ._()._()._().StatefulSequence()
-      ._()._()._()._().Subtree(collect(robot, bb.ball[0], "zone_a"))
-      ._()._()._()._().Subtree(collect(robot, bb.ball[1], "zone_b"))
-      ._()._()._()._().Subtree(collect(robot, bb.ball[2], "zone_c"))
-      ._()._()._()._().Subtree(collect(robot, bb.ball[3], "zone_d"))
-      ._().Subtree(recharge(robot, bb))
+  root.Repeat(-1)
+      ._().Selector()
+      ._()._().StatefulSelector()
+      ._()._()._().Sequence()
+      ._()._()._()._().Condition([&](const bt::Context&) { return bb.battery >= 30; })
+      ._()._()._()._().C<RestartAfterInterruption>()
+      ._()._()._()._()._().StatefulSequence()
+      ._()._()._()._()._()._().Subtree(collect(robot, bb.ball[0], "zone_a"))
+      ._()._()._()._()._()._().Subtree(collect(robot, bb.ball[1], "zone_b"))
+      ._()._()._()._()._()._().Subtree(collect(robot, bb.ball[2], "zone_c"))
+      ._()._()._()._()._()._().Subtree(collect(robot, bb.ball[3], "zone_d"))
+      ._()._()._().Subtree(recharge(robot, bb))
+      ._()._().Condition([](const bt::Context&) { return true; })  // 失敗しても次の周回へ
       .End();
   return root;
 }
@@ -146,25 +158,28 @@ bt::Tree place(Robot& robot, int64_t& count, const std::string& bin) {
 
 bt::Tree sorter(Robot& robot, Blackboard& bb) {
   bt::Tree root("Sorter");
-  root.Sequence()
-      ._().Condition([&](const bt::Context&) { return !bb.emergency; })
-      ._().C<RestartAfterInterruption>()
-      ._()._().StatefulSequence()
-      ._()._()._().Action<NavigateTo>(&robot, "feeder")
-      ._()._()._().Action<WaitFor>(&bb.block)
+  root.Repeat(-1)
+      ._().Selector()
+      ._()._().Sequence()
+      ._()._()._().Condition([&](const bt::Context&) { return !bb.emergency; })
       ._()._()._().C<RestartAfterInterruption>()
-      ._()._()._()._().Retry(2, 0ms)
-      ._()._()._()._()._().Action<Grasp>(&robot)
-      ._()._()._().Action<DetectColor>(&robot, &bb.color)
-      ._()._()._().C<RestartAfterInterruption>()
-      ._()._()._()._().StatefulSwitch()
-      ._()._()._()._()._().Case([&](const bt::Context&) { return bb.color == "red"; })
-      ._()._()._()._()._()._().Subtree(place(robot, bb.count[0], "red_bin"))
-      ._()._()._()._()._().Case([&](const bt::Context&) { return bb.color == "green"; })
-      ._()._()._()._()._()._().Subtree(place(robot, bb.count[1], "green_bin"))
-      ._()._()._()._()._().Case([&](const bt::Context&) { return bb.color == "blue"; })
-      ._()._()._()._()._()._().Subtree(place(robot, bb.count[2], "blue_bin"))
-      ._()._()._()._()._().Subtree(place(robot, bb.count[3], "yellow_bin"))
+      ._()._()._()._().StatefulSequence()
+      ._()._()._()._()._().Action<NavigateTo>(&robot, "feeder")
+      ._()._()._()._()._().Action<WaitFor>(&bb.block)
+      ._()._()._()._()._().C<RestartAfterInterruption>()
+      ._()._()._()._()._()._().Retry(2, 0ms)
+      ._()._()._()._()._()._()._().Action<Grasp>(&robot)
+      ._()._()._()._()._().Action<DetectColor>(&robot, &bb.color)
+      ._()._()._()._()._().C<RestartAfterInterruption>()
+      ._()._()._()._()._()._().StatefulSwitch()
+      ._()._()._()._()._()._()._().Case([&](const bt::Context&) { return bb.color == "red"; })
+      ._()._()._()._()._()._()._()._().Subtree(place(robot, bb.count[0], "red_bin"))
+      ._()._()._()._()._()._()._().Case([&](const bt::Context&) { return bb.color == "green"; })
+      ._()._()._()._()._()._()._()._().Subtree(place(robot, bb.count[1], "green_bin"))
+      ._()._()._()._()._()._()._().Case([&](const bt::Context&) { return bb.color == "blue"; })
+      ._()._()._()._()._()._()._()._().Subtree(place(robot, bb.count[2], "blue_bin"))
+      ._()._()._()._()._()._()._().Subtree(place(robot, bb.count[3], "yellow_bin"))
+      ._()._().Condition([](const bt::Context&) { return true; })  // 失敗しても次の周回へ
       .End();
   return root;
 }
@@ -247,30 +262,33 @@ bt::Tree teleop(Robot& robot, Blackboard& bb) {
 
 bt::Tree match(Robot& robot, Blackboard& bb) {
   bt::Tree root("Match");
-  root.Sequence()
-      ._().Condition([&](const bt::Context&) { return !bb.emergency; })
-      ._().C<RestartAfterInterruption>()
-      ._()._().StatefulSwitch()
-      ._()._()._().Case([&](const bt::Context&) { return bb.phase == "setup"; })
-      ._()._()._()._().Action<Run>([&] {
+  root.Repeat(-1)
+      ._().Selector()
+      ._()._().Sequence()
+      ._()._()._().Condition([&](const bt::Context&) { return !bb.emergency; })
+      ._()._()._().C<RestartAfterInterruption>()
+      ._()._()._()._().StatefulSwitch()
+      ._()._()._()._()._().Case([&](const bt::Context&) { return bb.phase == "setup"; })
+      ._()._()._()._()._()._().Action<Run>([&] {
         bb.auto_done = false;
         bb.parked = false;
       })
-      ._()._()._().Case([&](const bt::Context&) { return bb.phase == "auto"; })
-      ._()._()._()._().C<RestartAfterInterruption>()
-      ._()._()._()._()._().StatefulSelector()
-      ._()._()._()._()._()._().Condition([&](const bt::Context&) { return bb.auto_done; })
-      ._()._()._()._()._()._().Subtree(autonomous(robot, bb))
-      ._()._()._().Case([&](const bt::Context&) { return bb.phase == "teleop"; })
-      ._()._()._()._().Subtree(teleop(robot, bb))
-      ._()._()._().Case([&](const bt::Context&) { return bb.phase == "endgame"; })
-      ._()._()._()._().C<RestartAfterInterruption>()
-      ._()._()._()._()._().StatefulSelector()
-      ._()._()._()._()._()._().Condition([&](const bt::Context&) { return bb.parked; })
+      ._()._()._()._()._().Case([&](const bt::Context&) { return bb.phase == "auto"; })
       ._()._()._()._()._()._().C<RestartAfterInterruption>()
-      ._()._()._()._()._()._()._().StatefulSequence()
-      ._()._()._()._()._()._()._()._().Action<LineTrace>(&robot, "park")
-      ._()._()._()._()._()._()._()._().Action<Run>([&] { bb.parked = true; })
+      ._()._()._()._()._()._()._().StatefulSelector()
+      ._()._()._()._()._()._()._()._().Condition([&](const bt::Context&) { return bb.auto_done; })
+      ._()._()._()._()._()._()._()._().Subtree(autonomous(robot, bb))
+      ._()._()._()._()._().Case([&](const bt::Context&) { return bb.phase == "teleop"; })
+      ._()._()._()._()._()._().Subtree(teleop(robot, bb))
+      ._()._()._()._()._().Case([&](const bt::Context&) { return bb.phase == "endgame"; })
+      ._()._()._()._()._()._().C<RestartAfterInterruption>()
+      ._()._()._()._()._()._()._().StatefulSelector()
+      ._()._()._()._()._()._()._()._().Condition([&](const bt::Context&) { return bb.parked; })
+      ._()._()._()._()._()._()._()._().C<RestartAfterInterruption>()
+      ._()._()._()._()._()._()._()._()._().StatefulSequence()
+      ._()._()._()._()._()._()._()._()._()._().Action<LineTrace>(&robot, "park")
+      ._()._()._()._()._()._()._()._()._()._().Action<Run>([&] { bb.parked = true; })
+      ._()._().Condition([](const bt::Context&) { return true; })  // 失敗しても次の周回へ
       .End();
   return root;
 }

@@ -47,9 +47,7 @@ Latency run_scenario(scenario::Rule rule, bool optimize, const char* engine) {
 
   return scenario::run(
       name.c_str(), engine, robot,
-      [&] {
-        if (tree->tick() != kodama::Status::Running) tree->initialize();
-      },
+      [&] { tree->tick(); },
       // 購読コールバックからは post で送り、次の tick の先頭で反映される
       [&](const std::vector<scenario::Reading>& readings) {
         for (const scenario::Reading& reading : readings) {

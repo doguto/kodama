@@ -2,20 +2,25 @@
 <!-- 玉拾い. 4つのゾーンを順に回り、玉があれば拾ってゴールへ運ぶ. 電池が減ったら充電に向かう -->
 <root BTCPP_format="4" main_tree_to_execute="Collector">
   <BehaviorTree ID="Collector">
-    <Fallback>
-      <ReactiveSequence>
-        <Inverter>
-          <IsBatteryLow battery="{battery}" threshold="30"/>
-        </Inverter>
-        <Sequence>
-          <SubTree ID="Collect" zone="zone_a" ball="{ball_a}"/>
-          <SubTree ID="Collect" zone="zone_b" ball="{ball_b}"/>
-          <SubTree ID="Collect" zone="zone_c" ball="{ball_c}"/>
-          <SubTree ID="Collect" zone="zone_d" ball="{ball_d}"/>
-        </Sequence>
-      </ReactiveSequence>
-      <SubTree ID="Recharge" battery="{battery}"/>
-    </Fallback>
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <Fallback>
+          <ReactiveSequence>
+            <Inverter>
+              <IsBatteryLow battery="{battery}" threshold="30"/>
+            </Inverter>
+            <Sequence>
+              <SubTree ID="Collect" zone="zone_a" ball="{ball_a}"/>
+              <SubTree ID="Collect" zone="zone_b" ball="{ball_b}"/>
+              <SubTree ID="Collect" zone="zone_c" ball="{ball_c}"/>
+              <SubTree ID="Collect" zone="zone_d" ball="{ball_d}"/>
+            </Sequence>
+          </ReactiveSequence>
+          <SubTree ID="Recharge" battery="{battery}"/>
+        </Fallback>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
   </BehaviorTree>
 
   <!-- ゾーンへ行き、玉があれば拾ってゴールに置く -->

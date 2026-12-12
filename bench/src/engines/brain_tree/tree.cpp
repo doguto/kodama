@@ -82,13 +82,15 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
             std::make_shared<FinishDelivery>(blackboard_),
         },
         &tick_);
-    root = composite<BrainTree::Selector>({
-        composite<ReactiveSequence>({
-            decorate(std::make_shared<BrainTree::Inverter>(), std::make_shared<IsBatteryLow>(blackboard_, 30)),
-            deliver,
-        }),
-        recharge,
-    });
+    // 止まらずに回り続ける. Repeater は子の結果によらず Running を返し、次の tick に子を最初から回す
+    root = decorate(std::make_shared<BrainTree::Repeater>(),
+                    composite<BrainTree::Selector>({
+                        composite<ReactiveSequence>({
+                            decorate(std::make_shared<BrainTree::Inverter>(), std::make_shared<IsBatteryLow>(blackboard_, 30)),
+                            deliver,
+                        }),
+                        recharge,
+                    }));
   } else {
     return false;
   }

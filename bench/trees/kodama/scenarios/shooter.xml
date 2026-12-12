@@ -5,13 +5,18 @@
     <Variable name="emergency" type="bool"/>
     <Variable name="loaded" type="bool"/>
 
-    <While if="!emergency">
-      <Sequence>
-        <WaitFor signal="{loaded}"/>
-        <DetectTarget target="{target}"/>
-        <Aim target="{target}"/>
-        <Shoot/>
-      </Sequence>
-    </While>
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <While if="!emergency">
+          <Sequence>
+            <WaitFor signal="{loaded}"/>
+            <DetectTarget target="{target}"/>
+            <Aim target="{target}"/>
+            <Shoot/>
+          </Sequence>
+        </While>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
   </Tree>
 </Kodama>

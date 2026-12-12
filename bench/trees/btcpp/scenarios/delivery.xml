@@ -2,21 +2,26 @@
 <!-- example/trees/delivery.xml と同じ形の配達ロボット（kodama の While を ReactiveSequence、If を _skipIf で書いたもの）。電池（battery）・荷物（item_visible）はベンチマーク側が 10 tick に1回書き換える -->
 <root BTCPP_format="4" main_tree_to_execute="Delivery">
   <BehaviorTree ID="Delivery">
-    <Fallback>
-      <!-- 電池が減ったら配達を止めて充電に向かう。充電は終わるまで続ける -->
-      <ReactiveSequence>
-        <Inverter>
-          <IsBatteryLow battery="{battery}" threshold="30"/>
-        </Inverter>
-        <Sequence>
-          <!-- 運んでいる途中で充電に割り込まれたら、拾い直さない -->
-          <SubTree ID="PickUp" item_visible="{item_visible}" holding="{holding}" _skipIf="holding != 0"/>
-          <MoveTo goal="shelf" ticks="40"/>
-          <Script code="holding = 0; delivered += 1"/>
-        </Sequence>
-      </ReactiveSequence>
-      <SubTree ID="Recharge" battery="{battery}" charging="{charging}"/>
-    </Fallback>
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <Fallback>
+          <!-- 電池が減ったら配達を止めて充電に向かう。充電は終わるまで続ける -->
+          <ReactiveSequence>
+            <Inverter>
+              <IsBatteryLow battery="{battery}" threshold="30"/>
+            </Inverter>
+            <Sequence>
+              <!-- 運んでいる途中で充電に割り込まれたら、拾い直さない -->
+              <SubTree ID="PickUp" item_visible="{item_visible}" holding="{holding}" _skipIf="holding != 0"/>
+              <MoveTo goal="shelf" ticks="40"/>
+              <Script code="holding = 0; delivered += 1"/>
+            </Sequence>
+          </ReactiveSequence>
+          <SubTree ID="Recharge" battery="{battery}" charging="{charging}"/>
+        </Fallback>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
   </BehaviorTree>
 
   <BehaviorTree ID="PickUp">

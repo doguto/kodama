@@ -237,6 +237,12 @@ def is_battery_enough(blackboard) -> bool:
     return blackboard.battery >= 30
 
 
+def forever(child: py_trees.behaviour.Behaviour) -> py_trees.behaviour.Behaviour:
+    """止まらずに回り続ける. 失敗のあとも次の tick に最初から"""
+    return py_trees.decorators.Repeat(name="Forever", num_success=-1,
+                                      child=py_trees.decorators.FailureIsSuccess(name="FailureIsSuccess", child=child))
+
+
 def recharge(robot: Robot) -> py_trees.behaviour.Behaviour:
     return sequence("Recharge", NavigateTo(robot, "dock"), ChargeBattery(robot, 90))
 
@@ -331,7 +337,7 @@ def run_scenario(rule: str) -> dict[str, float]:
     for key, value in {**INITIAL_STATE, **robot.readings()}.items():
         node.register_key(key=key, access=Access.WRITE)
         node.set(key, value)
-    tree = py_trees.trees.BehaviourTree(root=SCENARIOS[rule](robot))
+    tree = py_trees.trees.BehaviourTree(root=forever(SCENARIOS[rule](robot)))
 
     def publish() -> None:
         for key, value in robot.readings().items():

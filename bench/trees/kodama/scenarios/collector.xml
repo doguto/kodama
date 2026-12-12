@@ -8,17 +8,22 @@
     <Variable name="ball_c" type="bool"/>
     <Variable name="ball_d" type="bool"/>
 
-    <Fallback>
-      <While if="!IsBatteryLow(battery: battery, threshold: 30)">
-        <Sequence>
-          <SubTree id="Collect" zone="zone_a" ball="{ball_a}"/>
-          <SubTree id="Collect" zone="zone_b" ball="{ball_b}"/>
-          <SubTree id="Collect" zone="zone_c" ball="{ball_c}"/>
-          <SubTree id="Collect" zone="zone_d" ball="{ball_d}"/>
-        </Sequence>
-      </While>
-      <SubTree id="Recharge" battery="{battery}"/>
-    </Fallback>
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <Fallback>
+          <While if="!IsBatteryLow(battery: battery, threshold: 30)">
+            <Sequence>
+              <SubTree id="Collect" zone="zone_a" ball="{ball_a}"/>
+              <SubTree id="Collect" zone="zone_b" ball="{ball_b}"/>
+              <SubTree id="Collect" zone="zone_c" ball="{ball_c}"/>
+              <SubTree id="Collect" zone="zone_d" ball="{ball_d}"/>
+            </Sequence>
+          </While>
+          <SubTree id="Recharge" battery="{battery}"/>
+        </Fallback>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
   </Tree>
 
   <!-- ゾーンへ行き、玉があれば拾ってゴールに置く -->

@@ -174,6 +174,12 @@ class FinishDelivery(py_trees.behaviour.Behaviour):
 
 # py_trees の memory=True の Sequence・Selector は Running の子から再開し（BT.CPP の Sequence・Fallback）、
 # memory=False は毎 tick 先頭の子から評価し直す（BT.CPP の ReactiveSequence・ReactiveFallback）
+def forever(child: py_trees.behaviour.Behaviour) -> py_trees.behaviour.Behaviour:
+    """止まらずに回り続ける. 失敗のあとも次の tick に最初から"""
+    return py_trees.decorators.Repeat(name="Forever", num_success=-1,
+                                      child=py_trees.decorators.FailureIsSuccess(name="FailureIsSuccess", child=child))
+
+
 def build(group: str, label: str, size: int) -> py_trees.behaviour.Behaviour | None:
     if group == "leaf":
         return Noop(name="Noop")
@@ -207,13 +213,14 @@ def build(group: str, label: str, size: int) -> py_trees.behaviour.Behaviour | N
             MoveTo("shelf", 40),
             FinishDelivery(),
         ])
-        return py_trees.composites.Selector(name="Delivery", memory=True, children=[
+        delivery = py_trees.composites.Selector(name="Delivery", memory=True, children=[
             py_trees.composites.Sequence(name="WhileBatteryIsEnough", memory=False, children=[
                 py_trees.decorators.Inverter(name="Inverter", child=IsBatteryLow(30)),
                 deliver,
             ]),
             recharge,
         ])
+        return forever(delivery)
     return None
 
 
