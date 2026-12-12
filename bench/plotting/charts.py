@@ -9,7 +9,6 @@ from .style import BTCPP, BTCPP_NAME, INK, KODAMA, KODAMA_UNOPTIMIZED, SECONDARY
 ENGINES = {
     "kodama": ("kodama", KODAMA, "o"),
     "kodama_unoptimized": ("kodama, no optimization", KODAMA_UNOPTIMIZED, "o"),
-    "kodama_all_action": ("kodama, all Action", "#0b3d91", "o"),
     "btcpp": (BTCPP_NAME, BTCPP, "s"),
     "bt_cc": ("bt.cc", "#00b894", "D"),
     "brain_tree": ("BrainTree", "#f2a600", "^"),
@@ -48,11 +47,11 @@ UNSIZED_TITLES = {
 
 SCENARIO_TITLES = {
     "delivery": "Delivery robot tree, same shape as example/ (200k ticks)",
-    "shooter": "Ball shooter contest tree, 11 nodes (200k ticks)",
-    "relay": "Line-trace relay contest tree, 52 nodes (200k ticks)",
-    "treasure": "Treasure hunt contest tree, 121 nodes (200k ticks)",
-    "factory": "Factory line contest tree, 291 nodes (200k ticks)",
-    "team": "Team match contest tree, 906 nodes (200k ticks)",
+    "shooter": "Robot contest: ball shooter, 6 nodes (200k ticks)",
+    "relay": "Robot contest: line-trace relay, 17 nodes (200k ticks)",
+    "collector": "Robot contest: ball collector, 42 nodes (200k ticks)",
+    "sorter": "Robot contest: color sorter, 52 nodes (200k ticks)",
+    "match": "Robot contest: team match, 72 nodes (200k ticks)",
 }
 
 
