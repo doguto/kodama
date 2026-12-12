@@ -33,6 +33,7 @@ May change:
 | Flattening nesting | `Sequence(a, Sequence(b, c))` → `Sequence(a, b, c)` (same kind only) |
 | Removing constant children | Drop children after a stopping constant |
 | Removing single-child control nodes | `Sequence(x)` → `x` |
+| Grouping nodes that finish at once | `Sequence(a, b, Move)` → `Sequence(SyncSequence(a, b), Move)`. Two or more `SyncAction` / `Script` / constants in a row become one leaf that ticks them in turn without pushing them onto the strand (`Sequence` / `Fallback` only) |
 | Slot layout | Place new keys in one region, ordered by alignment |
 
 ## Performance

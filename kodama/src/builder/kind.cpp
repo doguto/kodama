@@ -26,6 +26,8 @@ const char* kind_name(Kind kind) {
     case Kind::Action: return "Action";
     case Kind::Script: return "Script";
     case Kind::Constant: return "Constant";
+    case Kind::SyncSequence: return "SyncSequence";
+    case Kind::SyncFallback: return "SyncFallback";
   }
   return "?";
 }

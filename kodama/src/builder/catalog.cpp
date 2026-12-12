@@ -56,8 +56,8 @@ const NodeSchema* NodeCatalog::find(const std::string_view id) const {
 }
 
 void add_builtin_actions(NodeCatalog& catalog) {
-  catalog.add<builtin::AlwaysSuccessAction>("AlwaysSuccess", NodeCategory::Action);
-  catalog.add<builtin::AlwaysFailureAction>("AlwaysFailure", NodeCategory::Action);
+  catalog.add<builtin::AlwaysSuccessAction>("AlwaysSuccess", NodeCategory::SyncAction);
+  catalog.add<builtin::AlwaysFailureAction>("AlwaysFailure", NodeCategory::SyncAction);
   catalog.mark_constant("AlwaysSuccess", Status::Success);
   catalog.mark_constant("AlwaysFailure", Status::Failure);
   catalog.add<builtin::SleepAction>("Sleep", NodeCategory::Action);

@@ -83,6 +83,11 @@ std::string describe(const ir::Node& node) {
   return out + ")";
 }
 
+// すぐ終わる葉
+struct Instant : SyncAction {
+  NodeResult tick() override { return done(Status::Success); }
+};
+
 // If の条件にして畳む
 std::string folded(const std::string& condition) {
   auto decorator = std::make_unique<ir::Decorator>();
@@ -100,6 +105,7 @@ int main() {
   NodeCatalog catalog;
   add_builtin_actions(catalog);
   catalog.add<Script>("S", NodeCategory::Action);
+  catalog.add<Instant>("Q", NodeCategory::SyncAction);
   catalog.add<IsPositive>("IsPositive", NodeCategory::Condition);
   Blackboard blackboard;
 
@@ -324,8 +330,36 @@ int main() {
     // SubTree の展開と入れ子の平坦化のあとで隣り合ったものもまとめる
     check("<Sequence><Script code='a := 1'/><Sequence><Script code='b := 2'/><S/></Sequence></Sequence>", "Sequence({a = 1; b = 2}, S)", ab);
 
-    // Fallback は最初の Script で止まるのでまとめない
-    check("<Fallback><Script code='a := 1'/><Script code='b := 2'/></Fallback>", "Fallback({a = 1}, {b = 2})", ab);
+    // Fallback は最初の Script で止まるので文はまとめない。すぐ終わる子として SyncFallback にはなる
+    check("<Fallback><Script code='a := 1'/><Script code='b := 2'/></Fallback>", "SyncFallback({a = 1}, {b = 2})", ab);
+  }
+
+  // すぐ終わる子（SyncAction・Script・定数）をまとめる
+  {
+    // 子が全部すぐ終わるなら、そのノードを置き換える
+    check("<Sequence><Q/><Q/></Sequence>", "SyncSequence(Q, Q)");
+    check("<Fallback><Q/><Q/></Fallback>", "SyncFallback(Q, Q)");
+    check("<Sequence><Q/><Script code='a := 1'/><Q/></Sequence>", "SyncSequence(Q, {a = 1}, Q)", ab);
+
+    // 2つ以上続くところだけ包む
+    check(
+        "<Sequence><Q/><Script code='a := 1'/><S/><Q/><S/><Q/><Q/></Sequence>",
+        "Sequence(SyncSequence(Q, {a = 1}), S, Q, S, SyncSequence(Q, Q))",
+        ab);
+    check("<Fallback><S/><Q/><Q/></Fallback>", "Fallback(S, SyncFallback(Q, Q))");
+    check("<Sequence><S/><AlwaysFailure/><S/></Sequence>", "Sequence(S, Failure)");
+
+    // 子から先にまとめるので、入れ子もまとまる
+    check("<Sequence><Q/><Fallback><Q/><Q/></Fallback><S/></Sequence>", "Sequence(SyncSequence(Q, SyncFallback(Q, Q)), S)");
+
+    // デコレータの下はまとめるが、デコレータ自体はすぐ終わる子に数えない
+    check("<Inverter><Sequence><Q/><Q/></Sequence></Inverter>", "Inverter(SyncSequence(Q, Q))");
+    check("<Sequence><Inverter><Q/></Inverter><Q/></Sequence>", "Sequence(Inverter(Q), Q)");
+    check("<While if='a &gt; 0'><Sequence><Q/><Q/></Sequence></While>", "While[(a > 0)|Failure](SyncSequence(Q, Q))", ab);
+
+    // Sequence・Fallback 以外はまとめない
+    check("<SequenceWithMemory><Q/><Q/></SequenceWithMemory>", "SequenceWithMemory(Q, Q)");
+    check("<Parallel><Q/><Q/></Parallel>", "Parallel(Q, Q)");
   }
 
   // <Script> の右辺も畳む
@@ -394,6 +428,21 @@ int main() {
     CHECK(has(original, "[IsPositive(x: a) && true] loop_count=-1 else=Success"));
     CHECK(has(original, "Script { a += 2 * 3 }"));
     CHECK(has(original, "else: Action AlwaysFailure"));
+  }
+
+  // dump_ir: まとめたノードは元の名前と位置で出る。最適化しなければまとめない
+  {
+    const std::string xml = "<Kodama><Tree id='T'><Sequence><Q/><Q/></Sequence></Tree></Kodama>";
+
+    TreeBuilder builder;
+    builder.register_node<Instant>("Q");
+
+    const std::string optimized = builder.dump_ir({{xml, "t.xml"}}, "T");
+    CHECK(has(optimized, "SyncSequence  \"Sequence\"  (t.xml:1:"));
+    CHECK(builder.build({{xml}}, "T")->size() == 3);
+
+    builder.set_optimization(false);
+    CHECK(builder.dump_ir({{xml, "t.xml"}}, "T").find("Sync") == std::string::npos);
   }
 
   return report();
