@@ -103,11 +103,32 @@ kodama stays at 7–8 ns regardless of depth, with or without optimization. The 
 
 ### Scenarios
 
+Six robot-style trees are run for 200,000 ticks to measure the distribution of tick times (mean, p50, p99, p99.9, max). Sensors update every 10 ticks, before the tick, with the same changes for every library. The outcome after 200,000 ticks (deliveries or score) is printed to stderr to check that the libraries behaved alike.
+
+| Scenario | Tree | Nodes | Description |
+| --- | --- | ---: | --- |
+| [Delivery robot](#delivery-robot) | `scenarios/delivery.xml` | 16 | Picks up items from a conveyor and carries them to a shelf. Charges when the battery runs low |
+| [Ball shooter](#ball-shooter) | `scenarios/shooter.xml` | 11 | Waits for a load, aims at the lit target and shoots |
+| [Line-trace relay](#line-trace-relay) | `scenarios/relay.xml` | 52 | Visits 12 stops in order, reading and recording a baton at each |
+| [Treasure hunt](#treasure-hunt) | `scenarios/treasure.xml` | 121 | Searches 16 cells in order, digs the treasure and brings it back. Charges when the battery runs low |
+| [Factory line](#factory-line) | `scenarios/factory.xml` | 291 | Runs a conveyor, sorting and inspection in parallel on 5 lines |
+| [Team match](#team-match) | `scenarios/team.xml` | 906 | Autonomous, collection (64 zones) and parking phases. Watches a pause and 30 faults every tick |
+
+- The delivery robot has the same structure as [`example/trees/delivery.xml`](../example/trees/delivery.xml). The other five are trees for made-up robot-contest rules. `scenarios/generate.py` writes the kodama and BT.CPP XML and specs for libraries that cannot read XML (`trees/spec/scenarios/`, with the environment changes as `event` lines). bt.cc, BrainTree, beehive and py_trees build the tree from the spec (`src/common/contest.hpp`, `python/py_trees_benchmark.py`)
+- The contest leaves are `Work` (finishes in `ticks` ticks; does not advance while `hold` is non-zero), `WaitFor` (waits until `flag` is positive, fails after `budget` ticks), `Try` (takes `ticks` ticks and fails every other attempt), `ChargeTo` (raises `level` by 1 per tick) and `Compute` (`out = (a * 7 + b) % mod`; a one-tick `SyncAction`)
+- Only the delivery robot has a chart. Measure the five contests with `bench_compare shooter relay treasure factory team` (passing group names measures only those groups)
+- Outcomes differ because of these behaviours:
+  - kodama advances only one Action per tick, so each Action switch lags the others by one tick. Keep in mind that the amount of work done differs when comparing time per tick
+  - `Retry` in bt.cc and py_trees retries on the next tick (BT.CPP and BrainTree retry in the same tick)
+  - bt.cc and BrainTree have no halt and detect interruption as "not ticked on the previous tick"
+  - py_trees' `Parallel` fails as soon as one child fails (BT.CPP's `ParallelAll` waits for all children)
+- The five contests also measure kodama with `Compute` registered as an `Action` (`kodama_all_action`), to show how making one-tick leaves `SyncAction` changes the weight of a tick (p99, max) and the score
+
 #### Delivery robot
 
 `scenarios/delivery.xml`
 
-Same structure as [`example/trees/delivery.xml`](../example/trees/delivery.xml). Picks up items from a conveyor and carries them to a shelf, interrupting the work to charge when the battery runs low. Uses SubTree (argument remapping), `Timeout`, `Retry`, `Script` and output ports; the only condition checked every tick is the battery. kodama's `While` is written as `ReactiveSequence` + `Inverter` in BT.CPP, and `If` as `_skipIf`.
+Picks up items from a conveyor and carries them to a shelf, interrupting the work to charge when the battery runs low. Uses SubTree (argument remapping), `Timeout`, `Retry`, `Script` and output ports; the only condition checked every tick is the battery. kodama's `While` is written as `ReactiveSequence` + `Inverter` in BT.CPP, and `If` as `_skipIf`.
 
 - `MoveTo` finishes in `ticks` ticks (40 ticks to the conveyor and shelf, 30 ticks to the charger)
 - Sensors update every 10 ticks. The battery drops by 1 (rises by 3 while charging). An item arrives on the conveyor every 120 ticks and disappears when grasped
@@ -118,37 +139,63 @@ Same structure as [`example/trees/delivery.xml`](../example/trees/delivery.xml).
 
 Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and kodama 1363. kodama advances only one Action per tick, so each switch between Actions lags the others by one tick, which shifts the charging cycle relative to item arrival. Time per delivery (mean tick time × 200,000 ÷ deliveries) is 237 μs for BT.CPP and 5.9 μs for kodama, 41x, close to the per-tick comparison (35x on the mean).
 
-#### Five custom robot contests
+#### Ball shooter
 
-`scenarios/shooter.xml`, `relay.xml`, `treasure.xml`, `factory.xml`, `team.xml`. Written by `scenarios/generate.py`, together with specs for libraries that cannot read XML (`trees/spec/scenarios/`)
+`scenarios/shooter.xml`
 
-Five made-up robot-contest rule sets, each with one tree built for it, from small to very large, to compare speed on trees shaped like real robot trees. No results table or chart is included; measure with `bench_compare shooter relay treasure factory team` (passing group names measures only those groups).
+A fixed launcher shoots loaded balls at the lit target. Everything stops while paused (checked every tick).
 
-| Rule | Nodes | Description |
-| --- | ---: | --- |
-| ① Ball shooter `shooter` | 11 | Wait for a load, pick a lit target, aim and shoot. Stop while paused |
-| ② Line-trace relay `relay` | 52 | Visit 12 stops in order; at each, compute the next stop, move, read the baton and record. Stop while an obstacle is present; do not run after the time limit |
-| ③ Treasure hunt `treasure` | 121 | Search 16 cells in order (up to 3 retries on failure), dig at the treasure cell and bring it back. Interrupt and recharge when the battery drops below 30 |
-| ④ Factory line `factory` | 291 | Five lines, each running a conveyor, colour sorting (4 colours; full bins are swapped) and inspection in parallel |
-| ⑤ Team match `team` | 906 | Autonomous phase, collection phase (64 zones, each a SubTree) and end-game parking. Watches a pause and 30 faults every tick and recharges when the battery is low |
+- A ball is loaded every 40 ticks. If none comes within 200 ticks, it starts over
+- There are 3 targets, and the lit one changes every 500 ticks. It picks the lit target, aims for 6 ticks and shoots in 3. It scores if the target is still lit when it shoots
+- A pause of 50 ticks comes every 3000 ticks
 
-- Building blocks: `Sequence`, `Fallback`, `ParallelAll`, conditions checked every tick (`While` in kodama, `ReactiveSequence` in BT.CPP), conditions checked on entry (`If`), `Retry`, `Script`, SubTree, and the leaves `Work`, `WaitFor`, `Try`, `ChargeTo` and `Compute`
-- Changes in the environment (obstacles, battery drain, lit targets, ...) are the spec's `event` lines, applied the same way to every library at the sensor update every 10 ticks
-- Libraries that cannot read XML (bt.cc, BrainTree, beehive, py_trees) build the tree in code from the spec (`src/common/contest.hpp`, `python/py_trees_benchmark.py`)
-- The score after 200k ticks is printed to stderr to check that the libraries behaved alike. Scores differ because of these behaviours:
-  - kodama advances only one Action per tick, so each Action switch costs one tick more than elsewhere and it scores less. Keep in mind that the amount of work done differs when comparing time per tick
-  - `Retry` in bt.cc and py_trees retries on the next tick (BT.CPP and BrainTree retry in the same tick)
-  - bt.cc and BrainTree have no halt and detect interruption as "not ticked on the previous tick", which shifts ④ by a few points
-  - py_trees' `Parallel` fails as soon as one child fails (BT.CPP's `ParallelAll` waits for all children)
-- beehive cannot resume nested composites, so only ① and ②, where every leaf that can be Running is a direct child of the outermost Sequence
-- `kodama_all_action` is kodama with `Compute` registered as an `Action` instead of a `SyncAction`, to show how making one-tick leaves `SyncAction` changes the weight of a tick (p99, max) and the score
+#### Line-trace relay
+
+`scenarios/relay.xml`
+
+Visits 12 checkpoints in order; at each it computes the next stop, moves, reads the baton and records it. One lap scores. It does not run after the time limit (checked every tick).
+
+- Moving takes 8 ticks and stops while an obstacle is present (20 ticks every 230 ticks)
+- The baton value changes every 10 ticks
+- A match is 18,000 ticks; after 17,000 ticks it does not run until the next match
+
+#### Treasure hunt
+
+`scenarios/treasure.xml`
+
+Searches 16 cells in order, digs at the treasure cell and brings it back. Below 30 battery it stops (checked every tick), moves to the charger and charges to 90.
+
+- Moving to a cell takes 3–6 ticks. Searching takes 2 ticks, fails every other attempt and is retried up to 3 times by `Retry`
+- The treasure cell changes every 6000 ticks. At the treasure cell it digs for 4 ticks, brings it back in 12 and scores
+- The battery drops by 1 every 10 ticks and charging adds 1 per tick
+
+#### Factory line
+
+`scenarios/factory.xml`
+
+Each of the 5 lines runs a conveyor, colour sorting and inspection at the same time with `ParallelAll`. The score is the number of sorted parts.
+
+- Conveyor: moves one part every 4 ticks; stops while jammed (20 ticks every 410 ticks)
+- Sorting: waits for a part (every 50 ticks), moves the arm to the bin for its colour (4 colours, changing every 30 ticks) and drops it in. A bin is full at 8 and is swapped in 6 ticks
+- Inspection: waits for the inspection signal (every 90 ticks), takes a picture (fails every other attempt, up to 3 tries with `Retry`) and records pass or fail
+
+#### Team match
+
+`scenarios/team.xml`
+
+A match is 18,000 ticks: the first 1500 ticks are the autonomous phase (visiting 16 points), parking from 16,500 ticks, and the collection phase in between. A pause and 30 faults are checked every tick; any of them stops everything. Below 30 battery it stops collecting and charges.
+
+- Collection: picks one of 64 zones from the time and the number of balls held, and runs the zone's SubTree. It moves to the zone (stopping while the opponent is close), waits for a refill if there is no ball (giving up after 30 ticks), grasps (up to 3 tries with `Retry`) and leaves
+- With 3 balls it carries them to the goal (fails every other attempt, up to 2 tries with `Retry`) and scores one point per ball. Parking scores 5
+- A pause of 100 ticks every 9000 ticks; each fault for 20 ticks every 30,000 ticks. Each zone gets a ball every 400 ticks
+- kodama expands the 64 zone SubTrees at build time; BT.CPP keeps SubTree nodes and remaps their arguments
 
 ## Differences between libraries
 
 - bt.cc's `Sequence` and `Selector` re-evaluate from the first child every tick (BT.CPP's Reactive variants). BT.CPP's `Sequence` and `Fallback` correspond to `StatefulSequence` and `StatefulSelector`
 - BrainTree has no reactive composites, `Timeout` or `Retry`, so they are written here like the leaves (`src/engines/brain_tree/nodes/`)
 - bt.cc, BrainTree and beehive have no halt, so interrupted nodes keep their intermediate state. Our leaves and the stateful library nodes (wrapped in `RestartAfterInterruption`) start over when they were not ticked on the previous tick
-- beehive keeps the resume position only for the outermost composite, so nested Sequences cannot resume midway. The delivery robot cannot be written and is excluded. Conditions checked every tick are split into a separate tree, as beehive's README suggests, and run before the task tree every tick (`Check<N>` keeps no resume position and is evaluated from the root every tick). Composites are `std::function`s and allocate once per composite per tick
+- beehive keeps the resume position only for the outermost composite, so nested Sequences cannot resume midway. Of the scenarios, only the ball shooter and line-trace relay, where every leaf that can be Running is a direct child of the outermost Sequence, can be written. Conditions checked every tick are split into a separate tree, as beehive's README suggests, and run before the task tree every tick (`Check<N>` keeps no resume position and is evaluated from the root every tick). Composites are `std::function`s and allocate once per composite per tick
 - py_trees is Python. Measured the same way as the C++ side
 
 ## Tree definitions
