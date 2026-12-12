@@ -116,7 +116,7 @@ Six robot-style trees are run for 200,000 ticks to measure the distribution of t
 
 - The delivery robot has the same structure as [`example/trees/delivery.xml`](../example/trees/delivery.xml). The other five are trees for made-up robot-contest rules. `scenarios/generate.py` writes the kodama and BT.CPP XML and specs for libraries that cannot read XML (`trees/spec/scenarios/`, with the environment changes as `event` lines). bt.cc, BrainTree, beehive and py_trees build the tree from the spec (`src/common/contest.hpp`, `python/py_trees_benchmark.py`)
 - The contest leaves are `Work` (finishes in `ticks` ticks; does not advance while `hold` is non-zero), `WaitFor` (waits until `flag` is positive, fails after `budget` ticks), `Try` (takes `ticks` ticks and fails every other attempt), `ChargeTo` (raises `level` by 1 per tick) and `Compute` (`out = (a * 7 + b) % mod`; a one-tick `SyncAction`)
-- Only the delivery robot has a chart. Measure the five contests with `bench_compare shooter relay treasure factory team` (passing group names measures only those groups)
+- Passing group names to `bench_compare` measures only those groups (e.g. `bench_compare shooter team`)
 - Outcomes differ because of these behaviours:
   - kodama advances only one Action per tick, so each Action switch lags the others by one tick. Keep in mind that the amount of work done differs when comparing time per tick
   - `Retry` in bt.cc and py_trees retries on the next tick (BT.CPP and BrainTree retry in the same tick)
@@ -149,6 +149,8 @@ A fixed launcher shoots loaded balls at the lit target. Everything stops while p
 - There are 3 targets, and the lit one changes every 500 ticks. It picks the lit target, aims for 6 ticks and shoots in 3. It scores if the target is still lit when it shoots
 - A pause of 50 ticks comes every 3000 ticks
 
+![shooter](results/charts/shooter.svg)
+
 #### Line-trace relay
 
 `scenarios/relay.xml`
@@ -158,6 +160,8 @@ Visits 12 checkpoints in order; at each it computes the next stop, moves, reads 
 - Moving takes 8 ticks and stops while an obstacle is present (20 ticks every 230 ticks)
 - The baton value changes every 10 ticks
 - A match is 18,000 ticks; after 17,000 ticks it does not run until the next match
+
+![relay](results/charts/relay.svg)
 
 #### Treasure hunt
 
@@ -169,6 +173,8 @@ Searches 16 cells in order, digs at the treasure cell and brings it back. Below 
 - The treasure cell changes every 6000 ticks. At the treasure cell it digs for 4 ticks, brings it back in 12 and scores
 - The battery drops by 1 every 10 ticks and charging adds 1 per tick
 
+![treasure](results/charts/treasure.svg)
+
 #### Factory line
 
 `scenarios/factory.xml`
@@ -178,6 +184,8 @@ Each of the 5 lines runs a conveyor, colour sorting and inspection at the same t
 - Conveyor: moves one part every 4 ticks; stops while jammed (20 ticks every 410 ticks)
 - Sorting: waits for a part (every 50 ticks), moves the arm to the bin for its colour (4 colours, changing every 30 ticks) and drops it in. A bin is full at 8 and is swapped in 6 ticks
 - Inspection: waits for the inspection signal (every 90 ticks), takes a picture (fails every other attempt, up to 3 tries with `Retry`) and records pass or fail
+
+![factory](results/charts/factory.svg)
 
 #### Team match
 
@@ -189,6 +197,8 @@ A match is 18,000 ticks: the first 1500 ticks are the autonomous phase (visiting
 - With 3 balls it carries them to the goal (fails every other attempt, up to 2 tries with `Retry`) and scores one point per ball. Parking scores 5
 - A pause of 100 ticks every 9000 ticks; each fault for 20 ticks every 30,000 ticks. Each zone gets a ball every 400 ticks
 - kodama expands the 64 zone SubTrees at build time; BT.CPP keeps SubTree nodes and remaps their arguments
+
+![team](results/charts/team.svg)
 
 ## Differences between libraries
 

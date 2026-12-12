@@ -116,7 +116,7 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 
 - 配達ロボットは [`example/trees/delivery.xml`](../example/trees/delivery.xml) と同じ構成. ほかの5種は架空のロボコンのルールに合わせたツリーで、`scenarios/generate.py` が kodama・BT.CPP の XML と、XML を読めないライブラリ向けの仕様（`trees/spec/scenarios/`. 環境の変化も `event` 行に書く）を書き出す. bt.cc・BrainTree・beehive・py_trees は仕様からツリーを組み立て（`src/common/contest.hpp`・`python/py_trees_benchmark.py`）
 - ロボコン5種の葉は `Work`（`ticks` tick で完了. `hold` が 0 でない間は進まない）・`WaitFor`（`flag` が正になるまで待ち、`budget` tick で失敗）・`Try`（`ticks` tick かけて1回おきに失敗）・`ChargeTo`（`level` を 1 tick に 1 ずつ上げる）・`Compute`（`out = (a * 7 + b) % mod`. 1 tick で終わる `SyncAction`）
-- グラフは配達ロボットのみ. ロボコン5種は `bench_compare shooter relay treasure factory team` で計測（グループ名を渡すとそのグループだけを計測）
+- `bench_compare` にグループ名を渡すと、そのグループだけを計測（例: `bench_compare shooter team`）
 - 成果の違いは以下の動作の違いによる
   - kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れる. 1 tick あたりの時間を比べるときは、進んだ仕事の量が違うことに注意
   - bt.cc・py_trees の `Retry` は次の tick でやり直す（BT.CPP・BrainTree は同じ tick でやり直す）
@@ -149,6 +149,8 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 - 的は3つで、点灯する的が500 tick 毎に変わる. 点灯中の的を選び、6 tick 狙って 3 tick で撃つ. 撃ったときに的が点灯したままなら得点
 - 一時停止は3000 tick 毎に50 tick 間
 
+![shooter](results/charts/shooter.svg)
+
 #### ライントレース・リレー
 
 `scenarios/relay.xml`
@@ -158,6 +160,8 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 - 移動は 8 tick. 障害物がある間（230 tick 毎に20 tick 間）は止まる
 - バトンの値は10 tick 毎に変わる
 - 試合時間は18000 tick で、17000 tick を過ぎたら次の試合まで走らない
+
+![relay](results/charts/relay.svg)
 
 #### 宝探し
 
@@ -169,6 +173,8 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 - 宝のマスは6000 tick 毎に変わる. 宝のマスなら 4 tick 掘り、12 tick で持ち帰って得点
 - 電池は10 tick 毎に1減り、充電は 1 tick に 1 増える
 
+![treasure](results/charts/treasure.svg)
+
 #### 工場ライン
 
 `scenarios/factory.xml`
@@ -178,6 +184,8 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 - コンベア: 4 tick で1つ送る. 詰まっている間（410 tick 毎に20 tick 間）は止まる
 - 仕分け: 部品（50 tick 毎に届く）を待ち、色（4色. 30 tick 毎に変わる）に合った箱へアームを動かして入れる. 箱が8個で満杯なら 6 tick かけて交換
 - 検査: 検査の合図（90 tick 毎）を待ち、撮影（1回おきに失敗し、`Retry` で3回まで再試行）してから合否を記録
+
+![factory](results/charts/factory.svg)
 
 #### 総合チーム戦
 
@@ -189,6 +197,8 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 - 玉を3個持ったらゴールへ運び（1回おきに失敗し、`Retry` で2回まで）、持っている数だけ得点. 駐車で5点
 - 一時停止は9000 tick 毎に100 tick 間、各故障は30000 tick 毎に20 tick 間. 玉は各ゾーンに400 tick 毎に補充される
 - 64 ゾーンの SubTree は、kodama では生成時に展開し、BT.CPP では SubTree ノードとして引数をリマップする
+
+![team](results/charts/team.svg)
 
 ## ライブラリ毎の違い
 
