@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!-- 色分け. フィーダーへ行って、届いたブロックをつかみ、色を見て同じ色の箱に入れる. 8個入った箱は空の箱と取り替える.
+     箱へ向かう移動とアームの姿勢合わせは同時に行う. 非常停止の間は止まる -->
+<Kodama>
+  <Tree id="Sorter">
+    <Variable name="emergency" type="bool"/>
+    <Variable name="block" type="bool"/>
+
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <While if="!emergency">
+          <Sequence>
+            <NavigateTo goal="feeder"/>
+            <WaitFor signal="{block}"/>
+            <Retry attempts="3">
+              <Grasp/>
+            </Retry>
+            <DetectColor color="{color}"/>
+            <Switch3 variable="{color}" case_1="red" case_2="green" case_3="blue">
+              <SubTree id="Place" bin="red_bin" count="{red_count}"/>
+              <SubTree id="Place" bin="green_bin" count="{green_count}"/>
+              <SubTree id="Place" bin="blue_bin" count="{blue_count}"/>
+              <SubTree id="Place" bin="yellow_bin" count="{yellow_count}"/>
+            </Switch3>
+          </Sequence>
+        </While>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
+  </Tree>
+
+  <!-- 箱へ運んで入れる. 満杯なら取り替えてから入れる -->
+  <Tree id="Place">
+    <Sequence>
+      <ParallelAll>
+        <NavigateTo goal="{bin}"/>
+        <MoveArm pose="place"/>
+      </ParallelAll>
+      <If if="count &gt;= 8">
+        <Sequence>
+          <NavigateTo goal="bin_storage"/>
+          <NavigateTo goal="{bin}"/>
+          <Script code="count = 0"/>
+        </Sequence>
+      </If>
+      <Release/>
+      <Script code="count += 1"/>
+    </Sequence>
+  </Tree>
+</Kodama>

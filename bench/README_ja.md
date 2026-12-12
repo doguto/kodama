@@ -21,7 +21,7 @@ OS: Ubuntu 24.04.5 LTS（クラウドの VM）
 CPU: Intel Xeon 2.30GHz（4 vCPU）
 コンパイラ: GCC 13.3（Release）
 
-1 vCPU に固定し 10回実行した中での中央値（`subtree` のみ別の10回）. ケース毎の四分位範囲は中央値の 10% 程度（配達ロボットの p50 は 4〜9%、bt.cc のみ 27%）.
+1 vCPU に固定し 10回実行した中での中央値. ケース毎の四分位範囲は中央値の 8% 程度（p99.9・max を除く. 配達ロボットの p50 は 0〜7%、bt.cc のみ 14%）. max は VM の割り込みで大きくぶれる.
 
 ## 計測ケース
 
@@ -50,9 +50,9 @@ CPU: Intel Xeon 2.30GHz（4 vCPU）
 | --- | --- |
 | `Sequence<N>` | Sequence の下に Noop を N 個（深さ 1） |
 
-Sequence が最後まで終わるまで（1周）の時間. kodama は 1 tick に Action を1つしか進めないため1周に N tick、他のライブラリは 1 tick.
+Sequence が最後まで終わるまで（1周）の時間. Noop は kodama では `SyncAction`、BT.CPP では `SyncActionNode` なので、どのライブラリも1周 1 tick.
 
-N=1024 の1周は kodama 7.0 μs（1 tick あたり約 6.8 ns）. 1 tick に N 個を進める BrainTree（2.2 μs）・beehive（3.8 μs）の方が速い. BT.CPP は 155 μs.
+N=1024 の1周は kodama 3.5 μs（葉1つあたり約 3.5 ns）. BrainTree（2.3 μs）の方が速く、beehive 4.0 μs、bt.cc 40 μs、BT.CPP 160 μs.
 
 ![wide sequence](results/charts/wide_sequence.svg)
 
@@ -67,8 +67,8 @@ N=1024 の1周は kodama 7.0 μs（1 tick あたり約 6.8 ns）. 1 tick に N �
 
 1 tick の時間. 最適化ではなく実行方式（ストランド）の効果を見るため、kodama は最適化を切って計測（最適化ありでは単一子の Sequence が畳まれ、`Sequence<N>` は葉1個になる）. BT.CPP は XML の入れ子を 256 段までしか読めないため、深さは 200 まで.
 
-- `Sequence<N>`: kodama は実行中経路の先端から再開するため、深さによらず 4〜5 ns で一定. 他のライブラリは毎 tick 根から Running の子をたどり直すため深さに比例（深さ 200 で BrainTree 762 ns、BT.CPP 19.9 μs）
-- `Check<N>`: 毎 tick 全段の条件を評価するため kodama も深さに比例（1段あたり約 4.3 ns、深さ 200 で 859 ns）. 深さ 200 で BrainTree 3.1 μs、bt.cc 8.1 μs、BT.CPP 63 μs
+- `Sequence<N>`: kodama は実行中経路の先端から再開するため、深さによらず約 5 ns で一定. 他のライブラリは毎 tick 根から Running の子をたどり直すため深さに比例（深さ 200 で BrainTree 810 ns、BT.CPP 21.5 μs）
+- `Check<N>`: 毎 tick 全段の条件を評価するため kodama も深さに比例（1段あたり約 3.6 ns、深さ 200 で 717 ns）. 深さ 200 で BrainTree 3.3 μs、bt.cc 8.2 μs、BT.CPP 64 μs
 
 ![depth sequence](results/charts/depth_sequence.svg)
 ![depth check](results/charts/depth_check.svg)
@@ -83,7 +83,7 @@ N=1024 の1周は kodama 7.0 μs（1 tick あたり約 6.8 ns）. 1 tick に N �
 
 1 tick の時間（どのライブラリも 1 tick で Sequence が終わる）. ビルド時の最適化の効果を見るため、kodama は最適化あり・なしの両方を計測. 最適化ありでは隣り合う Script を1つにまとめる（[`docs/optimization_ja.md`](../docs/optimization_ja.md)）. BT.CPP は `Script` ノード. bt.cc・BrainTree・beehive・py_trees にはスクリプトがないため、同じ処理を C++・Python の葉（`Increment`）で記述（スクリプトの解釈がない分、これらに有利）.
 
-N=256 で kodama は最適化あり 695 ns、なし 1.9 μs（2.7倍）. C++ の葉の beehive（886 ns）より速い. BT.CPP は Script 1個につき1回メモリを確保し 101 μs.
+N=256 で kodama は最適化あり 500 ns、なし 1.7 μs（3.3倍）. C++ の葉の beehive（901 ns）より速い. BT.CPP は Script 1個につき1回メモリを確保し 106 μs.
 
 ![script sequence](results/charts/script_sequence.svg)
 
@@ -97,17 +97,45 @@ N=256 で kodama は最適化あり 695 ns、なし 1.9 μs（2.7倍）. C++ の
 
 1 tick の時間. kodama は最適化あり・なしの両方を計測. kodama は SubTree を構築時に展開し、キーもスロットに解決する（最適化の有無によらない）. BT.CPP は SubTree ごとにノードとブラックボードを持ち、引数はリマップで親のブラックボードにつなぐ. bt.cc（`Subtree`）・beehive（`tree()`）のツリーは引数を取らないため、`x` はコードで直接渡す. BrainTree・py_trees には SubTree の仕組みがないため対象外.
 
-kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定. 他のライブラリは深さに比例し、深さ 200 で beehive 564 ns、bt.cc 3.8 μs、BT.CPP 46.9 μs（1段あたり約 230 ns. リマップされたキーの読み込みで親のブラックボードをたどるため）.
+kodama は最適化の有無によらず、深さによらず 5〜6 ns で一定. 他のライブラリは深さに比例し、深さ 200 で beehive 217 ns、bt.cc 1.7 μs、BT.CPP 27.2 μs（1段あたり約 135 ns. リマップされたキーの読み込みで親のブラックボードをたどるため）.
 
 ![subtree nest](results/charts/subtree_nest.svg)
 
 ### シナリオ系
 
+ロボットを想定した6種のツリーを20万 tick 実行し、tick 時間の分布（平均・p50・p99・p99.9・最大）を計測. 20万 tick 後の成果（配達数・得点）を標準エラーに出し、ライブラリ間で同じように動いたかを確認.
+
+| シナリオ | ツリー | ノード数 | 内容 |
+| --- | --- | ---: | --- |
+| [配達ロボット](#配達ロボット) | `scenarios/delivery.xml` | 15 | コンベアで荷物を拾って棚へ運ぶ. 電池が減ったら充電 |
+| [玉入れシューター](#玉入れシューター) | `scenarios/shooter.xml` | 6 | 装填を待ち、光っている的を狙って撃つ |
+| [ライントレース配送](#ライントレース配送) | `scenarios/relay.xml` | 17 | スタートでバトンをつかみ、信号のある3つのチェックポイントを通ってゴールへ運ぶ |
+| [玉拾い](#玉拾い) | `scenarios/collector.xml` | 42 | 4つのゾーンを回り、玉があればゴールへ運ぶ. 電池が減ったら充電 |
+| [色分け](#色分け) | `scenarios/sorter.xml` | 52 | フィーダーのブロックを同じ色の箱に入れる. 満杯の箱は取り替える |
+| [総合チーム戦](#総合チーム戦) | `scenarios/match.xml` | 72 | 審判の局面に従い、自動ルート・回収と射撃・駐車を行う |
+
+ノード数は kodama の XML で SubTree を展開して数えたもの.
+
+- 配達ロボットは [`example/trees/delivery.xml`](../example/trees/delivery.xml) と同じ構成. 葉は決まった tick 数で終わり、センサはベンチが10 tick 毎に書き換える
+- ほかの5種は、ROS 2 で動くロボット向けに書くのと同じ形で手書きしたロボコンのツリー. ロボット・競技場・審判は [`src/scenarios/robot.cpp`](src/scenarios/robot.cpp)（py_trees は [`python/robot.py`](python/robot.py)）の模擬で、全ライブラリが同じものを使う
+  - Nav2・アーム・発射機はアクションサーバー. `NavigateTo`・`LineTrace`・`Aim`・`MoveArm` はアクションクライアントで、始めにゴールを送り、Running の間は状態を見て、halt で取り消す
+  - グリッパーとカメラはサービス（`Grasp`・`Release`・`Shoot`・`DetectTarget`・`DetectColor`）. 1 tick で終わる
+  - センサと審判はトピック. 10 tick 毎に、購読コールバックと同じようにツリーへ書く（kodama は `tree->post()`、BT.CPP・BrainTree・py_trees はブラックボード、bt.cc・beehive はメンバー変数）. ツリーは毎 tick（10 ms のタイマー）tick する
+- ツリーは自分でループする: kodama・BT.CPP は `KeepRunningUntilFailure` + `ForceSuccess`、bt.cc は `Repeat(-1)`、BrainTree は `Repeater`、py_trees は `Repeat(num_success=-1)` + `FailureIsSuccess`. beehive には繰り返しのノードがないので、終わったら呼び出し側が最初から回す
+- すぐ終わる葉（サービス・ブラックボードへの書き込み）は kodama では `SyncAction`、BT.CPP では `SyncActionNode` で、前のノードと同じ tick に進む
+- 各ライブラリの葉は `src/engines/*/robot/`、ツリーは `trees/{kodama,btcpp}/scenarios/`・`src/engines/{bt_cc,brain_tree,beehive}/scenarios.cpp`・`python/robocon.py`
+- `bench_compare` にグループ名を渡すと、そのグループだけを計測（例: `bench_compare shooter match`）
+- 成果の違いは以下の動作の違いによる
+  - kodama は 1 tick に `Action`（複数 tick にまたがるノード）を1つしか進めないため、`Action` が終わると次の `Action` は他より 1 tick 遅れて始まる（`SyncAction` は同じ tick に進む）. 1 tick あたりの時間を比べるときは、進んだ仕事の量が違うことに注意
+  - bt.cc・py_trees の `Retry` は次の tick でやり直す（BT.CPP・BrainTree・kodama は同じ tick でやり直す）
+  - bt.cc・BrainTree・beehive は halt がなく、中断されたゴールが取り消されない. 試合時間切れや非常停止のあとも、新しいゴールに置き換わるまでロボットは走り続ける
+  - bt.cc の `Case` は毎 tick 確認するため、総合チーム戦では審判が局面を変えるとすぐに抜ける（kodama の `Switch`・BT.CPP の `Switch3` は入るときに1回選ぶ）
+
 #### 配達ロボット
 
 `scenarios/delivery.xml`
 
-[`example/trees/delivery.xml`](../example/trees/delivery.xml) と同じ構成のツリー. コンベアで荷物を拾って棚へ運搬し、電池が減ると作業を中断して充電. SubTree（引数リマップ）・`Timeout`・`Retry`・`Script`・出力ポートを使用し、毎 tick 確認する条件は電池のみ. kodama の `While` は BT.CPP では `ReactiveSequence` + `Inverter`、`If` は `_skipIf` で記述.
+コンベアで荷物を拾って棚へ運搬し、電池が減ると作業を中断して充電. SubTree（引数リマップ）・`Timeout`・`Retry`・`Script`・出力ポートを使用し、毎 tick 確認する条件は電池のみ. kodama の `While` は BT.CPP では `ReactiveSequence` + `Inverter`、`If` は `_skipIf` で記述.
 
 - `MoveTo` は `ticks` tick で完了（コンベア・棚へ40 tick、充電場所へ30 tick）
 - センサ更新は10 tick 毎. 電池は1減少（充電中は3増加）. 荷物は120 tick 毎にコンベアに到着し、掴むと消える
@@ -116,31 +144,97 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 
 ![delivery](results/charts/delivery.svg)
 
-20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 237 μs、kodama 5.9 μs で 41倍となり、1 tick あたりの比較（平均で 35倍）と同程度.
+20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 297 μs、kodama 6.1 μs で 48倍となり、1 tick あたりの比較（平均で 42倍）と同程度.
 
-#### 条件30個の Reactive なツリー
+#### 玉入れシューター
 
-`scenarios/robot.xml`
+`scenarios/shooter.xml`
 
-毎 tick 評価する条件ノードが多いツリーのストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半は条件20個の評価.
+固定の発射機. 装填された玉を、光っている的に撃つ. 非常停止の間は全体を止める（毎 tick 確認）.
 
-- 作業の各ステップは10 tick で完了し、30ステップ後に最初から再開
-- センサ値（`c*`）は10 tick 毎に変化
-- 1000 tick 毎に緊急停止（`e*`）が50 tick 間立ち、作業を中断. 解除後は最初からやり直し
+```xml
+<While if="!emergency">
+  <Sequence>
+    <WaitFor signal="{loaded}"/>
+    <DetectTarget target="{target}"/>
+    <Aim target="{target}"/>
+    <Shoot/>
+  </Sequence>
+</While>
+```
 
-![robot](results/charts/robot.svg)
+- 玉は40 tick 毎に装填される. 的は3つで、光る的が500 tick 毎に変わる. 狙うのに 6 tick. 撃ったときに狙った的が光っていれば得点
+- 非常停止は3000 tick 毎に50 tick 間
+
+![shooter](results/charts/shooter.svg)
+
+p50 は kodama 38 ns、beehive 45 ns、BrainTree 74 ns、bt.cc 248 ns、BT.CPP 1.1 μs. 得点はすべて 5049. BT.CPP は 1 tick に1回メモリを確保し、kodama は確保しない.
+
+#### ライントレース配送
+
+`scenarios/relay.xml`
+
+スタートへ戻ってバトンをつかみ、3つのチェックポイントで信号が青になるのを待ちながらライントレースし、ゴールに置く. 1回運ぶと得点. 試合時間を過ぎたら走らない（毎 tick 確認）.
+
+- チェックポイントまでの走行は 15〜30 tick. ライン上に障害物がある間（230 tick 毎に20 tick 間）は止まる
+- バトンは100 tick 毎にスタートに置かれる. `Grasp` は1回おきに滑り、3回まで試す. 信号は60 tick 毎に変わる
+- 試合時間は18000 tick で、17000 tick を過ぎたら次の試合まで走らない
+
+![relay](results/charts/relay.svg)
+
+p50 は kodama 38 ns、beehive 55 ns、BrainTree 62 ns、bt.cc 462 ns、BT.CPP 1.4 μs. 得点は kodama 1036、BT.CPP・bt.cc・py_trees 1105、BrainTree・beehive 1171. halt がないと、試合時間が切れたあともロボットが走り続け、次の試合で早く着くため. 1点あたりの時間（平均 tick 時間 × 20万 ÷ 得点）は kodama 8.6 μs、BT.CPP 261 μs（30倍）.
+
+#### 玉拾い
+
+`scenarios/collector.xml`
+
+ゾーン A〜D を順に回り、玉があればつかんでゴールへ運ぶ. 電池が 30 を切ったら中断し（毎 tick 確認）、充電場所へ行って 90 まで充電.
+
+- 各ゾーンに400〜550 tick 毎に玉が置かれる. 走行は 12〜24 tick
+- 電池は10 tick 毎に1減り、充電場所で充電している間は3増える
+
+![collector](results/charts/collector.svg)
+
+p50 は kodama 39 ns、BrainTree 56 ns、bt.cc 563 ns、BT.CPP 1.7 μs. 得点は 1687〜1711. 1点あたりの時間は kodama 5.9 μs、BT.CPP 214 μs（36倍）.
+
+#### 色分け
+
+`scenarios/sorter.xml`
+
+フィーダーへ行ってブロックを待ち、つかんで色を見て、同じ色の箱に入れる（`Switch3`）. 箱へ向かう走行とアームの姿勢合わせは同時に行う（`ParallelAll`）. 8個入った箱は先に空の箱と取り替える. 非常停止の間は全体を止める.
+
+- ブロックは50 tick 毎に決まった色の順で届く. 箱までの走行は 10〜22 tick
+- 非常停止は5000 tick 毎に50 tick 間
+
+![sorter](results/charts/sorter.svg)
+
+p50 は kodama 39 ns、BrainTree 72 ns、bt.cc 774 ns、BT.CPP 1.4 μs. 得点はすべて 3878. BT.CPP は 1 tick に 2.5 回メモリを確保する（ブラックボードに書く色の文字列など）. 1点あたりの時間は kodama 2.4 μs、BT.CPP 91 μs（38倍）.
+
+#### 総合チーム戦
+
+`scenarios/match.xml`
+
+1試合18000 tick. 審判が局面（`setup`、1500 tick までの `auto`、`teleop`、16500 tick からの `endgame`）を送る. `auto` では決まったルートで2球撃つ. `teleop` では玉のあるゾーンへライントレースして拾い、光っている的に撃つ. 玉がなければ中央で待ち、電池が 30 を切ったら充電. `endgame` では駐車する. 非常停止の間は全体を止める.
+
+- 6つのゾーンそれぞれに400 tick 毎に玉が置かれる. 相手ロボットが道をふさいでいる間（310 tick 毎に40 tick 間）は走行が止まる
+- 非常停止は9000 tick 毎に100 tick 間
+- ツリーは `Switch3` で局面を1回選んで根に戻るため、外側の `While` は `loop_count="1"`. kodama の `While` は同じ tick のうちに子を繰り返すので、回数を決めないと、すぐ終わる局面（`setup`）で1 tick の中を回り続ける
+
+![match](results/charts/match.svg)
+
+p50 は kodama 46 ns、BrainTree 108 ns、bt.cc 769 ns、BT.CPP 3.5 μs. p99.9 は kodama 589 ns、BT.CPP 27 μs で、BT.CPP は 1 tick に 7.2 回メモリを確保する. 得点は 2127〜2217. 1点あたりの時間は kodama 6.8 μs、BT.CPP 304 μs（45倍）.
 
 ## ライブラリ毎の違い
 
 - bt.cc の `Sequence`・`Selector` は毎 tick 先頭から評価（BT.CPP の Reactive 相当）. BT.CPP の `Sequence`・`Fallback` に当たるのは `StatefulSequence`・`StatefulSelector`
 - BrainTree には Reactive な合成ノード・`Timeout`・`Retry` がないため、葉と同じく自作（`src/engines/brain_tree/nodes/`）
 - bt.cc・BrainTree・beehive には halt がなく、中断されたノードは途中の状態のまま残る. 前の tick に tick されなかったノードは最初からやり直す処理を、自作の葉と、状態を持つライブラリのノード（`RestartAfterInterruption`）に追加
-- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. 配達ロボットは書けないため対象外. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行（`Check<N>` は再開位置を持たせず、毎 tick 根から評価）. 合成ノードは `std::function` で、tick 毎に合成ノード1個につき1回メモリ確保
+- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. シナリオ系は、Running を返しうる葉が一番外側の Sequence の直下にしかない玉入れシューター・ライントレースリレーのみ. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行（`Check<N>` は再開位置を持たせず、毎 tick 根から評価）. 合成ノードは `std::function` で、tick 毎に合成ノード1個につき1回メモリ確保
 - py_trees は Python. 計測方法は C++ 側と同じ
 
 ## ツリーの定義
 
-kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`depth` の `Check<N>`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定. 他のライブラリは同じ動作のツリーをコードで組み立て.
+kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`depth` の `Check<N>`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定. 他のライブラリは同じ動作のツリーをコードで組み立て.
 
 CSV の `group` はファイル名、`label` はツリー id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）. グラフはサイズのあるケースが `charts/<group>_<label>.svg`、ないケースが `charts/<group>.svg`.
 
@@ -150,7 +244,6 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 | --- | --- |
 | `Noop` | 常に Success |
 | `Running` | 常に Running |
-| `Counter` | 入ってから `limit` 回目の tick で Success、それまで Running |
 | `IsPositive` | 入力 `x` > 0 で Success（kodama では真） |
 | `IsBatteryLow` | 入力 `battery` < `threshold` で Success（kodama では真） |
 | `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまで Running |

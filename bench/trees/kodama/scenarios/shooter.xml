@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- 玉入れ. 3つの的のうち光っている的を狙い、装填された玉を撃つ. 非常停止の間は止まる -->
+<Kodama>
+  <Tree id="Shooter">
+    <Variable name="emergency" type="bool"/>
+    <Variable name="loaded" type="bool"/>
+
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <While if="!emergency">
+          <Sequence>
+            <WaitFor signal="{loaded}"/>
+            <DetectTarget target="{target}"/>
+            <Aim target="{target}"/>
+            <Shoot/>
+          </Sequence>
+        </While>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
+  </Tree>
+</Kodama>

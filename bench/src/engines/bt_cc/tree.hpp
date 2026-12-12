@@ -2,6 +2,7 @@
 #include <bt.h>
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 #include "common/world.hpp"
