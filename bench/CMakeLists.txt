@@ -48,6 +48,7 @@ add_executable(bench_compare
   src/engines/brain_tree/tree.cpp
   src/engines/brain_tree/scenarios.cpp
   src/engines/beehive/tree.cpp
+  src/engines/beehive/scenarios.cpp
 )
 target_include_directories(bench_compare PRIVATE src ${brain_tree_SOURCE_DIR} ${beehive_SOURCE_DIR}/include)
 target_link_libraries(bench_compare PRIVATE kodama::kodama BT::behaviortree_cpp bt_cc)

@@ -8,6 +8,7 @@
 
 #include "benchmarks/scenarios.hpp"
 #include "common/measure.hpp"
+#include "engines/beehive/scenarios.hpp"
 #include "engines/beehive/tree.hpp"
 #include "engines/brain_tree/scenarios.hpp"
 #include "engines/brain_tree/tree.hpp"
@@ -128,6 +129,7 @@ int main(int argc, char** argv) {
     print_latency(contest, "btcpp", btcpp_engine::run_scenario(rule));
     print_latency(contest, "bt_cc", bt_cc_engine::run_scenario(rule));
     print_latency(contest, "brain_tree", brain_tree_engine::run_scenario(rule));
+    if (auto result = beehive_engine::run_scenario(rule)) print_latency(contest, "beehive", *result);
   }
 
   return 0;
