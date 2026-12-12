@@ -6,7 +6,7 @@ English | [日本語](README_ja.md)
 
 ![Tick latency on a delivery robot tree](bench/results/tick_latency.svg)
 
-On a delivery robot tree, about **40x** faster ticks (p50) than BehaviorTree.CPP, and about 1.7x faster than BrainTree.
+On a delivery robot tree, about **40x** faster ticks (p50) than BehaviorTree.CPP, and about 1.6x faster than BrainTree.
 
 Details: [bench/README.md](bench/README.md)
 
