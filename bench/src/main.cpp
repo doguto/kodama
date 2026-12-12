@@ -9,7 +9,9 @@
 #include "benchmarks/scenarios.hpp"
 #include "common/measure.hpp"
 #include "engines/beehive/tree.hpp"
+#include "engines/brain_tree/scenarios.hpp"
 #include "engines/brain_tree/tree.hpp"
+#include "engines/bt_cc/scenarios.hpp"
 #include "engines/bt_cc/tree.hpp"
 #include "engines/btcpp/scenarios.hpp"
 #include "engines/btcpp/tree.hpp"
@@ -124,6 +126,8 @@ int main(int argc, char** argv) {
     print_latency(contest, "kodama", kodama_engine::run_scenario(rule, true, "kodama"));
     print_latency(contest, "kodama_unoptimized", kodama_engine::run_scenario(rule, false, "kodama_unoptimized"));
     print_latency(contest, "btcpp", btcpp_engine::run_scenario(rule));
+    print_latency(contest, "bt_cc", bt_cc_engine::run_scenario(rule));
+    print_latency(contest, "brain_tree", brain_tree_engine::run_scenario(rule));
   }
 
   return 0;
