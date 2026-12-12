@@ -1,4 +1,4 @@
-# ③ 宝探し（中）. 16 マスを順に調べ（失敗したら3回まで再試行）、宝（treasure）のマスで掘って持ち帰る. 電池（battery）が 30 を切ったら中断して充電する. bench/contests/generate.py で生成
+# ③ 宝探し（中）. 16 マスを順に調べ（失敗したら3回まで再試行）、宝（treasure）のマスで掘って持ち帰る. 電池（battery）が 30 を切ったら中断して充電する. bench/scenarios/generate.py で生成
 contest treasure
 score score
 var battery 100

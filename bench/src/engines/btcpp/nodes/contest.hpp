@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <functional>
 
-// 独自ロボコン（trees/btcpp/contests/）の葉. 代入は BT.CPP の Script で書くので、ここにはない
+// 独自ロボコン（trees/btcpp/scenarios/）の葉. 代入は BT.CPP の Script で書くので、ここにはない
 namespace btcpp_engine::contest {
 
 // a と b を比べる条件. Compare は std::equal_to などの比較

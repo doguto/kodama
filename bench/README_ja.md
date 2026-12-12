@@ -118,21 +118,9 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 
 20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 配達1個あたりの時間（平均 tick 時間 × 20万 ÷ 配達数）は BT.CPP 237 μs、kodama 5.9 μs で 41倍となり、1 tick あたりの比較（平均で 35倍）と同程度.
 
-#### 条件30個の Reactive なツリー
-
-`scenarios/robot.xml`
-
-毎 tick 評価する条件ノードが多いツリーのストレステスト. BT.CPP は66ノード（Reactive な条件30個、30ステップの作業、待機）、kodama は同じ動作を `While` と式中の条件で書いた38ノード. 20万 tick 実行時の tick 時間のパーセンタイル. 1 tick のコストの大半は条件20個の評価.
-
-- 作業の各ステップは10 tick で完了し、30ステップ後に最初から再開
-- センサ値（`c*`）は10 tick 毎に変化
-- 1000 tick 毎に緊急停止（`e*`）が50 tick 間立ち、作業を中断. 解除後は最初からやり直し
-
-![robot](results/charts/robot.svg)
-
 #### 独自ロボコン5種
 
-`contests/generate.py` が書き出すツリー（`trees/kodama/contests/`・`trees/btcpp/contests/`）と仕様（`trees/spec/contests/`）
+`scenarios/shooter.xml`・`relay.xml`・`treasure.xml`・`factory.xml`・`team.xml`. `scenarios/generate.py` が、XML を読めないライブラリ向けの仕様（`trees/spec/scenarios/`）と一緒に書き出す
 
 架空のロボコンのルールを5つ考え、それぞれに合わせたツリーを1つずつ作成. 小規模から特大まで、実際のロボットのツリーに近い形での速さを比較. 結果の表・グラフは載せず、`bench_compare shooter relay treasure factory team` で計測（グループ名を渡すとそのグループだけを計測）.
 
@@ -165,7 +153,7 @@ kodama は最適化の有無によらず、深さによらず 7〜8 ns で一定
 
 ## ツリーの定義
 
-kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`depth` の `Check<N>`・`robot`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定. 他のライブラリは同じ動作のツリーをコードで組み立て.
+kodama 用（`trees/kodama/`）と BT.CPP 用（`trees/btcpp/`）は、同じ id のツリーが同じ動作. kodama は条件を `If`・`While` の式中で呼ぶため、条件を使うツリー（`depth` の `Check<N>`）は構造が異なる. BT.CPP の XML には変数宣言がないため、初期値は kodama 側の `<Variable>` から BT.CPP のブラックボードへ設定. 他のライブラリは同じ動作のツリーをコードで組み立て.
 
 CSV の `group` はファイル名、`label` はツリー id からサイズを除いたもの、`n` はサイズ（サイズのないケースは 0）. グラフはサイズのあるケースが `charts/<group>_<label>.svg`、ないケースが `charts/<group>.svg`.
 
@@ -175,7 +163,6 @@ CSV の `group` はファイル名、`label` はツリー id からサイズを�
 | --- | --- |
 | `Noop` | 常に Success |
 | `Running` | 常に Running |
-| `Counter` | 入ってから `limit` 回目の tick で Success、それまで Running |
 | `IsPositive` | 入力 `x` > 0 で Success（kodama では真） |
 | `IsBatteryLow` | 入力 `battery` < `threshold` で Success（kodama では真） |
 | `MoveTo` | 入ったときに `goal` を読み、`ticks` 回目の tick で Success、それまで Running |

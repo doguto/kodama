@@ -1,185 +1,197 @@
 <?xml version="1.0"?>
-<!-- ③ 宝探し（中）. 16 マスを順に調べ（失敗したら3回まで再試行）、宝（treasure）のマスで掘って持ち帰る. 電池（battery）が 30 を切ったら中断して充電する. bench/contests/generate.py で生成 -->
-<Kodama>
-  <Tree id="Treasure">
-    <Variable name="battery" type="int" initial_value="100"/>
-    <Variable name="treasure" type="int" initial_value="0"/>
-    <Variable name="heading" type="int" initial_value="0"/>
-    <Variable name="score" type="int" initial_value="0"/>
-
+<!-- ③ 宝探し（中）. 16 マスを順に調べ（失敗したら3回まで再試行）、宝（treasure）のマスで掘って持ち帰る. 電池（battery）が 30 を切ったら中断して充電する. bench/scenarios/generate.py で生成 -->
+<root BTCPP_format="4" main_tree_to_execute="Treasure">
+  <BehaviorTree ID="Treasure">
     <Fallback>
-      <While if="battery &gt;= 30" loop_count="1">
+      <ReactiveSequence>
+        <Ge a="{battery}" b="30"/>
         <Sequence>
           <Fallback>
             <Sequence>
               <Compute out="{heading}" a="0" b="3" mod="8"/>
               <Work ticks="3" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 0" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="0"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="1" b="3" mod="8"/>
               <Work ticks="4" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 1" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="1"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="2" b="3" mod="8"/>
               <Work ticks="5" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 2" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="2"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="3" b="3" mod="8"/>
               <Work ticks="6" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 3" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="3"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="4" b="3" mod="8"/>
               <Work ticks="3" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 4" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="4"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="5" b="3" mod="8"/>
               <Work ticks="4" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 5" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="5"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="6" b="3" mod="8"/>
               <Work ticks="5" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 6" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="6"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="7" b="3" mod="8"/>
               <Work ticks="6" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 7" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="7"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="8" b="3" mod="8"/>
               <Work ticks="3" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 8" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="8"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="9" b="3" mod="8"/>
               <Work ticks="4" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 9" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="9"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="10" b="3" mod="8"/>
               <Work ticks="5" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 10" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="10"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="11" b="3" mod="8"/>
               <Work ticks="6" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 11" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="11"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="12" b="3" mod="8"/>
               <Work ticks="3" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 12" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="12"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="13" b="3" mod="8"/>
               <Work ticks="4" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 13" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="13"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="14" b="3" mod="8"/>
               <Work ticks="5" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 14" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="14"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
             <Sequence>
               <Compute out="{heading}" a="15" b="3" mod="8"/>
               <Work ticks="6" hold="0"/>
-              <Retry attempts="3">
+              <RetryUntilSuccessful num_attempts="3">
                 <Try ticks="2"/>
-              </Retry>
-              <If if="treasure == 15" else="Failure">
+              </RetryUntilSuccessful>
+              <Sequence>
+                <Eq a="{treasure}" b="15"/>
                 <Work ticks="4" hold="0"/>
-              </If>
+              </Sequence>
             </Sequence>
           </Fallback>
           <Work ticks="12" hold="0"/>
           <Script code="score += 1"/>
         </Sequence>
-      </While>
+      </ReactiveSequence>
       <Sequence>
         <Work ticks="6" hold="0"/>
         <ChargeTo level="{battery}" target="90"/>
       </Sequence>
     </Fallback>
-  </Tree>
-</Kodama>
+  </BehaviorTree>
+</root>

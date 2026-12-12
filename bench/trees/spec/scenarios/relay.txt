@@ -1,4 +1,4 @@
-# ② ライントレース・リレー（小〜中）. 12 か所を順に回り、各地点で次の地点の計算・移動・バトンの読み取り・記録をする. 障害物（obstacle）の間は止まり、制限時間（clock）を過ぎたら走らない. bench/contests/generate.py で生成
+# ② ライントレース・リレー（小〜中）. 12 か所を順に回り、各地点で次の地点の計算・移動・バトンの読み取り・記録をする. 障害物（obstacle）の間は止まり、制限時間（clock）を過ぎたら走らない. bench/scenarios/generate.py で生成
 contest relay
 score score
 var obstacle 0

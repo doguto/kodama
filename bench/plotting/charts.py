@@ -47,7 +47,6 @@ UNSIZED_TITLES = {
 
 SCENARIO_TITLES = {
     "delivery": "Delivery robot tree, same shape as example/ (200k ticks)",
-    "robot": "Reactive tree with 30 conditions, stress test (200k ticks)",
 }
 
 

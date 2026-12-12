@@ -5,7 +5,7 @@
 
 using namespace kodama;
 
-// 独自ロボコン（trees/kodama/contests/）の葉. 条件と代入は kodama の式と Script で書くので、ここにはない
+// 独自ロボコン（trees/kodama/scenarios/）の葉. 条件と代入は kodama の式と Script で書くので、ここにはない
 namespace kodama_engine::contest {
 
 // ticks tick かけて終わる動作. hold が 0 でない間は進まない

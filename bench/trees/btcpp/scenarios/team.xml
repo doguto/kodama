@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- ⑤ 総合チーム戦（特大）. 自動フェーズ（最初の 15 秒）・回収フェーズ（64 ゾーン、各ゾーンは SubTree）・終盤の駐車. 一時停止と 30 項目の故障（fault*）を毎 tick 見張り、電池が減ったら充電する. bench/contests/generate.py で生成 -->
+<!-- ⑤ 総合チーム戦（特大）. 自動フェーズ（最初の 15 秒）・回収フェーズ（64 ゾーン、各ゾーンは SubTree）・終盤の駐車. 一時停止と 30 項目の故障（fault*）を毎 tick 見張り、電池が減ったら充電する. bench/scenarios/generate.py で生成 -->
 <root BTCPP_format="4" main_tree_to_execute="Team">
   <BehaviorTree ID="Team">
     <ReactiveSequence>

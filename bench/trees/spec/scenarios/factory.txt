@@ -1,4 +1,4 @@
-# ④ 工場ライン（大）. 5 本のラインそれぞれで、コンベア・色の仕分け（4色. 満杯の箱は交換）・検査を同時に動かす. bench/contests/generate.py で生成
+# ④ 工場ライン（大）. 5 本のラインそれぞれで、コンベア・色の仕分け（4色. 満杯の箱は交換）・検査を同時に動かす. bench/scenarios/generate.py で生成
 contest factory
 score sorted
 var belt 0

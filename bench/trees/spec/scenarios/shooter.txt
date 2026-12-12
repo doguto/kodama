@@ -1,4 +1,4 @@
-# ① 玉入れシューター（小）. 装填（loaded）を待ち、点灯中の的（lit）を選んで狙い、撃つ. 一時停止（pause）の間は止まる. bench/contests/generate.py で生成
+# ① 玉入れシューター（小）. 装填（loaded）を待ち、点灯中の的（lit）を選んで狙い、撃つ. 一時停止（pause）の間は止まる. bench/scenarios/generate.py で生成
 contest shooter
 score score
 var pause 0

@@ -118,21 +118,9 @@ Same structure as [`example/trees/delivery.xml`](../example/trees/delivery.xml).
 
 Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and kodama 1363. kodama advances only one Action per tick, so each switch between Actions lags the others by one tick, which shifts the charging cycle relative to item arrival. Time per delivery (mean tick time × 200,000 ÷ deliveries) is 237 μs for BT.CPP and 5.9 μs for kodama, 41x, close to the per-tick comparison (35x on the mean).
 
-#### Reactive tree with 30 conditions
-
-`scenarios/robot.xml`
-
-A stress test with many condition nodes evaluated every tick. BT.CPP uses 66 nodes (30 reactive conditions, a 30-step task, waiting); kodama uses 38 nodes with the same behavior written with `While` and conditions inside expressions. Percentiles of tick time over 200,000 ticks. Most of the cost per tick is evaluating 20 conditions.
-
-- Each step of the task finishes in 10 ticks; after 30 steps it starts over
-- Sensor values (`c*`) change every 10 ticks
-- Every 1000 ticks an emergency stop (`e*`) is raised for 50 ticks, interrupting the task. After release, the task starts over
-
-![robot](results/charts/robot.svg)
-
 #### Five custom robot contests
 
-Trees written by `contests/generate.py` (`trees/kodama/contests/`, `trees/btcpp/contests/`) and their specs (`trees/spec/contests/`)
+`scenarios/shooter.xml`, `relay.xml`, `treasure.xml`, `factory.xml`, `team.xml`. Written by `scenarios/generate.py`, together with specs for libraries that cannot read XML (`trees/spec/scenarios/`)
 
 Five made-up robot-contest rule sets, each with one tree built for it, from small to very large, to compare speed on trees shaped like real robot trees. No results table or chart is included; measure with `bench_compare shooter relay treasure factory team` (passing group names measures only those groups).
 
@@ -165,7 +153,7 @@ Five made-up robot-contest rule sets, each with one tree built for it, from smal
 
 ## Tree definitions
 
-Trees with the same id in `trees/kodama/` and `trees/btcpp/` behave the same. Since kodama calls conditions inside `If`/`While` expressions, trees with conditions (`Check<N>` in `depth`, `robot`) differ in structure. BT.CPP's XML has no variable declarations, so initial values are read from kodama's `<Variable>` and set on BT.CPP's blackboard. The other libraries build trees with the same behavior in code.
+Trees with the same id in `trees/kodama/` and `trees/btcpp/` behave the same. Since kodama calls conditions inside `If`/`While` expressions, trees with conditions (`Check<N>` in `depth`) differ in structure. BT.CPP's XML has no variable declarations, so initial values are read from kodama's `<Variable>` and set on BT.CPP's blackboard. The other libraries build trees with the same behavior in code.
 
 In the CSV, `group` is the file name, `label` is the tree id without its size, and `n` is the size (0 for cases without one). Charts go to `charts/<group>_<label>.svg` for sized cases and `charts/<group>.svg` otherwise.
 
@@ -175,7 +163,6 @@ Leaf nodes are provided under the same names for each library (one node per file
 | --- | --- |
 | `Noop` | Always Success |
 | `Running` | Always Running |
-| `Counter` | Success on the `limit`-th tick after entry, Running until then |
 | `IsPositive` | Success if input `x` > 0 (true in kodama) |
 | `IsBatteryLow` | Success if input `battery` < `threshold` (true in kodama) |
 | `MoveTo` | Reads `goal` on entry; Success on the `ticks`-th tick, Running until then |

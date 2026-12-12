@@ -6,7 +6,6 @@
 
 #include "engines/bt_cc/nodes/charge.hpp"
 #include "engines/bt_cc/nodes/contest.hpp"
-#include "engines/bt_cc/nodes/counter.hpp"
 #include "engines/bt_cc/nodes/finish_delivery.hpp"
 #include "engines/bt_cc/nodes/grasp.hpp"
 #include "engines/bt_cc/nodes/increment.hpp"
@@ -103,17 +102,6 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
         ._()._()._()._().Action<MoveTo>("shelf", 40)
         ._()._()._()._().Action<FinishDelivery>(holding, delivered)
         ._().Subtree(std::move(recharge));
-  } else if (group == "robot") {
-    root_.Selector();
-    at(1).Sequence();
-    for (int index = 0; index < 10; index++) at(2).Condition<IsPositive>(world_.index("e" + std::to_string(index)));
-    at(2).Action<Running>();
-    at(1).Sequence();
-    for (int index = 0; index < 20; index++) at(2).Condition<IsPositive>(world_.index("c" + std::to_string(index)));
-    at(2).C<RestartAfterInterruption>();
-    at(3).StatefulSequence();
-    for (int index = 0; index < 30; index++) at(4).Action<Counter>(10);
-    at(1).Action<Running>();
   } else if (::contest::is_contest(group)) {
     build_contest(::contest::load(group), at);
   } else {
@@ -125,7 +113,7 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
   return true;
 }
 
-// 独自ロボコン. trees/spec/contests/ の記述から組み立てる. 中断されうる（guard の下の）状態を持つノードには
+// 独自ロボコン. trees/spec/scenarios/ の記述から組み立てる. 中断されうる（guard の下の）状態を持つノードには
 // RestartAfterInterruption を被せ、前の tick に tick されていなければ最初からやり直す
 void Tree::build_contest(const ::contest::Spec& spec, const std::function<bt::Tree&(int)>& at) {
   using namespace ::contest;

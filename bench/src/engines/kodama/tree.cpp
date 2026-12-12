@@ -13,7 +13,6 @@
 
 #include "engines/kodama/nodes/charge.hpp"
 #include "engines/kodama/nodes/contest.hpp"
-#include "engines/kodama/nodes/counter.hpp"
 #include "engines/kodama/nodes/grasp.hpp"
 #include "engines/kodama/nodes/is_battery_low.hpp"
 #include "engines/kodama/nodes/is_positive.hpp"
@@ -34,7 +33,6 @@ kodama::TreeBuilder make_builder(bool optimize, bool sync) {
   builder.register_node<Noop>("Noop");
   builder.register_node<Running>("Running");
   builder.register_node<Observe>("Observe");
-  builder.register_node<Counter>("Counter");
   builder.register_condition<IsPositive>("IsPositive");
   builder.register_condition<IsBatteryLow>("IsBatteryLow");
   builder.register_node<MoveTo>("MoveTo");

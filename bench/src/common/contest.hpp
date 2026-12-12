@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-// 独自ロボコンのツリーの記述（trees/spec/contests/<name>.txt）. bench/contests/generate.py が書く.
+// 独自ロボコンのツリーの記述（trees/spec/scenarios/<name>.txt）. bench/scenarios/generate.py が書く.
 // XML を読めないライブラリは、これを読んで同じ動きのツリーを組み立てる. 環境の変化（Event）はどのライブラリでも使う
 namespace contest {
 
@@ -138,7 +138,7 @@ inline std::unique_ptr<Node> parse_node(std::istream& in) {
 }  // namespace detail
 
 inline Spec load(const std::string& name) {
-  const std::string path = std::string(BENCH_TREE_DIRECTORY) + "/spec/contests/" + name + ".txt";
+  const std::string path = std::string(BENCH_TREE_DIRECTORY) + "/spec/scenarios/" + name + ".txt";
   std::ifstream in(path);
   if (!in) throw std::runtime_error("spec: cannot open " + path);
 

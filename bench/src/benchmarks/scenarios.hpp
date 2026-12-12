@@ -37,28 +37,7 @@ Latency run_delivery(Tree& tree, const char* engine) {
   return result;
 }
 
-// 条件30個の Reactive なツリー（robot.xml）. センサ値 c* が10 tick に1回変わり、1000 tick に1回、緊急停止 e* が50 tick の間立つ
-template <class Tree>
-Latency run_robot(Tree& tree) {
-  const int ticks = 200000;
-  const int sensor_period = 10;
-  const int task_conditions = 20;
-  const int emergency_conditions = 10;
-  const int emergency_period = 100;
-  const int emergency_duration = 5;
-
-  return latency(ticks, sensor_period, [&] { tree.tick(); }, [&](int change) {
-    // c0..c19 のどれか1つを 1 と 2 で切り替える（条件は true のまま）
-    tree.set("c" + std::to_string(change % task_conditions), 1 + change % 2);
-
-    const int phase = change % emergency_period;
-    if (phase == 0 || phase == emergency_duration) {
-      for (int index = 0; index < emergency_conditions; index++) tree.set("e" + std::to_string(index), phase == 0 ? 1 : 0);
-    }
-  });
-}
-
-// 独自ロボコン（trees/*/contests/）. 環境の変化は spec の event に従い、10 tick に1回、tick の前に書き換える
+// 独自ロボコン（trees/*/scenarios/）. 環境の変化は spec の event に従い、10 tick に1回、tick の前に書き換える
 template <class Tree>
 Latency run_contest(Tree& tree, const contest::Spec& spec, const char* engine) {
   const int ticks = 200000;

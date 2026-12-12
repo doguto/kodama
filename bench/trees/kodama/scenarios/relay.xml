@@ -1,9 +1,17 @@
 <?xml version="1.0"?>
-<!-- ② ライントレース・リレー（小〜中）. 12 か所を順に回り、各地点で次の地点の計算・移動・バトンの読み取り・記録をする. 障害物（obstacle）の間は止まり、制限時間（clock）を過ぎたら走らない. bench/contests/generate.py で生成 -->
-<root BTCPP_format="4" main_tree_to_execute="Relay">
-  <BehaviorTree ID="Relay">
-    <ReactiveSequence>
-      <Lt a="{clock}" b="1700"/>
+<!-- ② ライントレース・リレー（小〜中）. 12 か所を順に回り、各地点で次の地点の計算・移動・バトンの読み取り・記録をする. 障害物（obstacle）の間は止まり、制限時間（clock）を過ぎたら走らない. bench/scenarios/generate.py で生成 -->
+<Kodama>
+  <Tree id="Relay">
+    <Variable name="obstacle" type="int" initial_value="0"/>
+    <Variable name="signal" type="int" initial_value="0"/>
+    <Variable name="clock" type="int" initial_value="0"/>
+    <Variable name="leg" type="int" initial_value="0"/>
+    <Variable name="sum" type="int" initial_value="0"/>
+    <Variable name="next" type="int" initial_value="0"/>
+    <Variable name="reading" type="int" initial_value="0"/>
+    <Variable name="score" type="int" initial_value="0"/>
+
+    <While if="clock &lt; 1700" loop_count="1">
       <Sequence>
         <Script code="leg = 0; sum = 0"/>
         <Compute out="{next}" a="{leg}" b="0" mod="16"/>
@@ -56,6 +64,6 @@
         <Script code="sum += reading; leg += 1"/>
         <Script code="score += 1"/>
       </Sequence>
-    </ReactiveSequence>
-  </BehaviorTree>
-</root>
+    </While>
+  </Tree>
+</Kodama>

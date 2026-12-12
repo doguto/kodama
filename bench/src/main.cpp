@@ -105,22 +105,23 @@ int main(int argc, char** argv) {
     print_row(benchmark_case, "max", engine, result.max, result.allocations);
   };
 
-  const Case delivery{ "delivery", "", 0 };
-  if (selected("delivery")) each_engine(delivery, "scenarios/delivery", "Delivery", [&](auto& tree, const char* engine) {
-    print_latency(delivery, engine, run_delivery(tree, engine));
-  });
+  // シナリオ（trees/*/scenarios/）. 配達ロボットと独自ロボコン5種. 20万 tick 回し、1 tick の時間の分布を書く.
+  // 独自ロボコンでは、すぐ終わる計算を Action にした kodama（kodama_all_action）も測る
+  std::vector<std::string> scenarios = { "delivery" };
+  scenarios.insert(scenarios.end(), contest::names.begin(), contest::names.end());
 
-  const Case robot{ "robot", "", 0 };
-  if (selected("robot")) each_engine(robot, "scenarios/robot", "Robot", [&](auto& tree, const char* engine) {
-    print_latency(robot, engine, run_robot(tree));
-  });
-
-  // 独自ロボコン. kodama は最適化なしと、すぐ終わる計算を Action にした版（kodama_all_action）も測る
-  for (const std::string& name : contest::names) {
+  for (const std::string& name : scenarios) {
     if (!selected(name)) continue;
-    const contest::Spec spec = contest::load(name);
+    const std::string file = "scenarios/" + name;
     const std::string id = char(std::toupper(name[0])) + name.substr(1);
-    const std::string file = "contests/" + name;
+
+    if (name == "delivery") {
+      const Case delivery{ name, "", 0 };
+      each_engine(delivery, file, id, [&](auto& tree, const char* engine) { print_latency(delivery, engine, run_delivery(tree, engine)); });
+      continue;
+    }
+
+    const contest::Spec spec = contest::load(name);
     const Case contest_case{ name, "", 0, Optimization::Both };
     each_engine(contest_case, file, id, [&](auto& tree, const char* engine) {
       print_latency(contest_case, engine, run_contest(tree, spec, engine));

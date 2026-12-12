@@ -6,7 +6,6 @@
 
 #include "engines/brain_tree/nodes/charge.hpp"
 #include "engines/brain_tree/nodes/contest.hpp"
-#include "engines/brain_tree/nodes/counter.hpp"
 #include "engines/brain_tree/nodes/finish_delivery.hpp"
 #include "engines/brain_tree/nodes/grasp.hpp"
 #include "engines/brain_tree/nodes/increment.hpp"
@@ -14,7 +13,6 @@
 #include "engines/brain_tree/nodes/is_positive.hpp"
 #include "engines/brain_tree/nodes/move_to.hpp"
 #include "engines/brain_tree/nodes/noop.hpp"
-#include "engines/brain_tree/nodes/reactive_selector.hpp"
 #include "engines/brain_tree/nodes/reactive_sequence.hpp"
 #include "engines/brain_tree/nodes/restart_after_interruption.hpp"
 #include "engines/brain_tree/nodes/retry.hpp"
@@ -92,20 +90,6 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
         }),
         recharge,
     });
-  } else if (group == "robot") {
-    auto emergency = std::make_shared<ReactiveSequence>();
-    for (int index = 0; index < 10; index++)
-      emergency->addChild(std::make_shared<IsPositive>(blackboard_, "e" + std::to_string(index)));
-    emergency->addChild(std::make_shared<Running>());
-
-    auto steps = std::make_shared<Sequence>(&tick_);
-    for (int index = 0; index < 30; index++) steps->addChild(std::make_shared<Counter>(10, &tick_));
-    auto task = std::make_shared<ReactiveSequence>();
-    for (int index = 0; index < 20; index++)
-      task->addChild(std::make_shared<IsPositive>(blackboard_, "c" + std::to_string(index)));
-    task->addChild(steps);
-
-    root = composite<ReactiveSelector>({ emergency, task, std::make_shared<Running>() });
   } else if (::contest::is_contest(group)) {
     root = build_contest(::contest::load(group));
   } else {
@@ -116,7 +100,7 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
   return true;
 }
 
-// 独自ロボコン. trees/spec/contests/ の記述から組み立てる. 状態を持つノードは、中断されて前の tick に
+// 独自ロボコン. trees/spec/scenarios/ の記述から組み立てる. 状態を持つノードは、中断されて前の tick に
 // tick されていなければ最初からやり直す
 BrainTree::Node::Ptr Tree::build_contest(const ::contest::Spec& spec) {
   std::function<BrainTree::Node::Ptr(const ::contest::Node&)> make = [&](const ::contest::Node& node) -> BrainTree::Node::Ptr {

@@ -1,10 +1,10 @@
 """独自ロボコン5種のツリーを1か所で定義し、ライブラリごとの形に書き出す.
 
-  trees/kodama/contests/<name>.xml  kodama の XML（条件は式、SubTree は引数つき）
-  trees/btcpp/contests/<name>.xml   BT.CPP の XML（While は ReactiveSequence、If は Sequence の先頭の条件）
-  trees/spec/contests/<name>.txt    XML を読めないライブラリ向けの記述. SubTree は展開済み. 環境の変化もここに書く
+  trees/kodama/scenarios/<name>.xml  kodama の XML（条件は式、SubTree は引数つき）
+  trees/btcpp/scenarios/<name>.xml   BT.CPP の XML（While は ReactiveSequence、If は Sequence の先頭の条件）
+  trees/spec/scenarios/<name>.txt    XML を読めないライブラリ向けの記述. SubTree は展開済み. 環境の変化もここに書く
 
-ルールの説明は README を参照. 使い方: python3 contests/generate.py（bench/ で実行）
+ルールの説明は README を参照. 使い方: python3 scenarios/generate.py（bench/ で実行）
 """
 
 from __future__ import annotations
@@ -510,7 +510,7 @@ def write(path: str, lines: list[str]) -> None:
 def generate(contest: Contest, directory: str) -> None:
     subtrees = {subtree.name: subtree for subtree in contest.subtrees}
     header = '<?xml version="1.0"?>'
-    comment = f"<!-- {escape(contest.comment)}. bench/contests/generate.py で生成 -->"
+    comment = f"<!-- {escape(contest.comment)}. bench/scenarios/generate.py で生成 -->"
 
     kodama = [header, comment, "<Kodama>", f'  <Tree id="{contest.title}">']
     kodama += variable_lines(contest.variables, "    ")
@@ -520,20 +520,20 @@ def generate(contest: Contest, directory: str) -> None:
         kodama += variable_lines({name: 0 for name in subtree.parameters}, "    ")
         kodama += [""] + kodama_lines(subtree.body, "    ") + ["  </Tree>"]
     kodama.append("</Kodama>")
-    write(f"{directory}/trees/kodama/contests/{contest.name}.xml", kodama)
+    write(f"{directory}/trees/kodama/scenarios/{contest.name}.xml", kodama)
 
     btcpp = [header, comment, f'<root BTCPP_format="4" main_tree_to_execute="{contest.title}">', f'  <BehaviorTree ID="{contest.title}">']
     btcpp += btcpp_lines(contest.root, "    ") + ["  </BehaviorTree>"]
     for subtree in contest.subtrees:
         btcpp += ["", f'  <BehaviorTree ID="{subtree.name}">'] + btcpp_lines(subtree.body, "    ") + ["  </BehaviorTree>"]
     btcpp.append("</root>")
-    write(f"{directory}/trees/btcpp/contests/{contest.name}.xml", btcpp)
+    write(f"{directory}/trees/btcpp/scenarios/{contest.name}.xml", btcpp)
 
-    spec = [f"# {contest.comment}. bench/contests/generate.py で生成", f"contest {contest.name}", f"score {contest.score}"]
+    spec = [f"# {contest.comment}. bench/scenarios/generate.py で生成", f"contest {contest.name}", f"score {contest.score}"]
     spec += [f"var {name} {value}" for name, value in contest.variables.items()]
     spec += [f"event {event.kind} {event.key} " + " ".join(str(value) for value in event.arguments) for event in contest.events]
     spec += ["tree"] + spec_lines(contest.root, subtrees, {})
-    write(f"{directory}/trees/spec/contests/{contest.name}.txt", spec)
+    write(f"{directory}/trees/spec/scenarios/{contest.name}.txt", spec)
 
     print(f"{contest.name}: {count(contest.root, subtrees)} nodes")
 
