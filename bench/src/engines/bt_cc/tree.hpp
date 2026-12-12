@@ -5,7 +5,6 @@
 #include <functional>
 #include <string>
 
-#include "common/contest.hpp"
 #include "common/world.hpp"
 
 namespace bt_cc_engine {
@@ -27,8 +26,6 @@ class Tree {
   int64_t get(const std::string& key) { return world_[world_.index(key)]; }
 
  private:
-  void build_contest(const ::contest::Spec& spec, const std::function<bt::Tree&(int)>& at);
-
   World world_;
   bt::Tree root_;
   bt::DynamicTreeBlob blob_;

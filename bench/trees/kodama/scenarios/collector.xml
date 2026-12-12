@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<!-- 玉拾い. 4つのゾーンを順に回り、玉があれば拾ってゴールへ運ぶ. 電池が減ったら充電に向かう -->
+<Kodama>
+  <Tree id="Collector">
+    <Variable name="battery" type="int" initial_value="100"/>
+    <Variable name="ball_a" type="bool"/>
+    <Variable name="ball_b" type="bool"/>
+    <Variable name="ball_c" type="bool"/>
+    <Variable name="ball_d" type="bool"/>
+
+    <Fallback>
+      <While if="!IsBatteryLow(battery: battery, threshold: 30)">
+        <Sequence>
+          <SubTree id="Collect" zone="zone_a" ball="{ball_a}"/>
+          <SubTree id="Collect" zone="zone_b" ball="{ball_b}"/>
+          <SubTree id="Collect" zone="zone_c" ball="{ball_c}"/>
+          <SubTree id="Collect" zone="zone_d" ball="{ball_d}"/>
+        </Sequence>
+      </While>
+      <SubTree id="Recharge" battery="{battery}"/>
+    </Fallback>
+  </Tree>
+
+  <!-- ゾーンへ行き、玉があれば拾ってゴールに置く -->
+  <Tree id="Collect">
+    <Sequence>
+      <NavigateTo goal="{zone}"/>
+      <If if="ball">
+        <Sequence>
+          <Retry attempts="3">
+            <Grasp/>
+          </Retry>
+          <Script code="ball = false"/>
+          <NavigateTo goal="goal"/>
+          <Release/>
+        </Sequence>
+      </If>
+    </Sequence>
+  </Tree>
+
+  <Tree id="Recharge">
+    <Sequence>
+      <NavigateTo goal="dock"/>
+      <Charge battery="{battery}" target="90"/>
+    </Sequence>
+  </Tree>
+</Kodama>

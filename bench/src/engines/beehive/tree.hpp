@@ -5,7 +5,6 @@
 #include <functional>
 #include <string>
 
-#include "common/contest.hpp"
 #include "common/world.hpp"
 
 namespace beehive_engine {
@@ -27,8 +26,6 @@ class Tree {
   int64_t get(const std::string& key) { return world_[world_.index(key)]; }
 
  private:
-  bool build_contest(const contest::Spec& spec);
-
   World world_;
   std::function<beehive::Status()> tick_;
 };

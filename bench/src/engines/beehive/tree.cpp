@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "common/alloc_counter.hpp"
-#include "common/contest_world.hpp"
 
 using beehive::Builder;
 using beehive::Status;
@@ -21,85 +20,6 @@ Status running(World&) { return Status::RUNNING; }
 
 auto is_positive(std::size_t value) {
   return [value](World& world) { return world[value] > 0; };
-}
-
-using Branch = beehive::BuilderBase<World, std::allocator<beehive::Node<World>>>;
-
-// 前の tick に続けて呼ばれていなければ（中断されたか、終わったあとか）true. beehive の葉には入ったときの通知がない
-struct Entry {
-  uint64_t last_tick = 0;
-
-  bool fresh(const World& world) {
-    const bool gap = last_tick + 1 != world.tick;
-    last_tick = world.tick;
-    return gap;
-  }
-};
-
-// Running を返しうる葉
-bool can_run(const contest::Node& node) { return node.kind == "work" || node.kind == "wait" || node.kind == "try" || node.kind == "charge"; }
-
-// beehive は一番外側の合成ノードの再開位置しか持たない. Running を返しうる葉が、一番外側の Sequence の直下にしかないか
-bool resumable(const contest::Node& body) {
-  std::function<bool(const contest::Node&)> instant = [&](const contest::Node& node) {
-    if (can_run(node)) return false;
-    for (const auto& child : node.children)
-      if (!instant(*child)) return false;
-    return true;
-  };
-  if (body.kind != "seq") return false;
-  for (const auto& child : body.children)
-    if (!can_run(*child) && !instant(*child)) return false;
-  return true;
-}
-
-void add(Branch& parent, const contest::Node& node, World& world) {
-  using namespace contest;
-  const std::string& kind = node.kind;
-  if (kind == "seq" || kind == "sel" || kind == "if") {
-    Branch branch = kind == "sel" ? parent.selector() : parent.sequence();
-    if (kind == "if") {
-      branch.leaf([checks = values_of(world, node.conditions)](World& world) { return all_true(world, checks); });
-    }
-    for (const auto& child : node.children) add(branch, *child, world);
-    branch.end();
-  } else if (kind == "work") {
-    const Value ticks = value_of(world, node.ticks);
-    const bool has_hold = !node.key.empty();
-    const std::size_t hold = has_hold ? world.index(node.key) : 0;
-    parent.leaf([ticks, has_hold, hold, entry = Entry{}, elapsed = int64_t{ 0 }](World& world) mutable {
-      if (entry.fresh(world)) elapsed = 0;
-      if (has_hold && world[hold] != 0) return Status::RUNNING;
-      if (++elapsed < ticks.get(world)) return Status::RUNNING;
-      elapsed = 0;
-      return Status::SUCCESS;
-    });
-  } else if (kind == "wait") {
-    parent.leaf([flag = world.index(node.key), budget = node.number, entry = Entry{}, waited = int64_t{ 0 }](World& world) mutable {
-      if (entry.fresh(world)) waited = 0;
-      if (world[flag] > 0) {
-        waited = 0;
-        return Status::SUCCESS;
-      }
-      if (++waited < budget) return Status::RUNNING;
-      waited = 0;
-      return Status::FAILURE;
-    });
-  } else if (kind == "compute") {
-    parent.leaf([out = world.index(node.key), a = value_of(world, node.a), b = value_of(world, node.b), mod = node.number](World& world) {
-      world[out] = (a.get(world) * 7 + b.get(world)) % mod;
-      return Status::SUCCESS;
-    });
-  } else if (kind == "set") {
-    std::vector<Assign> assignments;
-    for (const auto& assignment : node.assignments) assignments.push_back(assign_of(world, assignment));
-    parent.leaf([assignments](World& world) {
-      for (const auto& assignment : assignments) assignment.apply(world);
-      return Status::SUCCESS;
-    });
-  } else {
-    throw std::runtime_error("beehive: unsupported node " + kind);
-  }
 }
 
 }  // namespace
@@ -151,42 +71,9 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
                     .build();
     for (int depth = 0; depth < size; depth++) tree = Builder<World>{}.tree(tree).build();
     resume(std::move(tree));
-  } else if (contest::is_contest(group)) {
-    return build_contest(contest::load(group));
   } else {
     return false;
   }
-  return true;
-}
-
-// 独自ロボコン. 一番外側の guard は別のツリーに分けて毎 tick 先に確かめ、崩れたら本体を最初からやり直す.
-// 入れ子の合成ノードを途中から再開できないので、Running を返しうる葉が本体の直下にしかないルールだけ組み立てる
-bool Tree::build_contest(const contest::Spec& spec) {
-  const contest::Node* body = spec.root.get();
-  std::vector<contest::Check> guard;
-  if (body->kind == "guard") {
-    guard = contest::values_of(world_, body->conditions);
-    body = body->children[0].get();
-  }
-  if (!resumable(*body)) return false;
-
-  Builder<World> builder;
-  {
-    Branch sequence = builder.sequence();
-    for (const auto& child : body->children) add(sequence, *child, world_);
-    sequence.end();
-  }
-  auto tree = std::make_shared<beehive::Tree<World>>(builder.build());
-
-  tick_ = [this, tree, guard, state = tree->make_state()]() mutable {
-    if (!contest::all_true(world_, guard)) {
-      state = tree->make_state();
-      return Status::FAILURE;
-    }
-    const Status status = tree->process(state, world_);
-    if (status != Status::RUNNING) state = tree->make_state();
-    return status;
-  };
   return true;
 }
 

@@ -12,7 +12,6 @@
 #include <typeinfo>
 
 #include "engines/kodama/nodes/charge.hpp"
-#include "engines/kodama/nodes/contest.hpp"
 #include "engines/kodama/nodes/grasp.hpp"
 #include "engines/kodama/nodes/is_battery_low.hpp"
 #include "engines/kodama/nodes/is_positive.hpp"
@@ -25,8 +24,7 @@
 namespace kodama_engine {
 namespace {
 
-// sync が false なら、独自ロボコンのすぐ終わる計算（Compute）を Action として登録する
-kodama::TreeBuilder make_builder(bool optimize, bool sync) {
+kodama::TreeBuilder make_builder(bool optimize) {
   kodama::TreeBuilder builder;
   builder.set_optimization(optimize);
 
@@ -39,35 +37,23 @@ kodama::TreeBuilder make_builder(bool optimize, bool sync) {
   builder.register_node<WaitForItem>("WaitForItem");
   builder.register_node<Grasp>("Grasp");
   builder.register_node<Charge>("Charge");
-
-  builder.register_node<contest::Work>("Work");
-  builder.register_node<contest::Wait>("WaitFor");
-  builder.register_node<contest::Try>("Try");
-  builder.register_node<contest::Charge>("ChargeTo");
-  if (sync) {
-    builder.register_node<contest::Compute>("Compute");
-  } else {
-    builder.register_node<contest::ComputeAction>("Compute");
-  }
   return builder;
 }
 
-const kodama::TreeBuilder& builder(bool optimize, bool sync) {
-  static const kodama::TreeBuilder optimized = make_builder(true, true);
-  static const kodama::TreeBuilder unoptimized = make_builder(false, true);
-  static const kodama::TreeBuilder all_action = make_builder(true, false);
-  if (!sync) return all_action;
+const kodama::TreeBuilder& builder(bool optimize) {
+  static const kodama::TreeBuilder optimized = make_builder(true);
+  static const kodama::TreeBuilder unoptimized = make_builder(false);
   return optimize ? optimized : unoptimized;
 }
 
 }  // namespace
 
-Tree::Tree(const std::string& file, const std::string& id, bool optimize, bool sync) {
+Tree::Tree(const std::string& file, const std::string& id, bool optimize) {
   const std::string path = std::string(BENCH_TREE_DIRECTORY) + "/kodama/" + file + ".xml";
   std::ifstream in(path, std::ios::binary);
   std::stringstream text;
   text << in.rdbuf();
-  tree_ = builder(optimize, sync).build({{text.str(), path}}, id, blackboard_);
+  tree_ = builder(optimize).build({{text.str(), path}}, id, blackboard_);
 
   // tick 前なので、値は <Variable> の初期値。SubTree の非公開キー（名前に / を含む）は除く
   for (const auto& [key, slot] : blackboard_->slots()) {

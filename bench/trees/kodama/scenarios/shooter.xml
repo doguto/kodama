@@ -1,28 +1,16 @@
 <?xml version="1.0"?>
-<!-- ① 玉入れシューター（小）. 装填（loaded）を待ち、点灯中の的（lit）を選んで狙い、撃つ. 一時停止（pause）の間は止まる. bench/scenarios/generate.py で生成 -->
+<!-- 玉入れ. 3つの的のうち光っている的を狙い、装填された玉を撃つ. 非常停止の間は止まる -->
 <Kodama>
   <Tree id="Shooter">
-    <Variable name="pause" type="int" initial_value="0"/>
-    <Variable name="loaded" type="int" initial_value="0"/>
-    <Variable name="lit" type="int" initial_value="0"/>
-    <Variable name="target" type="int" initial_value="0"/>
-    <Variable name="shots" type="int" initial_value="0"/>
-    <Variable name="misses" type="int" initial_value="0"/>
-    <Variable name="score" type="int" initial_value="0"/>
+    <Variable name="emergency" type="bool"/>
+    <Variable name="loaded" type="bool"/>
 
-    <While if="pause == 0" loop_count="1">
+    <While if="!emergency">
       <Sequence>
-        <WaitFor flag="{loaded}" budget="200"/>
-        <Compute out="{target}" a="{lit}" b="0" mod="3"/>
-        <Work ticks="6" hold="0"/>
-        <Work ticks="3" hold="0"/>
-        <Script code="loaded = 0; shots += 1"/>
-        <Fallback>
-          <If if="target == lit" else="Failure">
-            <Script code="score += 1"/>
-          </If>
-          <Script code="misses += 1"/>
-        </Fallback>
+        <WaitFor signal="{loaded}"/>
+        <DetectTarget target="{target}"/>
+        <Aim target="{target}"/>
+        <Shoot/>
       </Sequence>
     </While>
   </Tree>

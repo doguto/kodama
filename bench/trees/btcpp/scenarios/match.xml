@@ -1,0 +1,96 @@
+<?xml version="1.0"?>
+<!-- 総合チーム戦. 審判の合図（phase: setup 試合前、auto 自動、teleop 手動時間、endgame 終盤）に従って動く.
+     自動フェーズは決まったルートで2球撃つ. その後は玉のあるゾーンへ行って拾い、光っている的に撃つ. 電池が減ったら充電し、
+     終盤は駐車エリアへ向かう. 相手ロボットがいる間は移動が止まる. 非常停止の間は全体を止める -->
+<root BTCPP_format="4" main_tree_to_execute="Match">
+  <BehaviorTree ID="Match">
+    <ReactiveSequence>
+      <ScriptCondition code="!emergency"/>
+      <Switch3 variable="{phase}" case_1="setup" case_2="auto" case_3="endgame">
+        <Script code="auto_done = false; parked = false"/>
+        <SubTree ID="Autonomous" auto_done="{auto_done}" _skipIf="auto_done"/>
+        <SubTree ID="Park" parked="{parked}"/>
+        <ReactiveSequence>
+          <ScriptCondition code="phase == 'teleop'"/>
+          <Fallback>
+            <ReactiveSequence>
+              <Inverter>
+                <IsBatteryLow battery="{battery}" threshold="30"/>
+              </Inverter>
+              <Fallback>
+                <Sequence>
+                  <Fallback>
+                    <SubTree ID="Collect" zone="zone_1" ball="{ball_1}" _failureIf="!ball_1"/>
+                    <SubTree ID="Collect" zone="zone_2" ball="{ball_2}" _failureIf="!ball_2"/>
+                    <SubTree ID="Collect" zone="zone_3" ball="{ball_3}" _failureIf="!ball_3"/>
+                    <SubTree ID="Collect" zone="zone_4" ball="{ball_4}" _failureIf="!ball_4"/>
+                    <SubTree ID="Collect" zone="zone_5" ball="{ball_5}" _failureIf="!ball_5"/>
+                    <SubTree ID="Collect" zone="zone_6" ball="{ball_6}" _failureIf="!ball_6"/>
+                  </Fallback>
+                  <SubTree ID="Score"/>
+                </Sequence>
+                <!-- 拾える玉がなければ中央で待つ -->
+                <NavigateTo goal="center"/>
+              </Fallback>
+            </ReactiveSequence>
+            <SubTree ID="Recharge" battery="{battery}"/>
+          </Fallback>
+        </ReactiveSequence>
+      </Switch3>
+    </ReactiveSequence>
+  </BehaviorTree>
+
+  <!-- 決まったルートで、積んである玉と途中で拾う玉を撃つ -->
+  <BehaviorTree ID="Autonomous">
+    <Sequence>
+      <NavigateTo goal="auto_spot_1"/>
+      <DetectTarget target="{target}"/>
+      <Aim target="{target}"/>
+      <Shoot/>
+      <NavigateTo goal="auto_ball"/>
+      <RetryUntilSuccessful num_attempts="3">
+        <Grasp/>
+      </RetryUntilSuccessful>
+      <NavigateTo goal="auto_spot_2"/>
+      <DetectTarget target="{target}"/>
+      <Aim target="{target}"/>
+      <Shoot/>
+      <Script code="auto_done = true"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- ゾーンまでライントレースし、玉を拾う -->
+  <BehaviorTree ID="Collect">
+    <Sequence>
+      <LineTrace goal="{zone}"/>
+      <RetryUntilSuccessful num_attempts="3">
+        <Grasp/>
+      </RetryUntilSuccessful>
+      <Script code="ball = false"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- 射撃位置へ行き、光っている的に撃つ -->
+  <BehaviorTree ID="Score">
+    <Sequence>
+      <LineTrace goal="shooting_spot"/>
+      <DetectTarget target="{target}"/>
+      <Aim target="{target}"/>
+      <Shoot/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Recharge">
+    <Sequence>
+      <NavigateTo goal="dock"/>
+      <Charge battery="{battery}" target="90"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Park">
+    <Sequence _skipIf="parked">
+      <LineTrace goal="park"/>
+      <Script code="parked = true"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

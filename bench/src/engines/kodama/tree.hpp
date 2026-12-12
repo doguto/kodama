@@ -12,10 +12,9 @@
 namespace kodama_engine {
 
 // trees/kodama/<file>.xml から id のツリーを作る. optimize が false なら最適化を切る.
-// sync が false なら、独自ロボコンのすぐ終わる計算（Compute）を SyncAction ではなく Action にする
 class Tree {
  public:
-  Tree(const std::string& file, const std::string& id, bool optimize = true, bool sync = true);
+  Tree(const std::string& file, const std::string& id, bool optimize = true);
 
   // 根が終わったら true を返し、次の tick に最初からやり直す
   bool tick() {

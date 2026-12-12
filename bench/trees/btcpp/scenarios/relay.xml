@@ -1,61 +1,30 @@
 <?xml version="1.0"?>
-<!-- ② ライントレース・リレー（小〜中）. 12 か所を順に回り、各地点で次の地点の計算・移動・バトンの読み取り・記録をする. 障害物（obstacle）の間は止まり、制限時間（clock）を過ぎたら走らない. bench/scenarios/generate.py で生成 -->
+<!-- ライントレース配送. スタートへ戻ってバトンをつかみ、信号のある3つのチェックポイントを通ってゴールに置く.
+     障害物の前ではライントレースが止まる. 試合時間が終わったら走らない -->
 <root BTCPP_format="4" main_tree_to_execute="Relay">
   <BehaviorTree ID="Relay">
     <ReactiveSequence>
-      <Lt a="{clock}" b="1700"/>
+      <ScriptCondition code="!time_up"/>
       <Sequence>
-        <Script code="leg = 0; sum = 0"/>
-        <Compute out="{next}" a="{leg}" b="0" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="0" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="1" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="1" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="2" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="2" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="3" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="3" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="4" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="4" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="5" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="5" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="6" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="6" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="7" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="7" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="8" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="8" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="9" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="9" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="10" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="10" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Compute out="{next}" a="{leg}" b="11" mod="16"/>
-        <Work ticks="8" hold="{obstacle}"/>
-        <Compute out="{reading}" a="{signal}" b="11" mod="10"/>
-        <Script code="sum += reading; leg += 1"/>
-        <Script code="score += 1"/>
+        <NavigateTo goal="start"/>
+        <WaitFor signal="{baton}"/>
+        <RetryUntilSuccessful num_attempts="3">
+          <Grasp/>
+        </RetryUntilSuccessful>
+        <SubTree ID="Leg" checkpoint="checkpoint1" green="{green}"/>
+        <SubTree ID="Leg" checkpoint="checkpoint2" green="{green}"/>
+        <SubTree ID="Leg" checkpoint="checkpoint3" green="{green}"/>
+        <LineTrace goal="goal"/>
+        <Release/>
       </Sequence>
     </ReactiveSequence>
+  </BehaviorTree>
+
+  <!-- 次のチェックポイントまでライントレースし、信号が青になるのを待つ -->
+  <BehaviorTree ID="Leg">
+    <Sequence>
+      <LineTrace goal="{checkpoint}"/>
+      <WaitFor signal="{green}"/>
+    </Sequence>
   </BehaviorTree>
 </root>
