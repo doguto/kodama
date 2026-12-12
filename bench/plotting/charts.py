@@ -9,7 +9,7 @@ from .style import BTCPP, BTCPP_NAME, INK, KODAMA, KODAMA_UNOPTIMIZED, SECONDARY
 ENGINES = {
     "kodama": ("kodama", KODAMA, "o"),
     "kodama_unoptimized": ("kodama, no optimization", KODAMA_UNOPTIMIZED, "o"),
-    "kodama_all_action": ("kodama, Compute as Action", "#0b3d91", "o"),
+    "kodama_all_action": ("kodama, all Action", "#0b3d91", "o"),
     "btcpp": (BTCPP_NAME, BTCPP, "s"),
     "bt_cc": ("bt.cc", "#00b894", "D"),
     "brain_tree": ("BrainTree", "#f2a600", "^"),
