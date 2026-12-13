@@ -12,12 +12,16 @@
 #include "builder/optimizer/single_child_optimizer.hpp"
 #include "builder/optimizer/slot_layout_optimizer.hpp"
 #include "builder/optimizer/status_map_optimizer.hpp"
+#include "builder/optimizer/sync_group_optimizer.hpp"
 #include "builder/optimizer/transparent_decorator_optimizer.hpp"
 
 namespace kodama::builder {
 
 void Optimizer::optimize(ir::Tree& tree) const {
   optimize(tree.root);
+
+  // 書き換えが済んだ木で、すぐ終わる子をまとめる。まとめたあとはほかの Optimizer に見せない
+  SyncGroupOptimizer(catalog_).optimize(tree.root);
   SlotLayoutOptimizer(blackboard_).optimize(tree);
 }
 

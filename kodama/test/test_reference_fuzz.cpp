@@ -15,7 +15,8 @@
 using namespace kodama;
 using namespace kodama::builder;
 
-enum class LeafType { Scripted, Writer, Script, Constant };
+// Sync は Running を返さない SyncAction。Scripted と同じく、パターンどおりに結果を返して記録する
+enum class LeafType { Scripted, Writer, Script, Constant, Sync };
 
 // If・While・IfElse の条件の書き方
 struct ConditionDescription {
@@ -34,7 +35,7 @@ struct Description {
   // Script: 0 なら k := first_parameter、1 なら k := -m
   int form = 0;
 
-  // Scripted の id とパターン
+  // Scripted・Sync の id とパターン
   int id = 0;
   std::string pattern;
 
@@ -69,8 +70,9 @@ struct RandomTree {
     int choice = depth <= 0 ? 0 : random_below(16);
 
     if (choice < 5) {
-      int kind_choice = random_below(10);
+      int kind_choice = random_below(12);
       static const char* patterns[] = {"S", "F", "RS", "RRS", "RF", "R", "SRF", "RRRRS", "FS"};
+      static const char* sync_patterns[] = {"S", "F", "SF", "FS", "SSF"};
 
       description.kind = Kind::Action;
       if (kind_choice < 5) {
@@ -87,10 +89,16 @@ struct RandomTree {
         description.first_parameter = random_below(3) - 1;
         description.key = random_below(4);
         description.other_key = random_below(4);
-      } else {
+      } else if (kind_choice < 10) {
         description.kind = Kind::Script;
         description.leaf = LeafType::Constant;
         description.first_parameter = random_below(2);
+      } else {
+        // Action の枠を使わないので、Script と同じ扱い
+        description.kind = Kind::Script;
+        description.leaf = LeafType::Sync;
+        description.id = leaf_id++;
+        description.pattern = sync_patterns[random_below(5)];
       }
 
       return description;
@@ -197,6 +205,14 @@ struct KodamaScripted : Action {
   }
 };
 
+struct KodamaSync : SyncAction {
+  In<int> id{this, "id"};
+  In<std::string> pattern{this, "pattern"};
+  int step = 0;
+
+  NodeResult tick() override { return done(scripted(*pattern, *id, step)); }
+};
+
 struct KodamaGuard : Condition {
   In<int> value{this, "x"};
 
@@ -239,6 +255,7 @@ static std::string kodama_xml(const Description& description) {
         if (description.form == 0) return "<Script code='" + key + " := " + std::to_string(description.first_parameter) + "'/>";
         return "<Script code='" + key + " := -k" + std::to_string(description.other_key) + "'/>";
       case LeafType::Constant: return description.first_parameter == 1 ? "<AlwaysSuccess/>" : "<AlwaysFailure/>";
+      case LeafType::Sync: return "<Q id='" + std::to_string(description.id) + "' pattern='" + description.pattern + "'/>";
     }
   }
 
@@ -451,6 +468,7 @@ struct ReferenceNode {
     switch (description.kind) {
       case Kind::Script:
         if (description.leaf == LeafType::Constant) return description.first_parameter == 1 ? Status::Success : Status::Failure;
+        if (description.leaf == LeafType::Sync) return scripted(description.pattern, description.id, step);
 
         global_values[description.key] = description.form == 0 ? description.first_parameter : -global_values[description.other_key];
         return Status::Success;
@@ -627,6 +645,7 @@ static std::string run_kodama(const Description& description, const Scenario& sc
   builder.set_optimization(optimization);
   builder.register_node<KodamaScripted>("L");
   builder.register_node<KodamaWriter>("W");
+  builder.register_node<KodamaSync>("Q");
   builder.register_condition<KodamaGuard>("G");
 
   auto blackboard = std::make_shared<Blackboard>();

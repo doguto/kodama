@@ -25,7 +25,7 @@ class NodeCatalog;
 }
 
 // 登録した種別がどこに書けるか
-enum class NodeCategory : uint8_t { Action, Decorator, Control, Condition };
+enum class NodeCategory : uint8_t { Action, SyncAction, Decorator, Control, Condition };
 
 // 登録した型を、builder が用意した場所に作る。場所は Tree がノードをまとめて置く領域
 struct ComponentFactory {
@@ -67,9 +67,10 @@ class TreeBuilder {
     add(
       id,
       ComponentFactory::of<T>(std::forward<Arguments>(arguments)...),
-      std::is_base_of_v<Decorator, T> ? NodeCategory::Decorator
-      : std::is_base_of_v<Control, T> ? NodeCategory::Control
-                                      : NodeCategory::Action
+      std::is_base_of_v<Decorator, T>    ? NodeCategory::Decorator
+      : std::is_base_of_v<Control, T>    ? NodeCategory::Control
+      : std::is_base_of_v<SyncAction, T> ? NodeCategory::SyncAction
+                                         : NodeCategory::Action
     );
   }
 

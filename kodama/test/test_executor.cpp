@@ -1,4 +1,5 @@
 #include <chrono>
+#include <stdexcept>
 #include <thread>
 
 #include "helpers.hpp"
@@ -16,6 +17,25 @@ struct Quick : SyncAction {
     count.set(ticks);
     return done(*ok ? Status::Success : Status::Failure);
   }
+};
+
+// 呼ばれた順を log に残す SyncAction。id が throw_id なら1回だけ例外を投げる
+struct Mark : SyncAction {
+  In<int> id{this, "id"};
+  In<int> ok{this, "ok", 1};
+  inline static std::string log;
+  inline static int throw_id = 0;
+
+  NodeResult tick() override {
+    log += "t" + std::to_string(*id) + " ";
+    if (*id == throw_id) {
+      throw_id = 0;
+      throw std::runtime_error("mark");
+    }
+    return done(*ok ? Status::Success : Status::Failure);
+  }
+
+  void halt() override { log += "h" + std::to_string(*id) + " "; }
 };
 
 int main() {
@@ -805,6 +825,59 @@ int main() {
     Quick::ticks = 0;
     CHECK(tree->tick() == Status::Success);  // 1 tick で終わる
     CHECK(Quick::ticks == 3 && fixture.scripts[0]->ticks == 0);
+  }
+
+  // 子が例外を投げたあとも、まとめた木はまとめない木と同じに動く。
+  // 次の tick は投げた子から再開し、割り込まれたら投げた子から halt する
+  {
+    const std::string body =
+        "<While if='g &gt; 0' loop_count='1'><Sequence>"
+        "<Mark id='1'/><Mark id='2'/><Fallback><Mark id='3' ok='0'/><Mark id='4'/></Fallback><Mark id='5'/>"
+        "</Sequence></While>";
+
+    // after: 例外のあと次の tick の前にすること。0 なにもしない、1 割り込む、2 halt する
+    auto run = [&](bool optimization, int after) {
+      Fixture fixture;
+      fixture.builder.set_optimization(optimization);
+      fixture.builder.register_node<Mark>("Mark");
+      auto blackboard = std::make_shared<Blackboard>();
+      auto tree = fixture.build(body, blackboard, "<Variable name='g' type='int' initial_value='1'/>");
+
+      Mark::log.clear();
+      Mark::throw_id = 4;
+      bool thrown = false;
+      try {
+        tree->tick();
+      } catch (const std::runtime_error&) {
+        thrown = true;
+      }
+      Mark::log += thrown ? "| " : "(not thrown) | ";
+
+      if (after == 1) blackboard->set("g", int64_t{0});
+      if (after == 2) {
+        tree->halt();
+        tree->initialize();
+      }
+
+      for (int tick = 0; tick < 2; tick++) {
+        if (tree->running_path().empty()) tree->initialize();
+        Mark::log += std::string("IRSF").substr((int)tree->tick(), 1) + " ";
+      }
+      return Mark::log;
+    };
+
+    const char* expected[] = {
+        "t1 t2 t3 t4 | t4 t5 S t1 t2 t3 t4 t5 S ",
+        "t1 t2 t3 t4 | h4 F F ",
+        "t1 t2 t3 t4 | h4 t1 t2 t3 t4 t5 S t1 t2 t3 t4 t5 S ",
+    };
+    for (int after = 0; after < 3; after++) {
+      for (bool optimization : {false, true}) {
+        const std::string log = run(optimization, after);
+        if (log != expected[after]) std::printf("  after=%d (optimization %s): %s\n", after, optimization ? "on" : "off", log.c_str());
+        CHECK(log == expected[after]);
+      }
+    }
   }
 
   // SyncAction は子を持てない
