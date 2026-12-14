@@ -144,7 +144,7 @@ Picks up items from a conveyor and carries them to a shelf, interrupting the wor
 
 ![delivery](results/charts/delivery.svg)
 
-Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and kodama 1363. kodama advances only one Action per tick, so each switch between Actions lags the others by one tick, which shifts the charging cycle relative to item arrival. Time per delivery (mean tick time × 200,000 ÷ deliveries) is 344 μs for BT.CPP and 7.0 μs for kodama, 49x, close to the per-tick comparison (43x on the mean).
+Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and kodama 1363. kodama advances only one Action per tick, so each switch between Actions lags the others by one tick, which shifts the charging cycle relative to item arrival. Mean tick time is 47.9 ns for kodama and 2.0 μs for BT.CPP (43x).
 
 #### Ball shooter
 
@@ -182,7 +182,7 @@ Goes back to the start, grasps the baton, line-traces through 3 checkpoints, wai
 
 ![relay](results/charts/relay.svg)
 
-p50 is 45 ns for kodama, 64 ns for beehive, 72 ns for BrainTree, 531 ns for bt.cc and 1.6 μs for BT.CPP. kodama scores 1036, BT.CPP, bt.cc and py_trees 1105, and BrainTree and beehive 1171: without halt, their robot keeps driving after time is up and arrives earlier in the next match. Time per point (mean tick time × 200,000 ÷ score) is 9.9 μs for kodama and 294 μs for BT.CPP (30x).
+p50 is 45 ns for kodama, 64 ns for beehive, 72 ns for BrainTree, 531 ns for bt.cc and 1.6 μs for BT.CPP. kodama scores 1036, BT.CPP, bt.cc and py_trees 1105, and BrainTree and beehive 1171: without halt, their robot keeps driving after time is up and arrives earlier in the next match. Mean tick time is 51.5 ns for kodama and 1.6 μs for BT.CPP (32x).
 
 #### Ball collector
 
@@ -195,7 +195,7 @@ Visits zones A–D in order. If a ball is there, it grasps it and carries it to 
 
 ![collector](results/charts/collector.svg)
 
-p50 is 46 ns for kodama, 66 ns for BrainTree, 678 ns for bt.cc and 2.0 μs for BT.CPP. Scores are 1687–1711. Time per point is 6.6 μs for kodama and 235 μs for BT.CPP (36x).
+p50 is 46 ns for kodama, 66 ns for BrainTree, 678 ns for bt.cc and 2.0 μs for BT.CPP. Scores are 1687–1711. Mean tick time is 55.5 ns for kodama and 2.0 μs for BT.CPP (36x).
 
 #### Color sorter
 
@@ -220,7 +220,7 @@ The simulated field:
 
 ![sorter](results/charts/sorter.svg)
 
-p50 is 45 ns for kodama, 125 ns for BrainTree, 2.0 μs for bt.cc and 2.3 μs for BT.CPP. p99.9 is 548 ns for kodama and 21 μs for BT.CPP, which allocates 4.5 times per tick (the colour string written to the blackboard, among others). Scores are 2640 for kodama, 2688 for BT.CPP and py_trees, 2715 for bt.cc and 2740 for BrainTree. Without emergency stops, timeouts, battery drain, drops and jams, BT.CPP, bt.cc and BrainTree all score 5004; the differences come from how interruptions are handled (halt or not, when `Retry` retries). Time per point is 5.4 μs for kodama and 182 μs for BT.CPP (34x).
+p50 is 45 ns for kodama, 125 ns for BrainTree, 2.0 μs for bt.cc and 2.3 μs for BT.CPP. p99.9 is 548 ns for kodama and 21 μs for BT.CPP, which allocates 4.5 times per tick (the colour string written to the blackboard, among others). Scores are 2640 for kodama, 2688 for BT.CPP and py_trees, 2715 for bt.cc and 2740 for BrainTree. Without emergency stops, timeouts, battery drain, drops and jams, BT.CPP, bt.cc and BrainTree all score 5004; the differences come from how interruptions are handled (halt or not, when `Retry` retries). Mean tick time is 71.5 ns for kodama and 2.4 μs for BT.CPP (34x).
 
 #### Team match
 
@@ -234,7 +234,7 @@ A match is 18,000 ticks. The referee publishes the phase (`setup`, `auto` for 15
 
 ![match](results/charts/match.svg)
 
-p50 is 52 ns for kodama, 125 ns for BrainTree, 888 ns for bt.cc and 4.1 μs for BT.CPP; p99.9 is 661 ns for kodama and 32 μs for BT.CPP, which allocates 7.2 times per tick. Scores are 2127–2217. Time per point is 7.5 μs for kodama and 357 μs for BT.CPP (48x).
+p50 is 52 ns for kodama, 125 ns for BrainTree, 888 ns for bt.cc and 4.1 μs for BT.CPP; p99.9 is 661 ns for kodama and 32 μs for BT.CPP, which allocates 7.2 times per tick. Scores are 2127–2217. Mean tick time is 79.8 ns for kodama and 3.9 μs for BT.CPP (49x).
 
 ## Differences between libraries
 
