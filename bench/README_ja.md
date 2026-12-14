@@ -220,7 +220,7 @@ p50 は kodama 46 ns、BrainTree 66 ns、bt.cc 678 ns、BT.CPP 2.0 μs. 得点�
 
 ![sorter](results/charts/sorter.svg)
 
-p50 は kodama 45 ns、BrainTree 83 ns、bt.cc 902 ns、BT.CPP 1.4 μs. 得点はすべて 3878. BT.CPP は 1 tick に 2.5 回メモリを確保する（ブラックボードに書く色の文字列など）. 1点あたりの時間は kodama 2.8 μs、BT.CPP 102 μs（36倍）.
+p50 は kodama 45 ns、BrainTree 125 ns、bt.cc 2.0 μs、BT.CPP 2.3 μs. p99.9 は kodama 548 ns、BT.CPP 21 μs で、BT.CPP は 1 tick に 4.5 回メモリを確保する（ブラックボードに書く色の文字列など）. 得点は kodama 2640、BT.CPP・py_trees 2688、bt.cc 2715、BrainTree 2740. 非常停止・タイムアウト・電池・落下・詰まりをなくすと BT.CPP・bt.cc・BrainTree は同点（5004）で、差は中断のされ方（halt の有無、`Retry` の時機）による. 1点あたりの時間は kodama 5.4 μs、BT.CPP 182 μs（34倍）.
 
 #### 総合チーム戦
 

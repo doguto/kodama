@@ -220,7 +220,7 @@ The simulated field:
 
 ![sorter](results/charts/sorter.svg)
 
-p50 is 45 ns for kodama, 83 ns for BrainTree, 902 ns for bt.cc and 1.4 μs for BT.CPP. Every library scores 3878. BT.CPP allocates 2.5 times per tick (the colour string written to the blackboard, among others). Time per point is 2.8 μs for kodama and 102 μs for BT.CPP (36x).
+p50 is 45 ns for kodama, 125 ns for BrainTree, 2.0 μs for bt.cc and 2.3 μs for BT.CPP. p99.9 is 548 ns for kodama and 21 μs for BT.CPP, which allocates 4.5 times per tick (the colour string written to the blackboard, among others). Scores are 2640 for kodama, 2688 for BT.CPP and py_trees, 2715 for bt.cc and 2740 for BrainTree. Without emergency stops, timeouts, battery drain, drops and jams, BT.CPP, bt.cc and BrainTree all score 5004; the differences come from how interruptions are handled (halt or not, when `Retry` retries). Time per point is 5.4 μs for kodama and 182 μs for BT.CPP (34x).
 
 #### Team match
 
