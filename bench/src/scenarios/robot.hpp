@@ -70,8 +70,8 @@ class Robot {
   void release();
   void shoot();
   int64_t detect_target() const { return lit_; }
-  // 色認識サービス. つかんでいるブロックの色の名前（"red" など）
-  const std::string& detect_color() const;
+  // 色認識サービス. つかんでいるブロックの色の名前（"red" など）. 色分けでは7回に1回 "unknown" を返す
+  const std::string& detect_color();
   void set_charging(bool charging) { charging_ = charging; }
 
   // 競技場を 1 tick 進める（審判・相手ロボット・玉の補充・電池）
@@ -83,6 +83,10 @@ class Robot {
 
  private:
   bool at(const char* place) const { return position_ == place; }
+  // 色分けで、今いるフィーダー（0: A、1: B）. フィーダーにいなければ -1
+  int feeder_here() const;
+  // アームの姿勢合わせが終わったときの、色分けの競技場の変化（ボタンを押す・箱を取り替える）
+  void finish_pose();
 
   Rule rule_;
   uint64_t tick_ = 0;
@@ -94,6 +98,7 @@ class Robot {
   ActionServer arm_;
   int64_t aiming_ = 0;
   int64_t turret_ = 0;
+  std::string pose_;
 
   // 場所ごとに置いてある物（玉・ブロック・バトン）
   std::unordered_map<std::string, bool> items_;
@@ -101,6 +106,17 @@ class Robot {
   int64_t held_color_ = 0;
   int64_t next_color_ = 0;
   int64_t grasp_attempts_ = 0;
+
+  // 色分け
+  std::array<bool, 2> jammed_{};  // フィーダー A・B が詰まっている
+  int64_t grasped_ = 0;           // つかんだブロックの数
+  uint64_t drop_at_ = 0;          // 運んでいる途中でブロックが落ちる tick. 0 は落ちない
+  int64_t detections_ = 0;        // 色認識を呼んだ回数
+  int64_t bonus_ = 0;             // ボーナス色
+  int64_t spares_ = 3;            // 予備の箱置き場にある空き箱
+  bool carrying_spare_ = false;   // 空き箱を運んでいる
+  std::array<int64_t, 5> filled_{};  // 箱に入っている数（赤・緑・青・黄・ボーナス）
+  bool timeout_ = false;
 
   bool charging_ = false;
   int64_t battery_ = 100;

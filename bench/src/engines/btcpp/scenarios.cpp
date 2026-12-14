@@ -40,7 +40,8 @@ Latency run_scenario(scenario::Rule rule) {
   blackboard->set("battery", int64_t{ 100 });
   blackboard->set("auto_done", false);
   blackboard->set("parked", false);
-  for (const char* key : { "red_count", "green_count", "blue_count", "yellow_count" }) blackboard->set(key, int64_t{ 0 });
+  for (const char* key : { "red_count", "green_count", "blue_count", "yellow_count", "bonus_count" }) blackboard->set(key, int64_t{ 0 });
+  blackboard->set("last_bonus", std::string());
   const std::string id = char(std::toupper(name[0])) + name.substr(1);
   auto tree = factory.createTree(id, blackboard);
 

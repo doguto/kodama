@@ -8,12 +8,22 @@ namespace {
 // 1試合 3分 = 18000 tick（1 tick = 10 ms）
 constexpr uint64_t match_ticks = 18000;
 
-// 色分けのフィーダーに届くブロックの色の順番
-constexpr std::array<int64_t, 8> block_colors = { 0, 1, 2, 3, 1, 0, 2, 3 };
-const std::array<const char*, 4> bins = { "red_bin", "green_bin", "blue_bin", "yellow_bin" };
+// 色分けのフィーダーに届くブロックの色の順番（0〜3 は赤・緑・青・黄、4 は黒の不良品）. A・B のどちらで受け取っても次の色
+constexpr std::array<int64_t, 11> block_colors = { 0, 1, 2, 3, 4, 1, 0, 3, 2, 0, 1 };
+constexpr int64_t black = 4;
+// 色の箱（赤・緑・青・黄）とボーナス箱. 入る数は色の箱が8個、ボーナス箱が4個
+const std::array<const char*, 5> bins = { "red_bin", "green_bin", "blue_bin", "yellow_bin", "bonus_bin" };
+constexpr std::array<int64_t, 5> bin_capacity = { 8, 8, 8, 8, 4 };
+constexpr int64_t bonus_bin = 4;
+// フィーダー A・B と、横のリセットボタン. ブロックが届く間隔と、詰まる間隔
+const std::array<const char*, 2> feeders = { "feeder_a", "feeder_b" };
+const std::array<const char*, 2> buttons = { "feeder_a_button", "feeder_b_button" };
+constexpr std::array<uint64_t, 2> feed_period = { 50, 80 };
+constexpr std::array<uint64_t, 2> jam_period = { 700, 900 };
 // 審判が送る試合の局面
 const std::array<const char*, 4> phase_names = { "setup", "auto", "teleop", "endgame" };
-const std::array<std::string, 4> color_names = { "red", "green", "blue", "yellow" };
+const std::array<std::string, 6> color_names = { "red", "green", "blue", "yellow", "black", "unknown" };
+constexpr int64_t unknown = 5;
 
 }  // namespace
 
@@ -28,8 +38,10 @@ Robot::Robot(Rule rule) : rule_(rule) {
       distances_ = { { "zone_a", 12 }, { "zone_b", 16 }, { "zone_c", 20 }, { "zone_d", 24 }, { "goal", 15 }, { "dock", 20 } };
       break;
     case Rule::Sorter:
-      distances_ = { { "red_bin", 10 },  { "green_bin", 14 },   { "blue_bin", 18 },
-                     { "yellow_bin", 22 }, { "bin_storage", 20 }, { "feeder", 12 } };
+      distances_ = { { "feeder_a", 12 },   { "feeder_b", 16 },    { "feeder_a_button", 14 }, { "feeder_b_button", 18 },
+                     { "red_bin", 10 },    { "green_bin", 14 },   { "blue_bin", 18 },        { "yellow_bin", 22 },
+                     { "bonus_bin", 16 },  { "reject_bin", 8 },   { "bin_storage", 20 },     { "dock", 20 },
+                     { "start", 15 } };
       break;
     case Rule::Match:
       distances_ = { { "auto_spot_1", 20 }, { "auto_ball", 15 }, { "auto_spot_2", 15 }, { "zone_1", 10 }, { "zone_2", 14 },
@@ -45,32 +57,97 @@ uint64_t Robot::navigate(const std::string& goal) {
   destination_ = goal;
   // もうそこにいれば、すぐ着く
   if (goal == position_) return navigation_.send_goal(1);
+  // フィーダーと横のリセットボタンの間は近い
+  if (rule_ == Rule::Sorter) {
+    for (int feeder = 0; feeder < 2; feeder++) {
+      if ((at(feeders[feeder]) && goal == buttons[feeder]) || (at(buttons[feeder]) && goal == feeders[feeder])) return navigation_.send_goal(3);
+    }
+  }
   auto found = distances_.find(goal);
   return navigation_.send_goal(found == distances_.end() ? 10 : found->second);
 }
 
 uint64_t Robot::aim(int64_t target) {
   aiming_ = target;
+  pose_.clear();
   return arm_.send_goal(6);
 }
 
-uint64_t Robot::move_arm(const std::string&) { return arm_.send_goal(5); }
+uint64_t Robot::move_arm(const std::string& pose) {
+  pose_ = pose;
+  return arm_.send_goal(5);
+}
+
+int Robot::feeder_here() const {
+  for (int feeder = 0; feeder < 2; feeder++) {
+    if (at(feeders[feeder])) return feeder;
+  }
+  return -1;
+}
+
+void Robot::finish_pose() {
+  if (pose_ == "press") {
+    // リセットボタンを押すと詰まりが解ける
+    for (int feeder = 0; feeder < 2; feeder++) {
+      if (at(buttons[feeder])) jammed_[feeder] = false;
+    }
+  } else if (pose_ == "take_bin") {
+    // 置き場の空き箱を持ち上げる. 箱の位置で持ち上げるのは満杯の箱で、置き場に戻すだけ
+    if (at("bin_storage") && spares_ > 0 && !carrying_spare_) {
+      spares_--;
+      carrying_spare_ = true;
+    }
+  } else if (pose_ == "put_bin" && carrying_spare_) {
+    // 箱の位置に空き箱を置くと、その箱は空になる
+    for (int bin = 0; bin < 5; bin++) {
+      if (!at(bins[bin])) continue;
+      filled_[bin] = 0;
+      carrying_spare_ = false;
+    }
+  }
+}
 
 bool Robot::grasp() {
   if (++grasp_attempts_ % 2 == 1) return false;
+  // 詰まっているフィーダーからは取れない
+  if (rule_ == Rule::Sorter) {
+    const int feeder = feeder_here();
+    if (feeder >= 0 && jammed_[feeder]) return false;
+  }
   auto found = items_.find(position_);
   if (found == items_.end() || !found->second) return false;
   found->second = false;
   carried_++;
-  if (rule_ == Rule::Sorter) held_color_ = block_colors[next_color_++ % block_colors.size()];
+  if (rule_ == Rule::Sorter) {
+    held_color_ = block_colors[next_color_++ % block_colors.size()];
+    // 13個に1個は、運ぶ途中（つかんでから 15 tick 後）で落ちる
+    if (++grasped_ % 13 == 0) drop_at_ = tick_ + 15;
+  }
   return true;
 }
 
 void Robot::release() {
   if (carried_ == 0) return;
   carried_--;
-  // 運ぶ競技は、正しい場所に置いたら得点
-  if (rule_ == Rule::Sorter ? at(bins[held_color_]) : at("goal")) score_++;
+  if (rule_ != Rule::Sorter) {
+    // 運ぶ競技は、正しい場所に置いたら得点
+    if (at("goal")) score_++;
+    return;
+  }
+  drop_at_ = 0;
+  // 色の箱には同じ色で1点、ボーナス箱にはボーナス色で2点、不良品の箱には黒で1点. 満杯の箱からはあふれて0点
+  for (int bin = 0; bin < 5; bin++) {
+    if (!at(bins[bin])) continue;
+    if (filled_[bin] >= bin_capacity[bin]) return;
+    filled_[bin]++;
+    if (bin == bonus_bin) {
+      if (held_color_ == bonus_) score_ += 2;
+    } else if (bin == held_color_) {
+      score_++;
+    }
+    return;
+  }
+  if (at("reject_bin") && held_color_ == black) score_++;
 }
 
 void Robot::shoot() {
@@ -103,7 +180,24 @@ void Robot::step() {
       break;
     case Rule::Sorter:
       emergency_ = t % 5000 >= 2500 && t % 5000 < 2550;
-      if (!items_["feeder"] && t % 50 == 0) items_["feeder"] = true;
+      timeout_ = t % 7000 >= 6000 && t % 7000 < 6100;
+      for (int feeder = 0; feeder < 2; feeder++) {
+        if (t % jam_period[feeder] == 0) jammed_[feeder] = true;
+        // 詰まっている間はブロックが届かない
+        bool& block = items_[feeders[feeder]];
+        if (!jammed_[feeder] && !block && t % feed_period[feeder] == 0) block = true;
+      }
+      // ボーナス色は1000 tick 毎に変わり、そのとき審判がボーナス箱を空にする
+      if (t % 1000 == 0) {
+        bonus_ = static_cast<int64_t>(t / 1000 % 4);
+        filled_[bonus_bin] = 0;
+      }
+      // 予備の箱は1500 tick 毎に3つまで補充される
+      if (t % 1500 == 0) spares_ = 3;
+      if (drop_at_ != 0 && t == drop_at_) {
+        carried_ = 0;
+        drop_at_ = 0;
+      }
       break;
     case Rule::Match: {
       const uint64_t in_match = t % match_ticks;
@@ -129,7 +223,10 @@ void Robot::step() {
 
   // アクションサーバー
   if (navigation_.step(blocked_)) position_ = destination_;
-  if (arm_.step(false)) turret_ = aiming_;
+  if (arm_.step(false)) {
+    turret_ = aiming_;
+    if (rule_ == Rule::Sorter) finish_pose();
+  }
 }
 
 const std::vector<Reading>& Robot::readings() {
@@ -149,7 +246,16 @@ const std::vector<Reading>& Robot::readings() {
                     { "ball_c", true, items_["zone_c"] }, { "ball_d", true, items_["zone_d"] } };
       break;
     case Rule::Sorter:
-      readings_ = { { "emergency", true, emergency_ }, { "block", true, items_["feeder"] } };
+      readings_ = { { "emergency", true, emergency_ },
+                    { "timeout", true, timeout_ },
+                    { "block_a", true, items_["feeder_a"] },
+                    { "block_b", true, items_["feeder_b"] },
+                    { "jam_a", true, jammed_[0] },
+                    { "jam_b", true, jammed_[1] },
+                    { "holding", true, carried_ > 0 },
+                    { "bonus", false, 0, color_names[bonus_].c_str() },
+                    { "spare", true, spares_ > 0 },
+                    { "battery", false, battery_ } };
       break;
     case Rule::Match:
       readings_ = { { "emergency", true, emergency_ },    { "phase", false, 0, phase_names[phase_] },           { "battery", false, battery_ },
@@ -160,6 +266,10 @@ const std::vector<Reading>& Robot::readings() {
   return readings_;
 }
 
-const std::string& Robot::detect_color() const { return color_names[held_color_]; }
+const std::string& Robot::detect_color() {
+  // 7回に1回は認識できない
+  if (rule_ == Rule::Sorter && ++detections_ % 7 == 0) return color_names[unknown];
+  return color_names[held_color_];
+}
 
 }  // namespace scenario

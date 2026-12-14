@@ -34,6 +34,16 @@ struct IsString : BrainTree::Leaf {
   Status update() override { return blackboard->getString(key) == value ? Status::Success : Status::Failure; }
 };
 
+// 2つの文字列が等しければ Success
+struct IsSameString : BrainTree::Leaf {
+  IsSameString(BrainTree::Blackboard::Ptr blackboard, std::string key, std::string other)
+      : Leaf(std::move(blackboard)), key(std::move(key)), other(std::move(other)) {}
+  std::string key;
+  std::string other;
+
+  Status update() override { return blackboard->getString(key) == blackboard->getString(other) ? Status::Success : Status::Failure; }
+};
+
 struct SetBool : BrainTree::Leaf {
   SetBool(BrainTree::Blackboard::Ptr blackboard, std::string key, bool value) : Leaf(std::move(blackboard)), key(std::move(key)), value(value) {}
   std::string key;
@@ -41,6 +51,19 @@ struct SetBool : BrainTree::Leaf {
 
   Status update() override {
     blackboard->setBool(key, value);
+    return Status::Success;
+  }
+};
+
+// 文字列 key に、文字列 source の値を書く
+struct CopyString : BrainTree::Leaf {
+  CopyString(BrainTree::Blackboard::Ptr blackboard, std::string key, std::string source)
+      : Leaf(std::move(blackboard)), key(std::move(key)), source(std::move(source)) {}
+  std::string key;
+  std::string source;
+
+  Status update() override {
+    blackboard->setString(key, blackboard->getString(source));
     return Status::Success;
   }
 };

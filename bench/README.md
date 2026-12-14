@@ -111,7 +111,7 @@ Six robot trees are run for 200,000 ticks to measure the distribution of tick ti
 | [Ball shooter](#ball-shooter) | `scenarios/shooter.xml` | 6 | Waits for a ball to be loaded, aims at the lit target and shoots |
 | [Line-trace relay](#line-trace-relay) | `scenarios/relay.xml` | 17 | Grasps a baton at the start and line-traces through 3 signalled checkpoints to the goal |
 | [Ball collector](#ball-collector) | `scenarios/collector.xml` | 42 | Visits 4 zones and carries any ball to the goal. Charges when the battery runs low |
-| [Color sorter](#color-sorter) | `scenarios/sorter.xml` | 52 | Takes blocks from a feeder and puts each in the bin of its colour, swapping full bins |
+| [Color sorter](#color-sorter) | `scenarios/sorter.xml` | 203 | Takes blocks from two feeders and sorts them into bins by colour, bonus colour and defects. Handles jams, failed recognition, drops, full bins, charging and timeouts |
 | [Team match](#team-match) | `scenarios/match.xml` | 72 | Follows the referee's phases: an autonomous route, collecting and shooting, parking |
 
 Nodes are counted in kodama's XML with SubTrees expanded.
@@ -201,10 +201,22 @@ p50 is 46 ns for kodama, 66 ns for BrainTree, 678 ns for bt.cc and 2.0 μs for B
 
 `scenarios/sorter.xml`
 
-Goes to the feeder, waits for a block, grasps it, reads its colour and puts it in the bin of that colour (`Switch3`). Driving to the bin and moving the arm into the placing pose run at the same time (`ParallelAll`). A bin holding 8 blocks is swapped for an empty one first. Everything stops during an emergency stop.
+Goes to whichever of the two feeders has a block and is not jammed (A first; if neither has one, waits at A), grasps the block, reads its colour and puts it in a bin. The bonus colour named by the referee goes to the bonus bin (`Fallback` + `If`); otherwise `Switch5` picks the red, green, blue or yellow bin, and black (defective) blocks and blocks it could not recognise go to the reject bin. The SubTrees are `Sort`, `Pick` (x3), `Identify`, `Place` (x5), `SwapBin` (x5), `Reject` (x2) and `Recharge`.
 
-- A block arrives every 50 ticks in a fixed colour order. Driving to the bins takes 10–22 ticks
-- An emergency stop of 50 ticks comes every 5000 ticks
+- Picking: if the feeder is jammed, it drives to the button beside it, presses it with the arm (`MoveArm pose="press"`) and waits until the jam clears. If the feeder jams while it waits for a block, it starts over (`While`). It checks with `holding` that the grasp worked
+- Recognition: on `unknown`, it turns the wrist (`MoveArm pose="rotate"`) and looks again, up to twice
+- Placing: driving and moving the arm into the placing pose run at the same time (`ParallelAll`). While carrying, it checks `holding` every tick and starts over from the feeder if the block drops (`While`). A colour bin is full at 8 blocks, the bonus bin at 4. A full bin is taken back to the storage and an empty one is brought and put in its place, waiting for a refill if there is none. After placing, it checks with `holding` that the block has left the gripper
+- When the battery falls below 30, it drops any block it holds into the reject bin and charges to 90 at the dock. During a timeout it goes back to the start and waits. Everything stops during an emergency stop
+- Scoring: 1 point for a colour bin of the same colour, 2 for the bonus colour in the bonus bin, 1 for black in the reject bin. A block put in a full bin overflows and scores nothing
+
+The simulated field:
+
+- Blocks arrive at feeder A every 50 ticks and at B every 80 ticks, in a fixed colour order (red, green, blue, yellow, black). Driving takes 8–22 ticks, 3 ticks between a feeder and its button
+- A jams every 700 ticks and B every 900 ticks; nothing arrives or can be grasped until the button is pressed
+- Colour recognition returns `unknown` once in 7 calls. One block in 13 drops 15 ticks after it is grasped
+- The bonus colour changes every 1000 ticks, when the referee empties the bonus bin. There are 3 spare bins, refilled every 1500 ticks
+- A timeout of 100 ticks comes every 7000 ticks and an emergency stop of 50 ticks every 5000 ticks. The battery loses 1 every 10 ticks
+- `WaitFor` takes `value` (default `true`) to wait for a sensor to become `false` (added to `WaitFor` in every library)
 
 ![sorter](results/charts/sorter.svg)
 

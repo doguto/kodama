@@ -102,16 +102,17 @@ class MoveArm(RobotAction):
 
 
 class WaitFor(py_trees.behaviour.Behaviour):
-    """センサの値が立つまで待つ"""
+    """センサの値が value（既定は True）になるまで待つ"""
 
-    def __init__(self, signal: str):
-        super().__init__(name=f"WaitFor({signal})")
+    def __init__(self, signal: str, value: bool = True):
+        super().__init__(name=f"WaitFor({signal} == {value})")
         self.signal = signal
+        self.value = value
         self.blackboard = self.attach_blackboard_client()
         self.blackboard.register_key(key=signal, access=Access.READ)
 
     def update(self) -> Status:
-        return Status.SUCCESS if self.blackboard.get(self.signal) else Status.RUNNING
+        return Status.SUCCESS if self.blackboard.get(self.signal) == self.value else Status.RUNNING
 
 
 class ChargeBattery(py_trees.behaviour.Behaviour):
@@ -132,6 +133,36 @@ class ChargeBattery(py_trees.behaviour.Behaviour):
 
     def terminate(self, new_status: Status) -> None:
         self.robot.set_charging(False)
+
+
+class Condition(py_trees.behaviour.Behaviour):
+    """複数のキーを見る条件（kodama の If・BT.CPP の _failureIf の式に当たる）. predicate はブラックボードを受け取る"""
+
+    def __init__(self, name: str, keys: list[str], predicate):
+        super().__init__(name=name)
+        self.predicate = predicate
+        self.blackboard = self.attach_blackboard_client()
+        for key in keys:
+            self.blackboard.register_key(key=key, access=Access.READ)
+
+    def update(self) -> Status:
+        return Status.SUCCESS if self.predicate(self.blackboard) else Status.FAILURE
+
+
+class Copy(py_trees.behaviour.Behaviour):
+    """kodama・BT.CPP の Script "key = source" に当たる"""
+
+    def __init__(self, key: str, source: str):
+        super().__init__(name=f"{key} = {source}")
+        self.key = key
+        self.source = source
+        self.blackboard = self.attach_blackboard_client()
+        self.blackboard.register_key(key=key, access=Access.WRITE)
+        self.blackboard.register_key(key=source, access=Access.READ)
+
+    def update(self) -> Status:
+        self.blackboard.set(self.key, self.blackboard.get(self.source))
+        return Status.SUCCESS
 
 
 class Increment(py_trees.behaviour.Behaviour):
@@ -224,9 +255,15 @@ def assign(key: str, value) -> py_trees.behaviours.SetBlackboardVariable:
     return py_trees.behaviours.SetBlackboardVariable(name=f"{key} = {value}", variable_name=key, variable_value=value, overwrite=True)
 
 
-def guard(name: str, key: str, condition, child: py_trees.behaviour.Behaviour) -> py_trees.decorators.EternalGuard:
-    """kodama の While・BT.CPP の ReactiveSequence に当たる. 条件が崩れたら子を中断する"""
-    return py_trees.decorators.EternalGuard(name=name, child=child, condition=condition, blackboard_keys=[key])
+def guard(name: str, key: str | list[str], condition, child: py_trees.behaviour.Behaviour) -> py_trees.decorators.EternalGuard:
+    """kodama の While・BT.CPP の ReactiveSequence に当たる. 条件が崩れたら子を中断する. key は条件が見るキー（複数なら list）"""
+    return py_trees.decorators.EternalGuard(name=name, child=child, condition=condition,
+                                            blackboard_keys=key if isinstance(key, list) else [key])
+
+
+def parallel(name: str, *children: py_trees.behaviour.Behaviour) -> py_trees.composites.Parallel:
+    """kodama・BT.CPP の ParallelAll に当たる. 全部が終わるまで待つ"""
+    return py_trees.composites.Parallel(name=name, policy=py_trees.common.ParallelPolicy.SuccessOnAll(), children=list(children))
 
 
 def retry(child: py_trees.behaviour.Behaviour) -> py_trees.decorators.Retry:
@@ -276,24 +313,104 @@ def collector(robot: Robot) -> py_trees.behaviour.Behaviour:
 
 
 def sorter(robot: Robot) -> py_trees.behaviour.Behaviour:
-    def place(bin: str, count: str) -> py_trees.behaviour.Behaviour:
-        """箱へ運んで入れる. 満杯なら取り替えてから入れる. 箱へ向かう移動とアームの姿勢合わせは同時に行う"""
+    def pick(feeder: str, button: str, block: str, jam: str) -> py_trees.behaviour.Behaviour:
+        """フィーダーへ行ってブロックをつかむ. 詰まっていたら横のボタンを押して直す. つかめたことをセンサで確かめる"""
+        return sequence(
+            "Pick",
+            parallel("Approach", NavigateTo(robot, feeder), MoveArm(robot, "pick")),
+            selector("IfJammed", check(jam, False),
+                     sequence("Unjam", NavigateTo(robot, button), MoveArm(robot, "press"), WaitFor(jam, False),
+                              parallel("Return", NavigateTo(robot, feeder), MoveArm(robot, "pick")))),
+            # 待っている間に詰まったら、やり直す
+            guard("WhileNotJammed", jam, lambda blackboard: not blackboard.get(jam), WaitFor(block)),
+            retry(Grasp(robot)),
+            WaitFor("holding"))
+
+    def identify() -> py_trees.behaviour.Behaviour:
+        """色を見る. 分からなければ手首を回して見直す（2回まで）"""
+        return sequence(
+            "Identify", DetectColor(robot),
+            selector("IfUnknown", check("color", "unknown", operator.ne),
+                     sequence("Retry", MoveArm(robot, "rotate"), DetectColor(robot),
+                              selector("IfUnknown", check("color", "unknown", operator.ne),
+                                       sequence("Retry", MoveArm(robot, "rotate"), DetectColor(robot))))))
+
+    def swap_bin(bin: str, count: str) -> py_trees.behaviour.Behaviour:
+        """満杯の箱を置き場へ戻し、空き箱を持ってきて置く. 空き箱がなければ補充を待つ"""
+        return sequence("SwapBin", MoveArm(robot, "take_bin"), NavigateTo(robot, "bin_storage"), MoveArm(robot, "put_bin"),
+                        WaitFor("spare"), MoveArm(robot, "take_bin"), NavigateTo(robot, bin), MoveArm(robot, "put_bin"),
+                        MoveArm(robot, "place"), assign(count, 0))
+
+    def place(bin: str, count: str, capacity: int) -> py_trees.behaviour.Behaviour:
+        """箱へ運んで入れる. 満杯なら取り替えてから入れる. 運んでいる間に落としたらやめる. 入れたら、手を離れたことをセンサで確かめる"""
         return sequence(
             "Place",
-            py_trees.composites.Parallel(name="Approach", policy=py_trees.common.ParallelPolicy.SuccessOnAll(),
-                                         children=[NavigateTo(robot, bin), MoveArm(robot, "place")]),
-            selector("IfFull", check(count, 8, operator.lt),
-                     sequence("Replace", NavigateTo(robot, "bin_storage"), NavigateTo(robot, bin), assign(count, 0))),
+            guard("WhileHolding", "holding", lambda blackboard: blackboard.holding, sequence(
+                "Carry", parallel("Approach", NavigateTo(robot, bin), MoveArm(robot, "place")),
+                selector("IfFull", check(count, capacity, operator.lt), swap_bin(bin, count)))),
             Release(robot),
-            Increment(count))
+            Increment(count),
+            WaitFor("holding", False))
 
-    return guard("WhileNoEmergency", "emergency", lambda blackboard: not blackboard.emergency, sequence(
-        "Sort", NavigateTo(robot, "feeder"), WaitFor("block"), retry(Grasp(robot)), DetectColor(robot),
-        selector("SwitchColor",
-                 sequence("Red", check("color", "red"), place("red_bin", "red_count")),
-                 sequence("Green", check("color", "green"), place("green_bin", "green_count")),
-                 sequence("Blue", check("color", "blue"), place("blue_bin", "blue_count")),
-                 place("yellow_bin", "yellow_count"))))
+    def reject() -> py_trees.behaviour.Behaviour:
+        """不良品の箱に捨てる. この箱は満杯にならない"""
+        return sequence(
+            "Reject",
+            guard("WhileHolding", "holding", lambda blackboard: blackboard.holding,
+                  parallel("Approach", NavigateTo(robot, "reject_bin"), MoveArm(robot, "place"))),
+            Release(robot),
+            WaitFor("holding", False))
+
+    def unload_and_recharge() -> py_trees.behaviour.Behaviour:
+        """ブロックを持っていたら不良品の箱に置いてから、充電場所へ行って充電する"""
+        return sequence(
+            "Recharge",
+            selector("IfHolding", check("holding", False), sequence("Unload", NavigateTo(robot, "reject_bin"), Release(robot))),
+            parallel("GoToDock", NavigateTo(robot, "dock"), MoveArm(robot, "stow")),
+            ChargeBattery(robot, 90))
+
+    def sort() -> py_trees.behaviour.Behaviour:
+        """ブロックを1つ受け取り、色を見て箱に入れる"""
+        return sequence(
+            "Sort",
+            # 詰まっていないフィーダーにブロックがあればそこへ（A が先）. なければ A で待つ
+            selector("ChooseFeeder",
+                     sequence("FeederA", Condition("block_a && !jam_a", ["block_a", "jam_a"],
+                                                   lambda blackboard: blackboard.block_a and not blackboard.jam_a),
+                              pick("feeder_a", "feeder_a_button", "block_a", "jam_a")),
+                     sequence("FeederB", Condition("block_b && !jam_b", ["block_b", "jam_b"],
+                                                   lambda blackboard: blackboard.block_b and not blackboard.jam_b),
+                              pick("feeder_b", "feeder_b_button", "block_b", "jam_b")),
+                     pick("feeder_a", "feeder_a_button", "block_a", "jam_a")),
+            identify(),
+            # ボーナス色が変わると、審判がボーナス箱を空にする
+            selector("IfBonusChanged",
+                     Condition("bonus == last_bonus", ["bonus", "last_bonus"],
+                               lambda blackboard: blackboard.bonus == blackboard.last_bonus),
+                     sequence("ResetBonus", Copy("last_bonus", "bonus"), assign("bonus_count", 0))),
+            selector("ChooseBin",
+                     sequence("Bonus", Condition("color == bonus && bonus_count < 4", ["color", "bonus", "bonus_count"],
+                                                 lambda blackboard: blackboard.color == blackboard.bonus and blackboard.bonus_count < 4),
+                              place("bonus_bin", "bonus_count", 4)),
+                     selector("SwitchColor",
+                              sequence("Red", check("color", "red"), place("red_bin", "red_count", 8)),
+                              sequence("Green", check("color", "green"), place("green_bin", "green_count", 8)),
+                              sequence("Blue", check("color", "blue"), place("blue_bin", "blue_count", 8)),
+                              sequence("Yellow", check("color", "yellow"), place("yellow_bin", "yellow_count", 8)),
+                              sequence("Black", check("color", "black"), reject()),
+                              # 認識できなかったもの
+                              reject())))
+
+    return guard("WhileNoEmergency", "emergency", lambda blackboard: not blackboard.emergency, selector(
+        "Sorter",
+        # タイムアウト. start へ戻り、解除されるまで待つ. アームは移動中にしまう
+        sequence("Timeout", check("timeout", True), parallel("GoToStart", NavigateTo(robot, "start"), MoveArm(robot, "stow")),
+                 WaitFor("timeout", False)),
+        # 電池が減ったら、90 まで充電する. 入ったら充電し終わるまで続ける
+        sequence("LowBattery", check("battery", 30, operator.lt), unload_and_recharge()),
+        # タイムアウトになるか電池が減ったら、作業を中断する
+        guard("WhileWorking", ["timeout", "battery"],
+              lambda blackboard: not blackboard.timeout and is_battery_enough(blackboard), sort())))
 
 
 def match(robot: Robot) -> py_trees.behaviour.Behaviour:
@@ -325,7 +442,7 @@ def match(robot: Robot) -> py_trees.behaviour.Behaviour:
 SCENARIOS = {"shooter": shooter, "relay": relay, "collector": collector, "sorter": sorter, "match": match}
 # ツリーが読み書きする状態の初期値
 INITIAL_STATE = {"battery": 100, "target": 0, "color": "", "auto_done": False, "parked": False,
-                 "red_count": 0, "green_count": 0, "blue_count": 0, "yellow_count": 0}
+                 "red_count": 0, "green_count": 0, "blue_count": 0, "yellow_count": 0, "bonus_count": 0, "last_bonus": ""}
 
 
 def run_scenario(rule: str) -> dict[str, float]:

@@ -60,17 +60,13 @@ struct Trees {
     node->setChild(std::move(child));
     return node;
   }
-  Node is_not_battery_low(int threshold) const {
-    auto node = std::make_shared<BrainTree::Inverter>();
-    node->setChild(std::make_shared<IsBatteryLow>(bb, threshold));
-    return node;
-  }
+  Node is_not_battery_low(int threshold) const { return invert(is_battery_low(threshold)); }
 
   Node navigate_to(const std::string& goal) const { return std::make_shared<NavigateTo>(bb, robot, tick, goal); }
   Node line_trace(const std::string& goal) const { return std::make_shared<LineTrace>(bb, robot, tick, goal); }
   Node aim() const { return std::make_shared<Aim>(bb, robot, tick); }
   Node move_arm(const std::string& pose) const { return std::make_shared<MoveArm>(bb, robot, tick, pose); }
-  Node wait_for(const std::string& signal) const { return std::make_shared<WaitFor>(bb, signal); }
+  Node wait_for(const std::string& signal, bool value = true) const { return std::make_shared<WaitFor>(bb, signal, value); }
   Node charge(int target) const { return std::make_shared<Charge>(bb, robot, target); }
   Node grasp() const { return std::make_shared<Grasp>(robot); }
   Node release() const { return std::make_shared<Release>(robot); }
@@ -80,6 +76,14 @@ struct Trees {
   Node is_bool(const std::string& key, bool value) const { return std::make_shared<IsBool>(bb, key, value); }
   Node is_less(const std::string& key, int limit) const { return std::make_shared<IsLess>(bb, key, limit); }
   Node is_string(const std::string& key, const std::string& value) const { return std::make_shared<IsString>(bb, key, value); }
+  Node is_same_string(const std::string& key, const std::string& other) const { return std::make_shared<IsSameString>(bb, key, other); }
+  Node is_battery_low(int threshold) const { return std::make_shared<IsBatteryLow>(bb, threshold); }
+  Node invert(Node child) const {
+    auto node = std::make_shared<BrainTree::Inverter>();
+    node->setChild(std::move(child));
+    return node;
+  }
+  Node copy_string(const std::string& key, const std::string& source) const { return std::make_shared<CopyString>(bb, key, source); }
   Node set_bool(const std::string& key, bool value) const { return std::make_shared<SetBool>(bb, key, value); }
   Node set_int(const std::string& key, int value) const { return std::make_shared<SetInt>(bb, key, value); }
 
@@ -125,29 +129,116 @@ struct Trees {
     }));
   }
 
-  // 箱へ運んで入れる. 満杯なら取り替えてから入れる. 箱へ向かう移動とアームの姿勢合わせは同時に行う
-  Node place(const std::string& bin, const std::string& count) const {
+  // フィーダーへ行ってブロックをつかむ. 詰まっていたら横のボタンを押して直す. つかめたことをセンサで確かめる
+  Node pick(const std::string& feeder, const std::string& button, const std::string& block, const std::string& jam) const {
     return sequence({
-        parallel({ navigate_to(bin), move_arm("place") }),
-        selector({ is_less(count, 8), sequence({ navigate_to("bin_storage"), navigate_to(bin), set_int(count, 0) }) }),
+        parallel({ navigate_to(feeder), move_arm("pick") }),
+        selector({
+            is_bool(jam, false),
+            sequence({ navigate_to(button), move_arm("press"), wait_for(jam, false), parallel({ navigate_to(feeder), move_arm("pick") }) }),
+        }),
+        // 待っている間に詰まったら、やり直す
+        guard(is_bool(jam, false), wait_for(block)),
+        retry(3, grasp()),
+        wait_for("holding"),
+    });
+  }
+
+  // 色を見る. 分からなければ手首を回して見直す（2回まで）
+  Node identify() const {
+    return sequence({
+        detect_color(),
+        selector({
+            invert(is_string("color", "unknown")),
+            sequence({
+                move_arm("rotate"),
+                detect_color(),
+                selector({ invert(is_string("color", "unknown")), sequence({ move_arm("rotate"), detect_color() }) }),
+            }),
+        }),
+    });
+  }
+
+  // 満杯の箱を置き場へ戻し、空き箱を持ってきて置く. 空き箱がなければ補充を待つ
+  Node swap_bin(const std::string& bin, const std::string& count) const {
+    return sequence({
+        move_arm("take_bin"),
+        navigate_to("bin_storage"),
+        move_arm("put_bin"),
+        wait_for("spare"),
+        move_arm("take_bin"),
+        navigate_to(bin),
+        move_arm("put_bin"),
+        move_arm("place"),
+        set_int(count, 0),
+    });
+  }
+
+  // 箱へ運んで入れる. 満杯なら取り替えてから入れる. 運んでいる間に落としたらやめる. 入れたら、手を離れたことをセンサで確かめる
+  Node place(const std::string& bin, const std::string& count, int capacity) const {
+    return sequence({
+        guard(is_bool("holding", true),
+              sequence({ parallel({ navigate_to(bin), move_arm("place") }), selector({ is_less(count, capacity), swap_bin(bin, count) }) })),
         release(),
         std::make_shared<Increment>(bb, count),
+        wait_for("holding", false),
+    });
+  }
+
+  // 不良品の箱に捨てる. この箱は満杯にならない
+  Node reject() const {
+    return sequence({
+        guard(is_bool("holding", true), parallel({ navigate_to("reject_bin"), move_arm("place") })),
+        release(),
+        wait_for("holding", false),
+    });
+  }
+
+  // ブロックを持っていたら不良品の箱に置いてから、充電場所へ行って充電する
+  Node unload_and_recharge() const {
+    return sequence({
+        selector({ is_bool("holding", false), sequence({ navigate_to("reject_bin"), release() }) }),
+        parallel({ navigate_to("dock"), move_arm("stow") }),
+        charge(90),
+    });
+  }
+
+  // ブロックを1つ受け取り、色を見て箱に入れる
+  Node sort() const {
+    return sequence({
+        // 詰まっていないフィーダーにブロックがあればそこへ（A が先）. なければ A で待つ
+        selector({
+            sequence({ is_bool("block_a", true), is_bool("jam_a", false), pick("feeder_a", "feeder_a_button", "block_a", "jam_a") }),
+            sequence({ is_bool("block_b", true), is_bool("jam_b", false), pick("feeder_b", "feeder_b_button", "block_b", "jam_b") }),
+            pick("feeder_a", "feeder_a_button", "block_a", "jam_a"),
+        }),
+        identify(),
+        // ボーナス色が変わると、審判がボーナス箱を空にする
+        selector({ is_same_string("bonus", "last_bonus"), sequence({ copy_string("last_bonus", "bonus"), set_int("bonus_count", 0) }) }),
+        selector({
+            sequence({ is_same_string("color", "bonus"), is_less("bonus_count", 4), place("bonus_bin", "bonus_count", 4) }),
+            selector({
+                sequence({ is_string("color", "red"), place("red_bin", "red_count", 8) }),
+                sequence({ is_string("color", "green"), place("green_bin", "green_count", 8) }),
+                sequence({ is_string("color", "blue"), place("blue_bin", "blue_count", 8) }),
+                sequence({ is_string("color", "yellow"), place("yellow_bin", "yellow_count", 8) }),
+                sequence({ is_string("color", "black"), reject() }),
+                // 認識できなかったもの
+                reject(),
+            }),
+        }),
     });
   }
 
   Node sorter() const {
     return forever(guard(is_bool("emergency", false),
-                 sequence({
-                     navigate_to("feeder"),
-                     wait_for("block"),
-                     retry(3, grasp()),
-                     detect_color(),
-                     selector({
-                         sequence({ is_string("color", "red"), place("red_bin", "red_count") }),
-                         sequence({ is_string("color", "green"), place("green_bin", "green_count") }),
-                         sequence({ is_string("color", "blue"), place("blue_bin", "blue_count") }),
-                         place("yellow_bin", "yellow_count"),
-                     }),
+                 selector({
+                     // タイムアウト. start へ戻り、解除されるまで待つ. アームは移動中にしまう
+                     sequence({ is_bool("timeout", true), parallel({ navigate_to("start"), move_arm("stow") }), wait_for("timeout", false) }),
+                     // 電池が減ったら、90 まで充電する. 入ったら充電し終わるまで続ける
+                     sequence({ is_battery_low(30), unload_and_recharge() }),
+                     // タイムアウトになるか電池が減ったら、作業を中断する
+                     composite<ReactiveSequence>({ is_bool("timeout", false), is_not_battery_low(30), sort() }),
                  })));
   }
 
