@@ -122,7 +122,7 @@ Nodes are counted in kodama's XML with SubTrees expanded.
 
 ![delivery](results/charts/delivery.svg)
 
-Mean tick time is 28.6 ns for kodama and 1.4 μs for BT.CPP (49x).
+p50 is 25 ns for kodama, 44 ns for BrainTree, 349 ns for bt.cc and 1.4 μs for BT.CPP (55x).
 
 #### Ball shooter
 
@@ -141,7 +141,7 @@ Mean tick time is 28.6 ns for kodama and 1.4 μs for BT.CPP (49x).
 
 ![shooter](results/charts/shooter.svg)
 
-p50 is 28 ns for kodama, 34 ns for beehive, 56 ns for BrainTree, 223 ns for bt.cc and 942 ns for BT.CPP. BT.CPP allocates once per tick, kodama never.
+p50 is 28 ns for kodama, 34 ns for beehive, 56 ns for BrainTree, 223 ns for bt.cc and 942 ns for BT.CPP (34x). BT.CPP allocates 1.7 times per tick, kodama never.
 
 #### Line-trace relay
 
@@ -149,7 +149,7 @@ p50 is 28 ns for kodama, 34 ns for beehive, 56 ns for BrainTree, 223 ns for bt.c
 
 ![relay](results/charts/relay.svg)
 
-p50 is 27 ns for kodama, 43 ns for beehive, 47 ns for BrainTree, 418 ns for bt.cc and 1.1 μs for BT.CPP. Mean tick time is 31.7 ns for kodama and 1.2 μs for BT.CPP (38x).
+p50 is 27 ns for kodama, 43 ns for beehive, 47 ns for BrainTree, 418 ns for bt.cc and 1.1 μs for BT.CPP (40x).
 
 #### Ball collector
 
@@ -157,7 +157,7 @@ p50 is 27 ns for kodama, 43 ns for beehive, 47 ns for BrainTree, 418 ns for bt.c
 
 ![collector](results/charts/collector.svg)
 
-p50 is 29 ns for kodama, 44 ns for BrainTree, 509 ns for bt.cc and 1.3 μs for BT.CPP. Mean tick time is 37.1 ns for kodama and 1.4 μs for BT.CPP (38x).
+p50 is 29 ns for kodama, 44 ns for BrainTree, 509 ns for bt.cc and 1.3 μs for BT.CPP (46x).
 
 #### Color sorter
 
@@ -165,7 +165,7 @@ p50 is 29 ns for kodama, 44 ns for BrainTree, 509 ns for bt.cc and 1.3 μs for B
 
 ![sorter](results/charts/sorter.svg)
 
-p50 is 34 ns for kodama, 106 ns for BrainTree, 1.8 μs for bt.cc and 2.6 μs for BT.CPP. p99.9 is 467 ns for kodama and 19 μs for BT.CPP, which allocates 4.5 times per tick (the colour string written to the blackboard, among others). Mean tick time is 60.7 ns for kodama and 2.9 μs for BT.CPP (48x).
+p50 is 34 ns for kodama, 106 ns for BrainTree, 1.8 μs for bt.cc and 2.6 μs for BT.CPP (77x). p99.9 is 467 ns for kodama and 19 μs for BT.CPP, which allocates 4.5 times per tick (the colour string written to the blackboard, among others).
 
 #### Team match
 
@@ -173,7 +173,7 @@ p50 is 34 ns for kodama, 106 ns for BrainTree, 1.8 μs for bt.cc and 2.6 μs for
 
 ![match](results/charts/match.svg)
 
-p50 is 33 ns for kodama, 88 ns for BrainTree, 677 ns for bt.cc and 2.7 μs for BT.CPP; p99.9 is 406 ns for kodama and 13 μs for BT.CPP, which allocates 7.2 times per tick. Mean tick time is 53.9 ns for kodama and 2.7 μs for BT.CPP (50x).
+p50 is 33 ns for kodama, 88 ns for BrainTree, 677 ns for bt.cc and 2.7 μs for BT.CPP (84x); p99.9 is 406 ns for kodama and 13 μs for BT.CPP, which allocates 7.2 times per tick.
 
 ## Differences between libraries
 
