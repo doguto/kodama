@@ -52,7 +52,7 @@ CPU: Intel Xeon 2.30GHz（4 vCPU）
 
 Sequence が最後まで終わるまで（1周）の時間. Noop は kodama では `SyncAction`、BT.CPP では `SyncActionNode` なので、どのライブラリも1周 1 tick.
 
-最適化ありの kodama は、続く Noop を1つの `SyncSequence` にまとめ、strand に積まずに順に tick する（[`docs/optimization_ja.md`](../docs/optimization_ja.md)）. N=1024 の1周は kodama 2.3 μs（葉1つあたり約 2.3 ns）、BrainTree 2.6 μs、beehive 4.7 μs、bt.cc 44 μs、BT.CPP 188 μs.
+最適化ありの kodama は、続く Noop を1つの `SyncSequence` にまとめ、strand に積まずに順に tick する（[`docs/optimization_ja.md`](../docs/optimization_ja.md)）. N=1024 の1周は kodama 1.5 μs（葉1つあたり約 1.5 ns）、BrainTree 2.0 μs、beehive 3.5 μs、bt.cc 35 μs、BT.CPP 126 μs.
 
 ![wide sequence](results/charts/wide_sequence.svg)
 
@@ -67,8 +67,8 @@ Sequence が最後まで終わるまで（1周）の時間. Noop は kodama で�
 
 1 tick の時間. 最適化ではなく実行方式（ストランド）の効果を見るため、kodama は最適化を切って計測（最適化ありでは単一子の Sequence が畳まれ、`Sequence<N>` は葉1個になる）. BT.CPP は XML の入れ子を 256 段までしか読めないため、深さは 200 まで.
 
-- `Sequence<N>`: kodama は実行中経路の先端から再開するため、深さによらず約 5 ns で一定. 他のライブラリは毎 tick 根から Running の子をたどり直すため深さに比例（深さ 200 で BrainTree 943 ns、BT.CPP 23.9 μs）
-- `Check<N>`: 毎 tick 全段の条件を評価するため kodama も深さに比例（1段あたり約 4.5 ns、深さ 200 で 890 ns）. 深さ 200 で BrainTree 3.7 μs、bt.cc 9.6 μs、BT.CPP 75 μs
+- `Sequence<N>`: kodama は実行中経路の先端から再開するため、深さによらず約 5 ns で一定. 他のライブラリは毎 tick 根から Running の子をたどり直すため深さに比例（深さ 200 で BrainTree 672 ns、BT.CPP 15.7 μs）
+- `Check<N>`: 毎 tick 全段の条件を評価するため kodama も深さに比例（1段あたり約 3.4 ns、深さ 200 で 690 ns）. 深さ 200 で BrainTree 2.9 μs、bt.cc 7.6 μs、BT.CPP 50 μs
 
 ![depth sequence](results/charts/depth_sequence.svg)
 ![depth check](results/charts/depth_check.svg)
@@ -83,7 +83,7 @@ Sequence が最後まで終わるまで（1周）の時間. Noop は kodama で�
 
 1 tick の時間（どのライブラリも 1 tick で Sequence が終わる）. ビルド時の最適化の効果を見るため、kodama は最適化あり・なしの両方を計測. 最適化ありでは隣り合う Script を1つにまとめる（[`docs/optimization_ja.md`](../docs/optimization_ja.md)）. BT.CPP は `Script` ノード. bt.cc・BrainTree・beehive・py_trees にはスクリプトがないため、同じ処理を C++・Python の葉（`Increment`）で記述（スクリプトの解釈がない分、これらに有利）.
 
-N=256 で kodama は最適化あり 575 ns、なし 1.9 μs（3.3倍）. C++ の葉の beehive（1.1 μs）より速い. BT.CPP は Script 1個につき1回メモリを確保し 120 μs.
+N=256 で kodama は最適化あり 504 ns、なし 1.5 μs（3.0倍）. C++ の葉の beehive（761 ns）より速い. BT.CPP は Script 1個につき1回メモリを確保し 86 μs.
 
 ![script sequence](results/charts/script_sequence.svg)
 
@@ -97,7 +97,7 @@ N=256 で kodama は最適化あり 575 ns、なし 1.9 μs（3.3倍）. C++ の
 
 1 tick の時間. kodama は最適化あり・なしの両方を計測. kodama は SubTree を構築時に展開し、キーもスロットに解決する（最適化の有無によらない）. BT.CPP は SubTree ごとにノードとブラックボードを持ち、引数はリマップで親のブラックボードにつなぐ. bt.cc（`Subtree`）・beehive（`tree()`）のツリーは引数を取らないため、`x` はコードで直接渡す. BrainTree・py_trees には SubTree の仕組みがないため対象外.
 
-kodama は最適化の有無によらず、深さによらず約 6 ns で一定. 他のライブラリは深さに比例し、深さ 200 で beehive 254 ns、bt.cc 1.9 μs、BT.CPP 31.4 μs（1段あたり約 155 ns. リマップされたキーの読み込みで親のブラックボードをたどるため）.
+kodama は最適化の有無によらず、深さによらず約 5 ns で一定. 他のライブラリは深さに比例し、深さ 200 で beehive 196 ns、bt.cc 1.6 μs、BT.CPP 21.1 μs（1段あたり約 105 ns. リマップされたキーの読み込みで親のブラックボードをたどるため）.
 
 ![subtree nest](results/charts/subtree_nest.svg)
 
@@ -144,7 +144,7 @@ kodama は最適化の有無によらず、深さによらず約 6 ns で一定.
 
 ![delivery](results/charts/delivery.svg)
 
-20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 平均 tick 時間は kodama 47.9 ns、BT.CPP 2.0 μs（43倍）.
+20万 tick 中の配達数は BT.CPP・bt.cc・BrainTree・py_trees で 1191 個、kodama で 1363 個. kodama は 1 tick に Action を1つしか進めないため、Action の切り替え毎に他より 1 tick 遅れ、充電サイクルと荷物の到着時刻の関係が変わる. 平均 tick 時間は kodama 28.6 ns、BT.CPP 1.4 μs（49倍）.
 
 #### 玉入れシューター
 
@@ -168,7 +168,7 @@ kodama は最適化の有無によらず、深さによらず約 6 ns で一定.
 
 ![shooter](results/charts/shooter.svg)
 
-p50 は kodama 44 ns、beehive 52 ns、BrainTree 86 ns、bt.cc 290 ns、BT.CPP 1.4 μs. 得点はすべて 5049. BT.CPP は 1 tick に1回メモリを確保し、kodama は確保しない.
+p50 は kodama 28 ns、beehive 34 ns、BrainTree 56 ns、bt.cc 223 ns、BT.CPP 942 ns. 得点はすべて 5049. BT.CPP は 1 tick に1回メモリを確保し、kodama は確保しない.
 
 #### ライントレース配送
 
@@ -182,7 +182,7 @@ p50 は kodama 44 ns、beehive 52 ns、BrainTree 86 ns、bt.cc 290 ns、BT.CPP 1
 
 ![relay](results/charts/relay.svg)
 
-p50 は kodama 45 ns、beehive 64 ns、BrainTree 72 ns、bt.cc 531 ns、BT.CPP 1.6 μs. 得点は kodama 1036、BT.CPP・bt.cc・py_trees 1105、BrainTree・beehive 1171. halt がないと、試合時間が切れたあともロボットが走り続け、次の試合で早く着くため. 平均 tick 時間は kodama 51.5 ns、BT.CPP 1.6 μs（32倍）.
+p50 は kodama 27 ns、beehive 43 ns、BrainTree 47 ns、bt.cc 418 ns、BT.CPP 1.1 μs. 得点は kodama 1036、BT.CPP・bt.cc・py_trees 1105、BrainTree・beehive 1171. halt がないと、試合時間が切れたあともロボットが走り続け、次の試合で早く着くため. 平均 tick 時間は kodama 31.7 ns、BT.CPP 1.2 μs（38倍）.
 
 #### 玉拾い
 
@@ -195,7 +195,7 @@ p50 は kodama 45 ns、beehive 64 ns、BrainTree 72 ns、bt.cc 531 ns、BT.CPP 1
 
 ![collector](results/charts/collector.svg)
 
-p50 は kodama 46 ns、BrainTree 66 ns、bt.cc 678 ns、BT.CPP 2.0 μs. 得点は 1687〜1711. 平均 tick 時間は kodama 55.5 ns、BT.CPP 2.0 μs（36倍）.
+p50 は kodama 29 ns、BrainTree 44 ns、bt.cc 509 ns、BT.CPP 1.3 μs. 得点は 1687〜1711. 平均 tick 時間は kodama 37.1 ns、BT.CPP 1.4 μs（38倍）.
 
 #### 色分け
 
@@ -220,7 +220,7 @@ p50 は kodama 46 ns、BrainTree 66 ns、bt.cc 678 ns、BT.CPP 2.0 μs. 得点�
 
 ![sorter](results/charts/sorter.svg)
 
-p50 は kodama 45 ns、BrainTree 125 ns、bt.cc 2.0 μs、BT.CPP 2.3 μs. p99.9 は kodama 548 ns、BT.CPP 21 μs で、BT.CPP は 1 tick に 4.5 回メモリを確保する（ブラックボードに書く色の文字列など）. 得点は kodama 2640、BT.CPP・py_trees 2688、bt.cc 2715、BrainTree 2740. 非常停止・タイムアウト・電池・落下・詰まりをなくすと BT.CPP・bt.cc・BrainTree は同点（5004）で、差は中断のされ方（halt の有無、`Retry` の時機）による. 平均 tick 時間は kodama 71.5 ns、BT.CPP 2.4 μs（34倍）.
+p50 は kodama 34 ns、BrainTree 106 ns、bt.cc 1.8 μs、BT.CPP 2.6 μs. p99.9 は kodama 467 ns、BT.CPP 19 μs で、BT.CPP は 1 tick に 4.5 回メモリを確保する（ブラックボードに書く色の文字列など）. 得点は kodama 2640、BT.CPP・py_trees 2688、bt.cc 2715、BrainTree 2740. 非常停止・タイムアウト・電池・落下・詰まりをなくすと BT.CPP・bt.cc・BrainTree は同点（5004）で、差は中断のされ方（halt の有無、`Retry` の時機）による. 平均 tick 時間は kodama 60.7 ns、BT.CPP 2.9 μs（48倍）.
 
 #### 総合チーム戦
 
@@ -234,7 +234,7 @@ p50 は kodama 45 ns、BrainTree 125 ns、bt.cc 2.0 μs、BT.CPP 2.3 μs. p99.9 
 
 ![match](results/charts/match.svg)
 
-p50 は kodama 52 ns、BrainTree 125 ns、bt.cc 888 ns、BT.CPP 4.1 μs. p99.9 は kodama 661 ns、BT.CPP 32 μs で、BT.CPP は 1 tick に 7.2 回メモリを確保する. 得点は 2127〜2217. 平均 tick 時間は kodama 79.8 ns、BT.CPP 3.9 μs（49倍）.
+p50 は kodama 33 ns、BrainTree 88 ns、bt.cc 677 ns、BT.CPP 2.7 μs. p99.9 は kodama 406 ns、BT.CPP 13 μs で、BT.CPP は 1 tick に 7.2 回メモリを確保する. 得点は 2127〜2217. 平均 tick 時間は kodama 53.9 ns、BT.CPP 2.7 μs（50倍）.
 
 ## ライブラリ毎の違い
 

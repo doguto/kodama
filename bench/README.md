@@ -52,7 +52,7 @@ One tick of a tree with a single leaf (`Noop`): the minimum cost of a tick.
 
 Time until the Sequence finishes (one full pass). Noop is a `SyncAction` in kodama and a `SyncActionNode` in BT.CPP, so a pass takes one tick in every library.
 
-With optimization on, kodama groups the run of Noops into one `SyncSequence` that ticks them in turn without pushing each onto the strand ([`docs/optimization.md`](../docs/optimization.md)). At N=1024, a pass takes 2.3 μs in kodama (about 2.3 ns per leaf), 2.6 μs in BrainTree, 4.7 μs in beehive, 44 μs in bt.cc and 188 μs in BT.CPP.
+With optimization on, kodama groups the run of Noops into one `SyncSequence` that ticks them in turn without pushing each onto the strand ([`docs/optimization.md`](../docs/optimization.md)). At N=1024, a pass takes 1.5 μs in kodama (about 1.5 ns per leaf), 2.0 μs in BrainTree, 3.5 μs in beehive, 35 μs in bt.cc and 126 μs in BT.CPP.
 
 ![wide sequence](results/charts/wide_sequence.svg)
 
@@ -67,8 +67,8 @@ With optimization on, kodama groups the run of Noops into one `SyncSequence` tha
 
 Time per tick. To measure the execution model (strands) rather than the optimizer, kodama runs with optimization off (with it on, single-child Sequences are folded and `Sequence<N>` becomes a single leaf). BT.CPP reads at most 256 levels of XML nesting, so depth goes up to 200.
 
-- `Sequence<N>`: kodama resumes from the tip of the running path, so it stays at about 5 ns regardless of depth. The other libraries walk down from the root to the Running child every tick, so the cost grows with depth (at depth 200: BrainTree 943 ns, BT.CPP 23.9 μs)
-- `Check<N>`: every level's condition is evaluated every tick, so kodama also grows with depth (about 4.5 ns per level, 890 ns at depth 200). At depth 200: BrainTree 3.7 μs, bt.cc 9.6 μs, BT.CPP 75 μs
+- `Sequence<N>`: kodama resumes from the tip of the running path, so it stays at about 5 ns regardless of depth. The other libraries walk down from the root to the Running child every tick, so the cost grows with depth (at depth 200: BrainTree 672 ns, BT.CPP 15.7 μs)
+- `Check<N>`: every level's condition is evaluated every tick, so kodama also grows with depth (about 3.4 ns per level, 690 ns at depth 200). At depth 200: BrainTree 2.9 μs, bt.cc 7.6 μs, BT.CPP 50 μs
 
 ![depth sequence](results/charts/depth_sequence.svg)
 ![depth check](results/charts/depth_check.svg)
@@ -83,7 +83,7 @@ Time per tick. To measure the execution model (strands) rather than the optimize
 
 Time per tick (the Sequence finishes in one tick in every library). To show the effect of build-time optimization, kodama is measured with optimization on and off. With it on, adjacent Scripts are merged into one ([`docs/optimization.md`](../docs/optimization.md)). BT.CPP uses its `Script` node. bt.cc, BrainTree, beehive and py_trees have no scripting, so the same work is a C++ / Python leaf (`Increment`), which favors them since nothing is interpreted.
 
-At N=256, kodama takes 575 ns with optimization and 1.9 μs without (3.3x). It is faster than beehive's C++ leaves (1.1 μs). BT.CPP allocates once per Script and takes 120 μs.
+At N=256, kodama takes 504 ns with optimization and 1.5 μs without (3.0x). It is faster than beehive's C++ leaves (761 ns). BT.CPP allocates once per Script and takes 86 μs.
 
 ![script sequence](results/charts/script_sequence.svg)
 
@@ -97,7 +97,7 @@ At N=256, kodama takes 575 ns with optimization and 1.9 μs without (3.3x). It i
 
 Time per tick. kodama is measured with optimization on and off. kodama expands SubTrees at build time and resolves keys to slots (regardless of optimization). BT.CPP keeps a node and a blackboard per SubTree and connects arguments to the parent blackboard by remapping. Trees in bt.cc (`Subtree`) and beehive (`tree()`) take no arguments, so `x` is passed directly in code. BrainTree and py_trees have no SubTree mechanism and are excluded.
 
-kodama stays at about 6 ns regardless of depth, with or without optimization. The other libraries grow with depth: at depth 200, beehive 254 ns, bt.cc 1.9 μs and BT.CPP 31.4 μs (about 155 ns per level, as reading a remapped key walks up the parent blackboards).
+kodama stays at about 5 ns regardless of depth, with or without optimization. The other libraries grow with depth: at depth 200, beehive 196 ns, bt.cc 1.6 μs and BT.CPP 21.1 μs (about 105 ns per level, as reading a remapped key walks up the parent blackboards).
 
 ![subtree nest](results/charts/subtree_nest.svg)
 
@@ -144,7 +144,7 @@ Picks up items from a conveyor and carries them to a shelf, interrupting the wor
 
 ![delivery](results/charts/delivery.svg)
 
-Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and kodama 1363. kodama advances only one Action per tick, so each switch between Actions lags the others by one tick, which shifts the charging cycle relative to item arrival. Mean tick time is 47.9 ns for kodama and 2.0 μs for BT.CPP (43x).
+Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and kodama 1363. kodama advances only one Action per tick, so each switch between Actions lags the others by one tick, which shifts the charging cycle relative to item arrival. Mean tick time is 28.6 ns for kodama and 1.4 μs for BT.CPP (49x).
 
 #### Ball shooter
 
@@ -168,7 +168,7 @@ A fixed launcher shoots loaded balls at the lit target. Everything stops during 
 
 ![shooter](results/charts/shooter.svg)
 
-p50 is 44 ns for kodama, 52 ns for beehive, 86 ns for BrainTree, 290 ns for bt.cc and 1.4 μs for BT.CPP. Every library scores 5049. BT.CPP allocates once per tick, kodama never.
+p50 is 28 ns for kodama, 34 ns for beehive, 56 ns for BrainTree, 223 ns for bt.cc and 942 ns for BT.CPP. Every library scores 5049. BT.CPP allocates once per tick, kodama never.
 
 #### Line-trace relay
 
@@ -182,7 +182,7 @@ Goes back to the start, grasps the baton, line-traces through 3 checkpoints, wai
 
 ![relay](results/charts/relay.svg)
 
-p50 is 45 ns for kodama, 64 ns for beehive, 72 ns for BrainTree, 531 ns for bt.cc and 1.6 μs for BT.CPP. kodama scores 1036, BT.CPP, bt.cc and py_trees 1105, and BrainTree and beehive 1171: without halt, their robot keeps driving after time is up and arrives earlier in the next match. Mean tick time is 51.5 ns for kodama and 1.6 μs for BT.CPP (32x).
+p50 is 27 ns for kodama, 43 ns for beehive, 47 ns for BrainTree, 418 ns for bt.cc and 1.1 μs for BT.CPP. kodama scores 1036, BT.CPP, bt.cc and py_trees 1105, and BrainTree and beehive 1171: without halt, their robot keeps driving after time is up and arrives earlier in the next match. Mean tick time is 31.7 ns for kodama and 1.2 μs for BT.CPP (38x).
 
 #### Ball collector
 
@@ -195,7 +195,7 @@ Visits zones A–D in order. If a ball is there, it grasps it and carries it to 
 
 ![collector](results/charts/collector.svg)
 
-p50 is 46 ns for kodama, 66 ns for BrainTree, 678 ns for bt.cc and 2.0 μs for BT.CPP. Scores are 1687–1711. Mean tick time is 55.5 ns for kodama and 2.0 μs for BT.CPP (36x).
+p50 is 29 ns for kodama, 44 ns for BrainTree, 509 ns for bt.cc and 1.3 μs for BT.CPP. Scores are 1687–1711. Mean tick time is 37.1 ns for kodama and 1.4 μs for BT.CPP (38x).
 
 #### Color sorter
 
@@ -220,7 +220,7 @@ The simulated field:
 
 ![sorter](results/charts/sorter.svg)
 
-p50 is 45 ns for kodama, 125 ns for BrainTree, 2.0 μs for bt.cc and 2.3 μs for BT.CPP. p99.9 is 548 ns for kodama and 21 μs for BT.CPP, which allocates 4.5 times per tick (the colour string written to the blackboard, among others). Scores are 2640 for kodama, 2688 for BT.CPP and py_trees, 2715 for bt.cc and 2740 for BrainTree. Without emergency stops, timeouts, battery drain, drops and jams, BT.CPP, bt.cc and BrainTree all score 5004; the differences come from how interruptions are handled (halt or not, when `Retry` retries). Mean tick time is 71.5 ns for kodama and 2.4 μs for BT.CPP (34x).
+p50 is 34 ns for kodama, 106 ns for BrainTree, 1.8 μs for bt.cc and 2.6 μs for BT.CPP. p99.9 is 467 ns for kodama and 19 μs for BT.CPP, which allocates 4.5 times per tick (the colour string written to the blackboard, among others). Scores are 2640 for kodama, 2688 for BT.CPP and py_trees, 2715 for bt.cc and 2740 for BrainTree. Without emergency stops, timeouts, battery drain, drops and jams, BT.CPP, bt.cc and BrainTree all score 5004; the differences come from how interruptions are handled (halt or not, when `Retry` retries). Mean tick time is 60.7 ns for kodama and 2.9 μs for BT.CPP (48x).
 
 #### Team match
 
@@ -234,7 +234,7 @@ A match is 18,000 ticks. The referee publishes the phase (`setup`, `auto` for 15
 
 ![match](results/charts/match.svg)
 
-p50 is 52 ns for kodama, 125 ns for BrainTree, 888 ns for bt.cc and 4.1 μs for BT.CPP; p99.9 is 661 ns for kodama and 32 μs for BT.CPP, which allocates 7.2 times per tick. Scores are 2127–2217. Mean tick time is 79.8 ns for kodama and 3.9 μs for BT.CPP (49x).
+p50 is 33 ns for kodama, 88 ns for BrainTree, 677 ns for bt.cc and 2.7 μs for BT.CPP; p99.9 is 406 ns for kodama and 13 μs for BT.CPP, which allocates 7.2 times per tick. Scores are 2127–2217. Mean tick time is 53.9 ns for kodama and 2.7 μs for BT.CPP (50x).
 
 ## Differences between libraries
 
