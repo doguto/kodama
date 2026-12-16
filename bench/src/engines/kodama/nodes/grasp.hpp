@@ -8,14 +8,14 @@ using namespace kodama;
 namespace kodama_engine {
 
 // Retry を通るように、1回おきに失敗する
-struct Grasp : Action {
+struct Grasp : SyncAction {
   Out<int64_t> holding{this, "holding"};
   int64_t attempts = 0;
 
-  Status on_tick() override {
-    if (++attempts % 2 == 1) return Status::Failure;
+  NodeResult tick() override {
+    if (++attempts % 2 == 1) return done(Status::Failure);
     holding.set(1);
-    return Status::Success;
+    return done(Status::Success);
   }
 };
 

@@ -11,7 +11,7 @@
 
 namespace kodama_engine {
 
-// trees/kodama/<file>.xml から id のツリーを作る. optimize が false なら最適化を切る
+// trees/kodama/<file>.xml から id のツリーを作る. optimize が false なら最適化を切る.
 class Tree {
  public:
   Tree(const std::string& file, const std::string& id, bool optimize = true);

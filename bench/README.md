@@ -13,15 +13,15 @@ Each library runs trees with the same behavior in the same binary, and the time 
 | [bt.cc](https://github.com/hit9/bt.cc) | v0.4.5 (`2355947`) | code ([`src/engines/bt_cc/`](src/engines/bt_cc/)) |
 | [BrainTree](https://github.com/arvidsson/BrainTree) | `ff3bc1f` | code ([`src/engines/brain_tree/`](src/engines/brain_tree/)) |
 | [beehive](https://github.com/cbush/beehive) | `b85c156` | code ([`src/engines/beehive/`](src/engines/beehive/)) |
-| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0 (Python 3.13) | code ([`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)) |
+| [py_trees](https://github.com/splintered-reality/py_trees) | 2.6.0 (Python 3.12) | code ([`python/py_trees_benchmark.py`](python/py_trees_benchmark.py)) |
 
 ## Environment
 
-OS: Ubuntu 24.04.5 LTS (cloud VM)
-CPU: Intel Xeon 2.30GHz (4 vCPUs)
-Compiler: GCC 13.3 (Release)
+OS: Ubuntu 24.04.5 LTS (WSL2 on Windows 11)
+CPU: Intel Core i7-13700H (the WSL VM pinned to P-cores)
+Compiler: GCC 15.2 (Release)
 
-Median of 10 runs pinned to one vCPU (a separate 10 runs for `subtree`). The interquartile range per case is about 10% of the median (4–9% for the delivery robot's p50, 27% for bt.cc only).
+Median of 10 runs pinned to one core. The interquartile range per case is about 7% of the median (excluding p99, p99.9 and max). p99 and above swing widely with interrupts.
 
 ## Cases
 
@@ -50,9 +50,9 @@ One tick of a tree with a single leaf (`Noop`): the minimum cost of a tick.
 | --- | --- |
 | `Sequence<N>` | N Noops under a Sequence (depth 1) |
 
-Time until the Sequence finishes (one full pass). kodama advances only one Action per tick, so a pass takes N ticks; the other libraries take 1 tick.
+Time until the Sequence finishes (one full pass). Noop is a `SyncAction` in kodama and a `SyncActionNode` in BT.CPP, so a pass takes one tick in every library.
 
-At N=1024, a pass takes 7.0 μs in kodama (about 6.8 ns per tick). BrainTree (2.2 μs) and beehive (3.8 μs), which run all N in one tick, are faster. BT.CPP takes 155 μs.
+With optimization on, kodama groups the run of Noops into one `SyncSequence` that ticks them in turn without pushing each onto the strand ([`docs/optimization.md`](../docs/optimization.md)). At N=1024, a pass takes 1.5 μs in kodama (about 1.5 ns per leaf), 2.0 μs in BrainTree, 3.5 μs in beehive, 35 μs in bt.cc and 126 μs in BT.CPP.
 
 ![wide sequence](results/charts/wide_sequence.svg)
 
@@ -67,8 +67,8 @@ At N=1024, a pass takes 7.0 μs in kodama (about 6.8 ns per tick). BrainTree (2.
 
 Time per tick. To measure the execution model (strands) rather than the optimizer, kodama runs with optimization off (with it on, single-child Sequences are folded and `Sequence<N>` becomes a single leaf). BT.CPP reads at most 256 levels of XML nesting, so depth goes up to 200.
 
-- `Sequence<N>`: kodama resumes from the tip of the running path, so it stays at 4–5 ns regardless of depth. The other libraries walk down from the root to the Running child every tick, so the cost grows with depth (at depth 200: BrainTree 762 ns, BT.CPP 19.9 μs)
-- `Check<N>`: every level's condition is evaluated every tick, so kodama also grows with depth (about 4.3 ns per level, 859 ns at depth 200). At depth 200: BrainTree 3.1 μs, bt.cc 8.1 μs, BT.CPP 63 μs
+- `Sequence<N>`: kodama resumes from the tip of the running path, so it stays at about 5 ns regardless of depth. The other libraries walk down from the root to the Running child every tick, so the cost grows with depth (at depth 200: BrainTree 672 ns, BT.CPP 15.7 μs)
+- `Check<N>`: every level's condition is evaluated every tick, so kodama also grows with depth (about 3.4 ns per level, 690 ns at depth 200). At depth 200: BrainTree 2.9 μs, bt.cc 7.6 μs, BT.CPP 50 μs
 
 ![depth sequence](results/charts/depth_sequence.svg)
 ![depth check](results/charts/depth_check.svg)
@@ -83,7 +83,7 @@ Time per tick. To measure the execution model (strands) rather than the optimize
 
 Time per tick (the Sequence finishes in one tick in every library). To show the effect of build-time optimization, kodama is measured with optimization on and off. With it on, adjacent Scripts are merged into one ([`docs/optimization.md`](../docs/optimization.md)). BT.CPP uses its `Script` node. bt.cc, BrainTree, beehive and py_trees have no scripting, so the same work is a C++ / Python leaf (`Increment`), which favors them since nothing is interpreted.
 
-At N=256, kodama takes 695 ns with optimization and 1.9 μs without (2.7x). It is faster than beehive's C++ leaves (886 ns). BT.CPP allocates once per Script and takes 101 μs.
+At N=256, kodama takes 504 ns with optimization and 1.5 μs without (3.0x). It is faster than beehive's C++ leaves (761 ns). BT.CPP allocates once per Script and takes 86 μs.
 
 ![script sequence](results/charts/script_sequence.svg)
 
@@ -97,82 +97,89 @@ At N=256, kodama takes 695 ns with optimization and 1.9 μs without (2.7x). It i
 
 Time per tick. kodama is measured with optimization on and off. kodama expands SubTrees at build time and resolves keys to slots (regardless of optimization). BT.CPP keeps a node and a blackboard per SubTree and connects arguments to the parent blackboard by remapping. Trees in bt.cc (`Subtree`) and beehive (`tree()`) take no arguments, so `x` is passed directly in code. BrainTree and py_trees have no SubTree mechanism and are excluded.
 
-kodama stays at 7–8 ns regardless of depth, with or without optimization. The other libraries grow with depth: at depth 200, beehive 564 ns, bt.cc 3.8 μs and BT.CPP 46.9 μs (about 230 ns per level, as reading a remapped key walks up the parent blackboards).
+kodama stays at about 5 ns regardless of depth, with or without optimization. The other libraries grow with depth: at depth 200, beehive 196 ns, bt.cc 1.6 μs and BT.CPP 21.1 μs (about 105 ns per level, as reading a remapped key walks up the parent blackboards).
 
 ![subtree nest](results/charts/subtree_nest.svg)
 
 ### Scenarios
 
+Six robot trees are run for 200,000 ticks to measure the distribution of tick times (mean, p50, p99, p99.9, max).
+
+| Scenario | Tree | Nodes | Description |
+| --- | --- | ---: | --- |
+| [Delivery robot](#delivery-robot) | `scenarios/delivery.xml` | 15 | Picks up items from a conveyor and carries them to a shelf. Charges when the battery runs low |
+| [Ball shooter](#ball-shooter) | `scenarios/shooter.xml` | 6 | Waits for a ball to be loaded, aims at the lit target and shoots |
+| [Line-trace relay](#line-trace-relay) | `scenarios/relay.xml` | 17 | Grasps a baton at the start and line-traces through 3 signalled checkpoints to the goal |
+| [Ball collector](#ball-collector) | `scenarios/collector.xml` | 42 | Visits 4 zones and carries any ball to the goal. Charges when the battery runs low |
+| [Color sorter](#color-sorter) | `scenarios/sorter.xml` | 203 | Takes blocks from two feeders and sorts them into bins by colour |
+| [Team match](#team-match) | `scenarios/match.xml` | 72 | Follows the referee's phases: an autonomous route, collecting and shooting, parking |
+
+Nodes are counted in kodama's XML with SubTrees expanded.
+
 #### Delivery robot
 
-`scenarios/delivery.xml`
-
-Same structure as [`example/trees/delivery.xml`](../example/trees/delivery.xml). Picks up items from a conveyor and carries them to a shelf, interrupting the work to charge when the battery runs low. Uses SubTree (argument remapping), `Timeout`, `Retry`, `Script` and output ports; the only condition checked every tick is the battery. kodama's `While` is written as `ReactiveSequence` + `Inverter` in BT.CPP, and `If` as `_skipIf`.
-
-- `MoveTo` finishes in `ticks` ticks (40 ticks to the conveyor and shelf, 30 ticks to the charger)
-- Sensors update every 10 ticks. The battery drops by 1 (rises by 3 while charging). An item arrives on the conveyor every 120 ticks and disappears when grasped
-- `Grasp` fails every other attempt and is retried by `Retry`
-- Below 30 battery, the work is interrupted and the robot charges to 90. If interrupted while holding an item, it delivers it without picking up again
+`scenarios/delivery.xml`. Uses SubTree (argument remapping), `Timeout`, `Retry`, `Script` and output ports. The only condition checked every tick is the battery.
 
 ![delivery](results/charts/delivery.svg)
 
-Over 200,000 ticks, BT.CPP, bt.cc, BrainTree and py_trees deliver 1191 items and kodama 1363. kodama advances only one Action per tick, so each switch between Actions lags the others by one tick, which shifts the charging cycle relative to item arrival. Time per delivery (mean tick time × 200,000 ÷ deliveries) is 237 μs for BT.CPP and 5.9 μs for kodama, 41x, close to the per-tick comparison (35x on the mean).
+Mean tick time is 28.6 ns for kodama and 1.4 μs for BT.CPP (49x).
 
-#### Reactive tree with 30 conditions
+#### Ball shooter
 
-`scenarios/robot.xml`
+`scenarios/shooter.xml`. Checks the emergency stop every tick.
 
-A stress test with many condition nodes evaluated every tick. BT.CPP uses 66 nodes (30 reactive conditions, a 30-step task, waiting); kodama uses 38 nodes with the same behavior written with `While` and conditions inside expressions. Percentiles of tick time over 200,000 ticks. Most of the cost per tick is evaluating 20 conditions.
+```xml
+<While if="!emergency">
+  <Sequence>
+    <WaitFor signal="{loaded}"/>
+    <DetectTarget target="{target}"/>
+    <Aim target="{target}"/>
+    <Shoot/>
+  </Sequence>
+</While>
+```
 
-- Each step of the task finishes in 10 ticks; after 30 steps it starts over
-- Sensor values (`c*`) change every 10 ticks
-- Every 1000 ticks an emergency stop (`e*`) is raised for 50 ticks, interrupting the task. After release, the task starts over
+![shooter](results/charts/shooter.svg)
 
-![robot](results/charts/robot.svg)
+p50 is 28 ns for kodama, 34 ns for beehive, 56 ns for BrainTree, 223 ns for bt.cc and 942 ns for BT.CPP. BT.CPP allocates once per tick, kodama never.
+
+#### Line-trace relay
+
+`scenarios/relay.xml`. Checks the match time every tick.
+
+![relay](results/charts/relay.svg)
+
+p50 is 27 ns for kodama, 43 ns for beehive, 47 ns for BrainTree, 418 ns for bt.cc and 1.1 μs for BT.CPP. Mean tick time is 31.7 ns for kodama and 1.2 μs for BT.CPP (38x).
+
+#### Ball collector
+
+`scenarios/collector.xml`. Checks the battery every tick.
+
+![collector](results/charts/collector.svg)
+
+p50 is 29 ns for kodama, 44 ns for BrainTree, 509 ns for bt.cc and 1.3 μs for BT.CPP. Mean tick time is 37.1 ns for kodama and 1.4 μs for BT.CPP (38x).
+
+#### Color sorter
+
+`scenarios/sorter.xml`. Uses 18 SubTrees, `Switch5`, `ParallelAll`, `Fallback` + `If` and nested `While`s.
+
+![sorter](results/charts/sorter.svg)
+
+p50 is 34 ns for kodama, 106 ns for BrainTree, 1.8 μs for bt.cc and 2.6 μs for BT.CPP. p99.9 is 467 ns for kodama and 19 μs for BT.CPP, which allocates 4.5 times per tick (the colour string written to the blackboard, among others). Mean tick time is 60.7 ns for kodama and 2.9 μs for BT.CPP (48x).
+
+#### Team match
+
+`scenarios/match.xml`. Chooses the referee's phase with `Switch3` and checks the emergency stop every tick. kodama's `While` repeats its child within the same tick, so the outer `While` has `loop_count="1"`.
+
+![match](results/charts/match.svg)
+
+p50 is 33 ns for kodama, 88 ns for BrainTree, 677 ns for bt.cc and 2.7 μs for BT.CPP; p99.9 is 406 ns for kodama and 13 μs for BT.CPP, which allocates 7.2 times per tick. Mean tick time is 53.9 ns for kodama and 2.7 μs for BT.CPP (50x).
 
 ## Differences between libraries
 
 - bt.cc's `Sequence` and `Selector` re-evaluate from the first child every tick (BT.CPP's Reactive variants). BT.CPP's `Sequence` and `Fallback` correspond to `StatefulSequence` and `StatefulSelector`
 - BrainTree has no reactive composites, `Timeout` or `Retry`, so they are written here like the leaves (`src/engines/brain_tree/nodes/`)
 - bt.cc, BrainTree and beehive have no halt, so interrupted nodes keep their intermediate state. Our leaves and the stateful library nodes (wrapped in `RestartAfterInterruption`) start over when they were not ticked on the previous tick
-- beehive keeps the resume position only for the outermost composite, so nested Sequences cannot resume midway. The delivery robot cannot be written and is excluded. Conditions checked every tick are split into a separate tree, as beehive's README suggests, and run before the task tree every tick (`Check<N>` keeps no resume position and is evaluated from the root every tick). Composites are `std::function`s and allocate once per composite per tick
+- beehive keeps the resume position only for the outermost composite, so nested Sequences cannot resume midway. Of the scenarios, only the ball shooter and line-trace relay, where every leaf that can be Running is a direct child of the outermost Sequence, can be written. Conditions checked every tick are split into a separate tree, as beehive's README suggests, and run before the task tree every tick (`Check<N>` keeps no resume position and is evaluated from the root every tick). Composites are `std::function`s and allocate once per composite per tick
 - py_trees is Python. Measured the same way as the C++ side
 
-## Tree definitions
-
-Trees with the same id in `trees/kodama/` and `trees/btcpp/` behave the same. Since kodama calls conditions inside `If`/`While` expressions, trees with conditions (`Check<N>` in `depth`, `robot`) differ in structure. BT.CPP's XML has no variable declarations, so initial values are read from kodama's `<Variable>` and set on BT.CPP's blackboard. The other libraries build trees with the same behavior in code.
-
-In the CSV, `group` is the file name, `label` is the tree id without its size, and `n` is the size (0 for cases without one). Charts go to `charts/<group>_<label>.svg` for sized cases and `charts/<group>.svg` otherwise.
-
-Leaf nodes are provided under the same names for each library (one node per file, `src/engines/*/nodes/`). In kodama, conditions (`IsPositive`, `IsBatteryLow`) are registered as `Condition`.
-
-| Node | Behavior |
-| --- | --- |
-| `Noop` | Always Success |
-| `Running` | Always Running |
-| `Counter` | Success on the `limit`-th tick after entry, Running until then |
-| `IsPositive` | Success if input `x` > 0 (true in kodama) |
-| `IsBatteryLow` | Success if input `battery` < `threshold` (true in kodama) |
-| `MoveTo` | Reads `goal` on entry; Success on the `ticks`-th tick, Running until then |
-| `WaitForItem` | Success if input `visible` > 0, Running until then |
-| `Grasp` | Failure every other time. On success, writes 1 to output `holding` |
-| `Observe` | Reads input `value` every tick and keeps returning Running |
-| `Increment` | Adds 1 to `x` and succeeds (the Script `x += 1` of kodama and BT.CPP; only in libraries without scripting) |
-| `Charge` | Running until input `battery` reaches `target`, writing 1 to output `charging`. 0 on finish and on halt |
-
-## Measuring and regenerating charts
-
-Requires `behaviortree_cpp`. CMake fetches bt.cc, BrainTree and beehive at pinned commits. `results/latest.csv` is the per-case median of 10 alternating runs each of `bench_compare` and `py_trees_benchmark.py` under the following conditions.
-
-- Pin to one vCPU with `taskset -c 2`
-- No other heavy workloads
-
-```bash
-cmake -S bench -B build-bench && cmake --build build-bench
-taskset -c 2 ./build-bench/bench_compare > compare.csv
-pip install py_trees==2.6.0
-taskset -c 2 python3 bench/python/py_trees_benchmark.py > py_trees.csv
-python3 bench/plot.py bench/results compare.csv py_trees.csv   # latest.csv, charts/ and tick_latency.svg (for the top README). Pass CSVs from several runs to take the median
-```
-
-`results/2026-12-02_engine_comparison.csv` records the comparison used to choose kodama's execution model (recursive / SuperNode / strand / hybrid). See "Execution model comparison" in [`docs/design.md`](../docs/design.md).

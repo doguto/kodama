@@ -7,10 +7,11 @@ using namespace kodama;
 
 namespace kodama_engine {
 
-struct Noop : Action {
-  Status on_tick() override {
+// すぐ終わる葉. 同じ tick のうちに次の葉へ進む
+struct Noop : SyncAction {
+  NodeResult tick() override {
     global_sink = global_sink + 1;
-    return Status::Success;
+    return done(Status::Success);
   }
 };
 

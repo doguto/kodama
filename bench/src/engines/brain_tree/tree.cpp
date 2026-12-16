@@ -1,10 +1,10 @@
 #include "engines/brain_tree/tree.hpp"
 
+#include <functional>
 #include <memory>
 #include <string>
 
 #include "engines/brain_tree/nodes/charge.hpp"
-#include "engines/brain_tree/nodes/counter.hpp"
 #include "engines/brain_tree/nodes/finish_delivery.hpp"
 #include "engines/brain_tree/nodes/grasp.hpp"
 #include "engines/brain_tree/nodes/increment.hpp"
@@ -12,7 +12,6 @@
 #include "engines/brain_tree/nodes/is_positive.hpp"
 #include "engines/brain_tree/nodes/move_to.hpp"
 #include "engines/brain_tree/nodes/noop.hpp"
-#include "engines/brain_tree/nodes/reactive_selector.hpp"
 #include "engines/brain_tree/nodes/reactive_sequence.hpp"
 #include "engines/brain_tree/nodes/restart_after_interruption.hpp"
 #include "engines/brain_tree/nodes/retry.hpp"
@@ -83,27 +82,15 @@ bool Tree::build(const std::string& group, const std::string& label, int size) {
             std::make_shared<FinishDelivery>(blackboard_),
         },
         &tick_);
-    root = composite<BrainTree::Selector>({
-        composite<ReactiveSequence>({
-            decorate(std::make_shared<BrainTree::Inverter>(), std::make_shared<IsBatteryLow>(blackboard_, 30)),
-            deliver,
-        }),
-        recharge,
-    });
-  } else if (group == "robot") {
-    auto emergency = std::make_shared<ReactiveSequence>();
-    for (int index = 0; index < 10; index++)
-      emergency->addChild(std::make_shared<IsPositive>(blackboard_, "e" + std::to_string(index)));
-    emergency->addChild(std::make_shared<Running>());
-
-    auto steps = std::make_shared<Sequence>(&tick_);
-    for (int index = 0; index < 30; index++) steps->addChild(std::make_shared<Counter>(10, &tick_));
-    auto task = std::make_shared<ReactiveSequence>();
-    for (int index = 0; index < 20; index++)
-      task->addChild(std::make_shared<IsPositive>(blackboard_, "c" + std::to_string(index)));
-    task->addChild(steps);
-
-    root = composite<ReactiveSelector>({ emergency, task, std::make_shared<Running>() });
+    // 止まらずに回り続ける. Repeater は子の結果によらず Running を返し、次の tick に子を最初から回す
+    root = decorate(std::make_shared<BrainTree::Repeater>(),
+                    composite<BrainTree::Selector>({
+                        composite<ReactiveSequence>({
+                            decorate(std::make_shared<BrainTree::Inverter>(), std::make_shared<IsBatteryLow>(blackboard_, 30)),
+                            deliver,
+                        }),
+                        recharge,
+                    }));
   } else {
     return false;
   }

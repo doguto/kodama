@@ -8,20 +8,25 @@
     <Variable name="delivered" type="int" initial_value="0"/>
     <Variable name="charging" type="int" initial_value="0"/>
 
-    <Fallback>
-      <!-- 電池が減ったら配達を止めて充電に向かう。充電は終わるまで続ける -->
-      <While if="!IsBatteryLow(battery: battery, threshold: 30)">
-        <Sequence>
-          <!-- 運んでいる途中で充電に割り込まれたら、拾い直さない -->
-          <If if="holding == 0">
-            <SubTree id="PickUp" item_visible="{item_visible}" holding="{holding}"/>
-          </If>
-          <MoveTo goal="shelf" ticks="40"/>
-          <Script code="holding = 0; delivered += 1"/>
-        </Sequence>
-      </While>
-      <SubTree id="Recharge" battery="{battery}" charging="{charging}"/>
-    </Fallback>
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <Fallback>
+          <!-- 電池が減ったら配達を止めて充電に向かう。充電は終わるまで続ける -->
+          <While if="!IsBatteryLow(battery: battery, threshold: 30)">
+            <Sequence>
+              <!-- 運んでいる途中で充電に割り込まれたら、拾い直さない -->
+              <If if="holding == 0">
+                <SubTree id="PickUp" item_visible="{item_visible}" holding="{holding}"/>
+              </If>
+              <MoveTo goal="shelf" ticks="40"/>
+              <Script code="holding = 0; delivered += 1"/>
+            </Sequence>
+          </While>
+          <SubTree id="Recharge" battery="{battery}" charging="{charging}"/>
+        </Fallback>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
   </Tree>
 
   <Tree id="PickUp">

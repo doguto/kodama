@@ -14,6 +14,9 @@ from pathlib import Path
 import py_trees
 from py_trees.common import Access, Status
 
+from robocon import run_scenario
+from robot import RULES
+
 TREE_DIRECTORY = Path(__file__).resolve().parent.parent / "trees" / "kodama"
 
 
@@ -72,22 +75,6 @@ class IsBatteryLow(py_trees.behaviour.Behaviour):
 
     def update(self) -> Status:
         return Status.SUCCESS if self.blackboard.battery < self.threshold else Status.FAILURE
-
-
-class Counter(py_trees.behaviour.Behaviour):
-    """入ってから limit 回目の tick で Success"""
-
-    def __init__(self, limit: int):
-        super().__init__(name="Counter")
-        self.limit = limit
-        self.count = 0
-
-    def initialise(self) -> None:
-        self.count = 0
-
-    def update(self) -> Status:
-        self.count += 1
-        return Status.SUCCESS if self.count >= self.limit else Status.RUNNING
 
 
 class MoveTo(py_trees.behaviour.Behaviour):
@@ -187,6 +174,12 @@ class FinishDelivery(py_trees.behaviour.Behaviour):
 
 # py_trees の memory=True の Sequence・Selector は Running の子から再開し（BT.CPP の Sequence・Fallback）、
 # memory=False は毎 tick 先頭の子から評価し直す（BT.CPP の ReactiveSequence・ReactiveFallback）
+def forever(child: py_trees.behaviour.Behaviour) -> py_trees.behaviour.Behaviour:
+    """止まらずに回り続ける. 失敗のあとも次の tick に最初から"""
+    return py_trees.decorators.Repeat(name="Forever", num_success=-1,
+                                      child=py_trees.decorators.FailureIsSuccess(name="FailureIsSuccess", child=child))
+
+
 def build(group: str, label: str, size: int) -> py_trees.behaviour.Behaviour | None:
     if group == "leaf":
         return Noop(name="Noop")
@@ -220,21 +213,14 @@ def build(group: str, label: str, size: int) -> py_trees.behaviour.Behaviour | N
             MoveTo("shelf", 40),
             FinishDelivery(),
         ])
-        return py_trees.composites.Selector(name="Delivery", memory=True, children=[
+        delivery = py_trees.composites.Selector(name="Delivery", memory=True, children=[
             py_trees.composites.Sequence(name="WhileBatteryIsEnough", memory=False, children=[
                 py_trees.decorators.Inverter(name="Inverter", child=IsBatteryLow(30)),
                 deliver,
             ]),
             recharge,
         ])
-    if group == "robot":
-        emergency = py_trees.composites.Sequence(
-            name="Emergency", memory=False,
-            children=[IsPositive(f"e{index}") for index in range(10)] + [Running(name="Running")])
-        steps = py_trees.composites.Sequence(name="Steps", memory=True, children=[Counter(10) for _ in range(30)])
-        task = py_trees.composites.Sequence(
-            name="Task", memory=False, children=[IsPositive(f"c{index}") for index in range(20)] + [steps])
-        return py_trees.composites.Selector(name="Robot", memory=False, children=[emergency, task, Running(name="Idle")])
+        return forever(delivery)
     return None
 
 
@@ -300,17 +286,6 @@ def run_delivery(tree: py_trees.trees.BehaviourTree, blackboard: Blackboard) -> 
     return result
 
 
-def run_robot(tree: py_trees.trees.BehaviourTree, blackboard: Blackboard) -> dict[str, float]:
-    def sensor(change: int) -> None:
-        blackboard.set(f"c{change % 20}", 1 + change % 2)
-        phase = change % 100
-        if phase in (0, 5):
-            for index in range(10):
-                blackboard.set(f"e{index}", 1 if phase == 0 else 0)
-
-    return latency(200000, 10, tree.tick, sensor)
-
-
 def main() -> None:
     print("group,label,n,engine,ns,allocations")
 
@@ -334,14 +309,16 @@ def main() -> None:
         nanoseconds = measure(tick_until_completion if until_completion else tree.tick)
         print(f"{group},{label},{size},py_trees,{nanoseconds:.1f},", flush=True)
 
-    for group, file, tree_id, run in (
-        ("delivery", "scenarios/delivery", "Delivery", run_delivery),
-        ("robot", "scenarios/robot", "Robot", run_robot),
-    ):
-        blackboard = Blackboard(variables(file, tree_id))
-        tree = py_trees.trees.BehaviourTree(root=build(group, "", 0))
-        for label, nanoseconds in run(tree, blackboard).items():
-            print(f"{group},{label},0,py_trees,{nanoseconds:.1f},", flush=True)
+    # シナリオ（trees/*/scenarios/）. 配達ロボットとロボコン5種
+    for name in ("delivery",) + RULES:
+        if name == "delivery":
+            blackboard = Blackboard(variables("scenarios/delivery", "Delivery"))
+            tree = py_trees.trees.BehaviourTree(root=build("delivery", "", 0))
+            result = run_delivery(tree, blackboard)
+        else:
+            result = run_scenario(name)
+        for label, nanoseconds in result.items():
+            print(f"{name},{label},0,py_trees,{nanoseconds:.1f},", flush=True)
 
 
 if __name__ == "__main__":

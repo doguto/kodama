@@ -1,0 +1,203 @@
+<?xml version="1.0"?>
+<!-- 色分け. 2つのフィーダーの、ブロックが来ている方へ行ってつかみ、色を見て箱に入れる.
+     赤・緑・青・黄は同じ色の箱へ、審判が指定したボーナス色はボーナス箱へ、黒と認識できなかったものは不良品の箱へ.
+     フィーダーが詰まったら横のボタンで直す. 色が分からなければ手首を回して2回まで見直す. 満杯の箱は予備の空き箱と取り替える.
+     運ぶ途中で落としたら、フィーダーからやり直す. 電池が減ったら充電し、タイムアウトの間は start で待つ. 非常停止の間は止まる -->
+<Kodama>
+  <Tree id="Sorter">
+    <Variable name="emergency" type="bool"/>
+    <Variable name="timeout" type="bool"/>
+    <Variable name="block_a" type="bool"/>
+    <Variable name="block_b" type="bool"/>
+    <Variable name="jam_a" type="bool"/>
+    <Variable name="jam_b" type="bool"/>
+    <Variable name="holding" type="bool"/>
+    <Variable name="bonus" type="string"/>
+    <Variable name="spare" type="bool"/>
+    <Variable name="battery" type="int" initial_value="100"/>
+
+    <!-- 止まらずに回り続ける. 失敗や中断のあとは次の tick に最初から -->
+    <KeepRunningUntilFailure>
+      <ForceSuccess>
+        <While if="!emergency">
+          <Fallback>
+            <!-- タイムアウト. start へ戻り、解除されるまで待つ. アームは移動中にしまう -->
+            <If if="timeout" else="Failure">
+              <Sequence>
+                <ParallelAll>
+                  <NavigateTo goal="start"/>
+                  <MoveArm pose="stow"/>
+                </ParallelAll>
+                <WaitFor signal="{timeout}" value="false"/>
+              </Sequence>
+            </If>
+            <!-- 電池が減ったら、90 まで充電する. 入ったら充電し終わるまで続ける -->
+            <If if="IsBatteryLow(battery: battery, threshold: 30)" else="Failure">
+              <SubTree id="Recharge" battery="{battery}" holding="{holding}"/>
+            </If>
+            <!-- タイムアウトになるか電池が減ったら、作業を中断する -->
+            <While if="!timeout &amp;&amp; !IsBatteryLow(battery: battery, threshold: 30)">
+              <SubTree id="Sort" _autoremap="true"/>
+            </While>
+          </Fallback>
+        </While>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
+  </Tree>
+
+  <!-- ブロックを1つ受け取り、色を見て箱に入れる -->
+  <Tree id="Sort">
+    <Variable name="block_a" type="bool"/>
+    <Variable name="block_b" type="bool"/>
+    <Variable name="jam_a" type="bool"/>
+    <Variable name="jam_b" type="bool"/>
+    <Variable name="bonus" type="string"/>
+    <Sequence>
+      <!-- 詰まっていないフィーダーにブロックがあればそこへ（A が先）. なければ A で待つ -->
+      <Fallback>
+        <If if="block_a &amp;&amp; !jam_a" else="Failure">
+          <SubTree id="Pick" feeder="feeder_a" button="feeder_a_button" block="{block_a}" jam="{jam_a}" holding="{holding}"/>
+        </If>
+        <If if="block_b &amp;&amp; !jam_b" else="Failure">
+          <SubTree id="Pick" feeder="feeder_b" button="feeder_b_button" block="{block_b}" jam="{jam_b}" holding="{holding}"/>
+        </If>
+        <SubTree id="Pick" feeder="feeder_a" button="feeder_a_button" block="{block_a}" jam="{jam_a}" holding="{holding}"/>
+      </Fallback>
+      <SubTree id="Identify" color="{color}"/>
+      <!-- ボーナス色が変わると、審判がボーナス箱を空にする -->
+      <If if="bonus != last_bonus">
+        <Script code="last_bonus = bonus; bonus_count = 0"/>
+      </If>
+      <Fallback>
+        <If if="color == bonus &amp;&amp; bonus_count &lt; 4" else="Failure">
+          <SubTree id="Place" bin="bonus_bin" capacity="4" count="{bonus_count}" holding="{holding}" spare="{spare}"/>
+        </If>
+        <Switch5 variable="{color}" case_1="red" case_2="green" case_3="blue" case_4="yellow" case_5="black">
+          <SubTree id="Place" bin="red_bin" capacity="8" count="{red_count}" holding="{holding}" spare="{spare}"/>
+          <SubTree id="Place" bin="green_bin" capacity="8" count="{green_count}" holding="{holding}" spare="{spare}"/>
+          <SubTree id="Place" bin="blue_bin" capacity="8" count="{blue_count}" holding="{holding}" spare="{spare}"/>
+          <SubTree id="Place" bin="yellow_bin" capacity="8" count="{yellow_count}" holding="{holding}" spare="{spare}"/>
+          <SubTree id="Reject" holding="{holding}"/>
+          <!-- 認識できなかったもの -->
+          <SubTree id="Reject" holding="{holding}"/>
+        </Switch5>
+      </Fallback>
+    </Sequence>
+  </Tree>
+
+  <!-- フィーダーへ行ってブロックをつかむ. 詰まっていたら横のボタンを押して直す. つかめたことをセンサで確かめる -->
+  <Tree id="Pick">
+    <Sequence>
+      <ParallelAll>
+        <NavigateTo goal="{feeder}"/>
+        <MoveArm pose="pick"/>
+      </ParallelAll>
+      <If if="jam">
+        <Sequence>
+          <NavigateTo goal="{button}"/>
+          <MoveArm pose="press"/>
+          <WaitFor signal="{jam}" value="false"/>
+          <ParallelAll>
+            <NavigateTo goal="{feeder}"/>
+            <MoveArm pose="pick"/>
+          </ParallelAll>
+        </Sequence>
+      </If>
+      <!-- 待っている間に詰まったら、やり直す -->
+      <While if="!jam" loop_count="1">
+        <WaitFor signal="{block}"/>
+      </While>
+      <Retry attempts="3">
+        <Grasp/>
+      </Retry>
+      <WaitFor signal="{holding}"/>
+    </Sequence>
+  </Tree>
+
+  <!-- 色を見る. 分からなければ手首を回して見直す（2回まで） -->
+  <Tree id="Identify">
+    <Sequence>
+      <DetectColor color="{color}"/>
+      <If if="color == 'unknown'">
+        <Sequence>
+          <MoveArm pose="rotate"/>
+          <DetectColor color="{color}"/>
+          <If if="color == 'unknown'">
+            <Sequence>
+              <MoveArm pose="rotate"/>
+              <DetectColor color="{color}"/>
+            </Sequence>
+          </If>
+        </Sequence>
+      </If>
+    </Sequence>
+  </Tree>
+
+  <!-- 箱へ運んで入れる. 満杯なら取り替えてから入れる. 運んでいる間に落としたらやめる. 入れたら、手を離れたことをセンサで確かめる -->
+  <Tree id="Place">
+    <Variable name="capacity" type="int"/>
+    <Sequence>
+      <While if="holding" loop_count="1">
+        <Sequence>
+          <ParallelAll>
+            <NavigateTo goal="{bin}"/>
+            <MoveArm pose="place"/>
+          </ParallelAll>
+          <If if="count &gt;= capacity">
+            <SubTree id="SwapBin" bin="{bin}" count="{count}" spare="{spare}"/>
+          </If>
+        </Sequence>
+      </While>
+      <Release/>
+      <Script code="count += 1"/>
+      <WaitFor signal="{holding}" value="false"/>
+    </Sequence>
+  </Tree>
+
+  <!-- 満杯の箱を置き場へ戻し、空き箱を持ってきて置く. 空き箱がなければ補充を待つ -->
+  <Tree id="SwapBin">
+    <Sequence>
+      <MoveArm pose="take_bin"/>
+      <NavigateTo goal="bin_storage"/>
+      <MoveArm pose="put_bin"/>
+      <WaitFor signal="{spare}"/>
+      <MoveArm pose="take_bin"/>
+      <NavigateTo goal="{bin}"/>
+      <MoveArm pose="put_bin"/>
+      <MoveArm pose="place"/>
+      <Script code="count = 0"/>
+    </Sequence>
+  </Tree>
+
+  <!-- 不良品の箱に捨てる. この箱は満杯にならない -->
+  <Tree id="Reject">
+    <Sequence>
+      <While if="holding" loop_count="1">
+        <ParallelAll>
+          <NavigateTo goal="reject_bin"/>
+          <MoveArm pose="place"/>
+        </ParallelAll>
+      </While>
+      <Release/>
+      <WaitFor signal="{holding}" value="false"/>
+    </Sequence>
+  </Tree>
+
+  <!-- ブロックを持っていたら不良品の箱に置いてから、充電場所へ行って充電する -->
+  <Tree id="Recharge">
+    <Variable name="holding" type="bool"/>
+    <Sequence>
+      <If if="holding">
+        <Sequence>
+          <NavigateTo goal="reject_bin"/>
+          <Release/>
+        </Sequence>
+      </If>
+      <ParallelAll>
+        <NavigateTo goal="dock"/>
+        <MoveArm pose="stow"/>
+      </ParallelAll>
+      <Charge battery="{battery}" target="90"/>
+    </Sequence>
+  </Tree>
+</Kodama>

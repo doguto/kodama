@@ -20,7 +20,7 @@ ENGINES = {
 SCALING_TITLES = {
     ("wide", "Sequence"): (
         "Sequence with N Noop leaves (depth 1)",
-        "one full pass of the Sequence, per N. kodama takes N ticks (one Action per tick), the others 1 tick",
+        "one full pass of the Sequence (one tick in every library), per N",
     ),
     ("depth", "Sequence"): (
         "Nested Sequences of depth N, leaf keeps Running",
@@ -47,7 +47,11 @@ UNSIZED_TITLES = {
 
 SCENARIO_TITLES = {
     "delivery": "Delivery robot tree, same shape as example/ (200k ticks)",
-    "robot": "Reactive tree with 30 conditions, stress test (200k ticks)",
+    "shooter": "Robot contest: ball shooter, 6 nodes (200k ticks)",
+    "relay": "Robot contest: line-trace relay, 17 nodes (200k ticks)",
+    "collector": "Robot contest: ball collector, 42 nodes (200k ticks)",
+    "sorter": "Robot contest: color sorter, 52 nodes (200k ticks)",
+    "match": "Robot contest: team match, 72 nodes (200k ticks)",
 }
 
 

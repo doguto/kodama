@@ -38,11 +38,17 @@ target_compile_features(bt_cc PUBLIC cxx_std_20)
 add_executable(bench_compare
   src/main.cpp
   src/common/alloc_counter.cpp
+  src/scenarios/robot.cpp
   src/engines/btcpp/tree.cpp
+  src/engines/btcpp/scenarios.cpp
   src/engines/kodama/tree.cpp
+  src/engines/kodama/scenarios.cpp
   src/engines/bt_cc/tree.cpp
+  src/engines/bt_cc/scenarios.cpp
   src/engines/brain_tree/tree.cpp
+  src/engines/brain_tree/scenarios.cpp
   src/engines/beehive/tree.cpp
+  src/engines/beehive/scenarios.cpp
 )
 target_include_directories(bench_compare PRIVATE src ${brain_tree_SOURCE_DIR} ${beehive_SOURCE_DIR}/include)
 target_link_libraries(bench_compare PRIVATE kodama::kodama BT::behaviortree_cpp bt_cc)
@@ -56,6 +62,10 @@ foreach(tree_file
     trees/kodama/operations/script.xml
     trees/kodama/operations/subtree.xml
     trees/kodama/scenarios/delivery.xml
-    trees/kodama/scenarios/robot.xml)
+    trees/kodama/scenarios/shooter.xml
+    trees/kodama/scenarios/relay.xml
+    trees/kodama/scenarios/collector.xml
+    trees/kodama/scenarios/sorter.xml
+    trees/kodama/scenarios/match.xml)
   kodama_check_trees(bench_compare FILES ${tree_file})
 endforeach()
