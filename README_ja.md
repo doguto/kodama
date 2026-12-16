@@ -4,9 +4,9 @@
 
 ![Tick latency on a delivery robot tree](bench/results/tick_latency.svg)
 
-配達ロボットのツリーの tick 時間（p50）で、BehaviorTree.CPP の **約55倍**、BrainTree の約1.8倍の速さ.
+配達ロボットのツリーの tick 時間（p50）で、BehaviorTree.CPP の **約50倍**、BrainTree の約1.8倍の速さ.
 
-詳細: [bench/README.md](bench/README.md)
+詳細: [bench/README_ja.md](bench/README_ja.md)
 
 ## コンセプト
 

@@ -122,7 +122,7 @@ kodama は最適化の有無によらず、深さによらず約 5 ns で一定.
 
 ![delivery](results/charts/delivery.svg)
 
-平均 tick 時間は kodama 28.6 ns、BT.CPP 1.4 μs（49倍）.
+p50 は kodama 25 ns、BrainTree 44 ns、bt.cc 349 ns、BT.CPP 1.4 μs（55倍）.
 
 #### 玉入れシューター
 
@@ -141,7 +141,7 @@ kodama は最適化の有無によらず、深さによらず約 5 ns で一定.
 
 ![shooter](results/charts/shooter.svg)
 
-p50 は kodama 28 ns、beehive 34 ns、BrainTree 56 ns、bt.cc 223 ns、BT.CPP 942 ns. BT.CPP は 1 tick に1回メモリを確保し、kodama は確保しない.
+p50 は kodama 28 ns、beehive 34 ns、BrainTree 56 ns、bt.cc 223 ns、BT.CPP 942 ns（34倍）. BT.CPP は 1 tick に 1.7 回メモリを確保し、kodama は確保しない.
 
 #### ライントレース配送
 
@@ -149,7 +149,7 @@ p50 は kodama 28 ns、beehive 34 ns、BrainTree 56 ns、bt.cc 223 ns、BT.CPP 9
 
 ![relay](results/charts/relay.svg)
 
-p50 は kodama 27 ns、beehive 43 ns、BrainTree 47 ns、bt.cc 418 ns、BT.CPP 1.1 μs. 平均 tick 時間は kodama 31.7 ns、BT.CPP 1.2 μs（38倍）.
+p50 は kodama 27 ns、beehive 43 ns、BrainTree 47 ns、bt.cc 418 ns、BT.CPP 1.1 μs（40倍）.
 
 #### 玉拾い
 
@@ -157,7 +157,7 @@ p50 は kodama 27 ns、beehive 43 ns、BrainTree 47 ns、bt.cc 418 ns、BT.CPP 1
 
 ![collector](results/charts/collector.svg)
 
-p50 は kodama 29 ns、BrainTree 44 ns、bt.cc 509 ns、BT.CPP 1.3 μs. 平均 tick 時間は kodama 37.1 ns、BT.CPP 1.4 μs（38倍）.
+p50 は kodama 29 ns、BrainTree 44 ns、bt.cc 509 ns、BT.CPP 1.3 μs（46倍）.
 
 #### 色分け
 
@@ -165,7 +165,7 @@ p50 は kodama 29 ns、BrainTree 44 ns、bt.cc 509 ns、BT.CPP 1.3 μs. 平均 t
 
 ![sorter](results/charts/sorter.svg)
 
-p50 は kodama 34 ns、BrainTree 106 ns、bt.cc 1.8 μs、BT.CPP 2.6 μs. p99.9 は kodama 467 ns、BT.CPP 19 μs で、BT.CPP は 1 tick に 4.5 回メモリを確保する（ブラックボードに書く色の文字列など）. 平均 tick 時間は kodama 60.7 ns、BT.CPP 2.9 μs（48倍）.
+p50 は kodama 34 ns、BrainTree 106 ns、bt.cc 1.8 μs、BT.CPP 2.6 μs（77倍）. p99.9 は kodama 467 ns、BT.CPP 19 μs で、BT.CPP は 1 tick に 4.5 回メモリを確保する（ブラックボードに書く色の文字列など）.
 
 #### 総合チーム戦
 
@@ -173,12 +173,12 @@ p50 は kodama 34 ns、BrainTree 106 ns、bt.cc 1.8 μs、BT.CPP 2.6 μs. p99.9 
 
 ![match](results/charts/match.svg)
 
-p50 は kodama 33 ns、BrainTree 88 ns、bt.cc 677 ns、BT.CPP 2.7 μs. p99.9 は kodama 406 ns、BT.CPP 13 μs で、BT.CPP は 1 tick に 7.2 回メモリを確保する. 平均 tick 時間は kodama 53.9 ns、BT.CPP 2.7 μs（50倍）.
+p50 は kodama 33 ns、BrainTree 88 ns、bt.cc 677 ns、BT.CPP 2.7 μs（84倍）. p99.9 は kodama 406 ns、BT.CPP 13 μs で、BT.CPP は 1 tick に 7.2 回メモリを確保する.
 
 ## ライブラリ毎の違い
 
 - bt.cc の `Sequence`・`Selector` は毎 tick 先頭から評価（BT.CPP の Reactive 相当）. BT.CPP の `Sequence`・`Fallback` に当たるのは `StatefulSequence`・`StatefulSelector`
 - BrainTree には Reactive な合成ノード・`Timeout`・`Retry` がないため、葉と同じく自作（`src/engines/brain_tree/nodes/`）
 - bt.cc・BrainTree・beehive には halt がなく、中断されたノードは途中の状態のまま残る. 前の tick に tick されなかったノードは最初からやり直す処理を、自作の葉と、状態を持つライブラリのノード（`RestartAfterInterruption`）に追加
-- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. シナリオ系は、Running を返しうる葉が一番外側の Sequence の直下にしかない玉入れシューター・ライントレースリレーのみ. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行（`Check<N>` は再開位置を持たせず、毎 tick 根から評価）. 合成ノードは `std::function` で、tick 毎に合成ノード1個につき1回メモリ確保
+- beehive は再開位置を一番外側の合成ノードにしか持たず、入れ子の Sequence を途中から再開できない. シナリオ系は、Running を返しうる葉が一番外側の Sequence の直下にしかない玉入れシューター・ライントレース配送のみ. 毎 tick 確認する条件は、beehive の README に従い別のツリーに分け、作業のツリーの前に毎 tick 実行（`Check<N>` は再開位置を持たせず、毎 tick 根から評価）. 合成ノードは `std::function` で、tick 毎に合成ノード1個につき1回メモリ確保
 - py_trees は Python. 計測方法は C++ 側と同じ
