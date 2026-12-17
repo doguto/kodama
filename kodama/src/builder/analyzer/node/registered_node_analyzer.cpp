@@ -95,7 +95,7 @@ ir::Ports RegisteredNodeAnalyzer::ports(const Element& element, const NodeSchema
       fail(element, "<" + element.name + "> requires port '" + port.name + "'");
     }
 
-    // UseIn / UseOut は、属性に {key} と書いたポートと同じに扱う。SubTree に埋め込むときもほかのポートと同じく付け替わる
+    // ReadonlyUse / Use は、属性に {key} と書いたポートと同じに扱う。SubTree に埋め込むときもほかのポートと同じく付け替わる
     for (auto& use : schema->uses) {
       usage.key_uses.push_back({use.key, use.type, element.location});
       if (use.output) usage.written.insert(use.key);

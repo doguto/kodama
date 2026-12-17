@@ -111,7 +111,7 @@ void ScriptBuilder::check_expression(script::Expression& expression) {
     if (!given) fail(expression.location, expression.text + " requires argument '" + port.name + "'");
   }
 
-  // UseIn は、引数に {key} と書いたのと同じに扱う
+  // ReadonlyUse は、引数に {key} と書いたのと同じに扱う
   for (auto& use : schema->uses) {
     context_.usage.key_uses.push_back({use.key, use.type, expression.location});
     expression.arguments.push_back({use_port_name(use.key), true, use.key, expression.location});

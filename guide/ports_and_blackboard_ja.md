@@ -40,17 +40,18 @@ struct Approach : Action {
 
 ```cpp
 struct Localize : Action {
-  UseOut<Pose> pose{this, "robot_pose"};
+  Use<Pose> pose{this, "robot_pose"};
   ...
 };
 
 struct Approach : Action {
-  UseIn<Pose> pose{this, "robot_pose"};
+  ReadonlyUse<Pose> pose{this, "robot_pose"};
   ...
 };
 ```
 
-- `UseIn<T>` は `In<T>`、`UseOut<T>` は `Out<T>` と同じ使い方
+- `Use<T>` は読み書き. `In<T>` の読み取りと `Out<T>` の書き込みの両方が使える
+- `ReadonlyUse<T>` は読み取りだけ. `In<T>` と同じ使い方. Condition が使えるのはこちらだけ
 - 属性に `{robot_pose}` と書いたポートと同じ扱い. 型の照合も `build` で行う
 - SubTree の中ではほかのキーと同じく付け替わる. 呼び出し側の `robot_pose="{pose}"` や `_autoremap` でつなぐ
 - 定義ファイルの属性では指せない. ポートと同じ名前のキーも宣言できる

@@ -12,13 +12,13 @@ namespace builder {
 class Generator;
 }
 
-// In<T> / Out<T> / UseIn<T> / UseOut<T> が持ち主に登録する、ポート1つの宣言
+// In<T> / Out<T> / ReadonlyUse<T> / Use<T> が持ち主に登録する、ポート1つの宣言
 struct PortDeclaration {
-  // In / Out はポート名、UseIn / UseOut はキー名
+  // In / Out はポート名、ReadonlyUse / Use はキー名
   std::string name;
   bool output = false;
 
-  // UseIn / UseOut。XML の属性ではなく、C++ で決めたキーに結びつける
+  // ReadonlyUse / Use。XML の属性ではなく、C++ で決めたキーに結びつける
   bool fixed_key = false;
   const SlotType* type = nullptr;
 
@@ -43,7 +43,7 @@ class Component {
 
   virtual ~Component() = default;
 
-  // In<T> / Out<T> / UseIn<T> / UseOut<T> が呼ぶ。builder の外で作られたときは捨てる
+  // In<T> / Out<T> / ReadonlyUse<T> / Use<T> が呼ぶ。builder の外で作られたときは捨てる
   void declare_port(PortDeclaration declaration);
 
  protected:

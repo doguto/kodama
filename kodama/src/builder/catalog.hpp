@@ -22,7 +22,7 @@ struct NodeSchema {
     bool has_default = false;
   };
 
-  // UseIn / UseOut。XML の属性ではなく C++ で決めたキーに結びつける
+  // ReadonlyUse / Use。XML の属性ではなく C++ で決めたキーに結びつける
   struct Use {
     std::string key;
     bool output = false;

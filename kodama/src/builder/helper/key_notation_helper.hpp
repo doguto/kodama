@@ -20,7 +20,7 @@ bool is_root_key(const std::string& key);
 
 std::string strip_root_mark(const std::string& key);
 
-// UseIn / UseOut を ir のポートに並べるときの名前。XML の属性名には '{' を書けないので、属性のポートと混ざらない
+// ReadonlyUse / Use を ir のポートに並べるときの名前。XML の属性名には '{' を書けないので、属性のポートと混ざらない
 inline std::string use_port_name(const std::string& key) { return "{" + key + "}"; }
 
 }  // namespace kodama::builder

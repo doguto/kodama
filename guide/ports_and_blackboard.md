@@ -40,17 +40,18 @@ Bind a key chosen in C++, without writing it in the definition file.
 
 ```cpp
 struct Localize : Action {
-  UseOut<Pose> pose{this, "robot_pose"};
+  Use<Pose> pose{this, "robot_pose"};
   ...
 };
 
 struct Approach : Action {
-  UseIn<Pose> pose{this, "robot_pose"};
+  ReadonlyUse<Pose> pose{this, "robot_pose"};
   ...
 };
 ```
 
-- `UseIn<T>` works like `In<T>`, and `UseOut<T>` like `Out<T>`
+- `Use<T>` reads and writes. It has both the reads of `In<T>` and the writes of `Out<T>`
+- `ReadonlyUse<T>` only reads, like `In<T>`. Conditions can only use this one
 - Treated the same as a port written as `{robot_pose}`. Types are checked in `build`
 - Inside a SubTree the key is remapped like any other key. Connect it from the caller with `robot_pose="{pose}"` or `_autoremap`
 - Attributes in definition files cannot point to it. A key may share its name with a port

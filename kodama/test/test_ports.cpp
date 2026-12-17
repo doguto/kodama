@@ -236,20 +236,19 @@ int main() {
               "<Variable pose> is declared int, but it is Position"));
   }
 
-  // UseIn / UseOut: XML に書かず、C++ で決めたキーに結びつく。{key} のポートと同じに解析・付け替えされる
+  // ReadonlyUse / Use: XML に書かず、C++ で決めたキーに結びつく。{key} のポートと同じに解析・付け替えされる
   {
     struct CountUp : Action {
-      UseIn<int> step{this, "step"};
-      UseOut<int> count{this, "count"};
+      ReadonlyUse<int> step{this, "step"};
+      Use<int> count{this, "count"};
 
       Status on_tick() override {
-        count.reference() += *step;
-        count.touch();
+        count.set(*count + *step);
         return Status::Success;
       }
     };
     struct ReadCount : Action {
-      UseIn<int> count{this, "count"};
+      ReadonlyUse<int> count{this, "count"};
       Out<int> copy{this, "copy"};
 
       Status on_tick() override {
@@ -258,13 +257,13 @@ int main() {
       }
     };
     struct CountAbove : Condition {
-      UseIn<int> count{this, "count"};
+      ReadonlyUse<int> count{this, "count"};
       In<int> limit{this, "limit"};
 
       bool evaluate() override { return *count > *limit; }
     };
     struct ReadCountAsDouble : Action {
-      UseIn<double> count{this, "count"};
+      ReadonlyUse<double> count{this, "count"};
 
       Status on_tick() override { return Status::Success; }
     };
@@ -334,30 +333,30 @@ int main() {
     // 宣言の誤りは登録時に見つかる
     {
       struct TwiceKey : Action {
-        UseIn<int> first{this, "k"};
-        UseOut<int> second{this, "k"};
+        ReadonlyUse<int> first{this, "k"};
+        Use<int> second{this, "k"};
 
         Status on_tick() override { return Status::Success; }
       };
       struct BracedKey : Action {
-        UseIn<int> value{this, "{k}"};
+        ReadonlyUse<int> value{this, "{k}"};
 
         Status on_tick() override { return Status::Success; }
       };
       struct RootKey : Action {
-        UseIn<int> value{this, "@k"};
+        ReadonlyUse<int> value{this, "@k"};
 
         Status on_tick() override { return Status::Success; }
       };
       struct WritingCondition : Condition {
-        UseOut<int> value{this, "k"};
+        Use<int> value{this, "k"};
 
         bool evaluate() override { return true; }
       };
       // 属性のポートと同じ名前のキーは別物なので、宣言できる
       struct SameNameAsPort : Action {
         In<int> port{this, "k"};
-        UseOut<int> key{this, "k"};
+        Use<int> key{this, "k"};
 
         Status on_tick() override {
           key.set(*port + 1);
@@ -366,10 +365,10 @@ int main() {
       };
 
       CHECK(has(error_of([&] { fixture.builder.register_node<TwiceKey>("TwiceKey"); }), "node type 'TwiceKey' declares key 'k' twice"));
-      CHECK(has(error_of([&] { fixture.builder.register_node<BracedKey>("BracedKey"); }), "declares UseIn with an invalid key '{k}'"));
-      CHECK(has(error_of([&] { fixture.builder.register_node<RootKey>("RootKey"); }), "declares UseIn with an invalid key '@k'"));
+      CHECK(has(error_of([&] { fixture.builder.register_node<BracedKey>("BracedKey"); }), "declares ReadonlyUse with an invalid key '{k}'"));
+      CHECK(has(error_of([&] { fixture.builder.register_node<RootKey>("RootKey"); }), "declares ReadonlyUse with an invalid key '@k'"));
       CHECK(has(error_of([&] { fixture.builder.register_condition<WritingCondition>("WritingCondition"); }),
-                "condition 'WritingCondition' declares UseOut 'k', but conditions cannot write"));
+                "condition 'WritingCondition' declares Use 'k', but conditions cannot write"));
 
       fixture.builder.register_node<SameNameAsPort>("SameNameAsPort");
       auto blackboard = std::make_shared<Blackboard>();

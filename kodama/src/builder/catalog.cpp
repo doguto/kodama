@@ -19,7 +19,7 @@ namespace {
 
 void add_use(const std::string& id, NodeCategory category, const PortDeclaration& declaration, NodeSchema& schema) {
   const std::string& key = declaration.name;
-  const char* kind = declaration.output ? "UseOut" : "UseIn";
+  const char* kind = declaration.output ? "Use" : "ReadonlyUse";
 
   // XML の {key} の中身と同じ形だけを許す。'@' は SubTree の引数でしか使えない
   if (key.empty() || key.find_first_of("{}") != std::string::npos || key[0] == '@') {
@@ -29,7 +29,7 @@ void add_use(const std::string& id, NodeCategory category, const PortDeclaration
     if (other.key == key) throw Error("node type '" + id + "' declares key '" + key + "' twice");
   }
   if (category == NodeCategory::Condition && declaration.output) {
-    throw Error("condition '" + id + "' declares UseOut '" + key + "', but conditions cannot write");
+    throw Error("condition '" + id + "' declares Use '" + key + "', but conditions cannot write");
   }
 
   schema.uses.push_back({key, declaration.output, declaration.type});

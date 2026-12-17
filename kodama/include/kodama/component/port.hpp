@@ -77,11 +77,11 @@ class Out {
 
 // XML に書かず、C++ で決めたキーを読む。XML に {key} と書いたポートと同じ扱いで、
 // SubTree の中ではそのキーをほかの {key} と同じく付け替える。
-//   UseIn<Pose> pose{this, "robot_pose"};
+//   ReadonlyUse<Pose> pose{this, "robot_pose"};
 template <typename T>
-class UseIn {
+class ReadonlyUse {
  public:
-  UseIn(Component* owner, std::string key) {
+  ReadonlyUse(Component* owner, std::string key) {
     owner->declare_port(PortDeclaration{
         .name = std::move(key),
         .output = false,
@@ -89,12 +89,12 @@ class UseIn {
         .type = &slot_type<T>(),
         .default_value = {},
         .port = this,
-        .bind = [](void* port, SlotBase* slot) { static_cast<UseIn*>(port)->slot_ = static_cast<const Slot<T>*>(slot); },
+        .bind = [](void* port, SlotBase* slot) { static_cast<ReadonlyUse*>(port)->slot_ = static_cast<const Slot<T>*>(slot); },
     });
   }
 
-  UseIn(const UseIn&) = delete;
-  UseIn& operator=(const UseIn&) = delete;
+  ReadonlyUse(const ReadonlyUse&) = delete;
+  ReadonlyUse& operator=(const ReadonlyUse&) = delete;
 
   const T& get() const { return slot_->value; }
   const T& operator*() const { return slot_->value; }
@@ -105,11 +105,12 @@ class UseIn {
   const Slot<T>* slot_ = nullptr;
 };
 
-// XML に書かず、C++ で決めたキーに書く。扱いは UseIn と同じ
+// XML に書かず、C++ で決めたキーを読み書きする。扱いは ReadonlyUse と同じで、解析ではキーを書くものとみなす
+//   Use<Pose> pose{this, "robot_pose"};
 template <typename T>
-class UseOut {
+class Use {
  public:
-  UseOut(Component* owner, std::string key) {
+  Use(Component* owner, std::string key) {
     owner->declare_port(PortDeclaration{
         .name = std::move(key),
         .output = true,
@@ -117,12 +118,17 @@ class UseOut {
         .type = &slot_type<T>(),
         .default_value = {},
         .port = this,
-        .bind = [](void* port, SlotBase* slot) { static_cast<UseOut*>(port)->slot_ = static_cast<Slot<T>*>(slot); },
+        .bind = [](void* port, SlotBase* slot) { static_cast<Use*>(port)->slot_ = static_cast<Slot<T>*>(slot); },
     });
   }
 
-  UseOut(const UseOut&) = delete;
-  UseOut& operator=(const UseOut&) = delete;
+  Use(const Use&) = delete;
+  Use& operator=(const Use&) = delete;
+
+  const T& get() const { return slot_->value; }
+  const T& operator*() const { return slot_->value; }
+  const T* operator->() const { return &slot_->value; }
+  uint32_t version() const { return slot_->version; }
 
   void set(const T& value) {
     slot_->value = value;
