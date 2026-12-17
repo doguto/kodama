@@ -24,7 +24,7 @@ class ScriptBuilder {
 
  private:
   // ツリーの中身では '@' を使えない。Condition の呼び出しは、引数をポートとして検査する
-  void check_expression(const script::Expression& expression);
+  void check_expression(script::Expression& expression);
 
   // "{key}" なら変数、それ以外はリテラルの式
   script::Expression operand(const std::string& raw, const Location& location) const;

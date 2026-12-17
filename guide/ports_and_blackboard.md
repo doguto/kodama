@@ -34,6 +34,27 @@ struct Approach : Action {
 - Using the same key for ports of different types is an error in `build`
 - Undeclared port names and omitted ports without a default are also errors in `build`
 
+## Fixed keys
+
+Bind a key chosen in C++, without writing it in the definition file.
+
+```cpp
+struct Localize : Action {
+  UseOut<Pose> pose{this, "robot_pose"};
+  ...
+};
+
+struct Approach : Action {
+  UseIn<Pose> pose{this, "robot_pose"};
+  ...
+};
+```
+
+- `UseIn<T>` works like `In<T>`, and `UseOut<T>` like `Out<T>`
+- Treated the same as a port written as `{robot_pose}`. Types are checked in `build`
+- Inside a SubTree the key is remapped like any other key. Connect it from the caller with `robot_pose="{pose}"` or `_autoremap`
+- Attributes in definition files cannot point to it. A key may share its name with a port
+
 ## Custom types
 
 Literals can be `std::string`, numbers and `bool` (`true`/`false`/`1`/`0`). For custom types, specialize `Parse`.

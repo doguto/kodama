@@ -27,12 +27,12 @@ class In {
  private:
   void declare(Component* owner, std::string name, std::any default_value) {
     owner->declare_port(PortDeclaration{
-        std::move(name),
-        false,
-        &slot_type<T>(),
-        std::move(default_value),
-        this,
-        [](void* port, SlotBase* slot) { static_cast<In*>(port)->slot_ = static_cast<const Slot<T>*>(slot); },
+        .name = std::move(name),
+        .output = false,
+        .type = &slot_type<T>(),
+        .default_value = std::move(default_value),
+        .port = this,
+        .bind = [](void* port, SlotBase* slot) { static_cast<In*>(port)->slot_ = static_cast<const Slot<T>*>(slot); },
     });
   }
 
@@ -45,17 +45,84 @@ class Out {
  public:
   Out(Component* owner, std::string name) {
     owner->declare_port(PortDeclaration{
-        std::move(name),
-        true,
-        &slot_type<T>(),
-        {},
-        this,
-        [](void* port, SlotBase* slot) { static_cast<Out*>(port)->slot_ = static_cast<Slot<T>*>(slot); },
+        .name = std::move(name),
+        .output = true,
+        .type = &slot_type<T>(),
+        .default_value = {},
+        .port = this,
+        .bind = [](void* port, SlotBase* slot) { static_cast<Out*>(port)->slot_ = static_cast<Slot<T>*>(slot); },
     });
   }
 
   Out(const Out&) = delete;
   Out& operator=(const Out&) = delete;
+
+  void set(const T& value) {
+    slot_->value = value;
+    slot_->bump();
+  }
+
+  void set(T&& value) {
+    slot_->value = std::move(value);
+    slot_->bump();
+  }
+
+  // 直接編集するとバージョンが上がらないので、編集後に touch() を呼ぶこと
+  T& reference() { return slot_->value; }
+  void touch() { slot_->bump(); }
+
+ private:
+  Slot<T>* slot_ = nullptr;
+};
+
+// XML に書かず、C++ で決めたキーを読む。XML に {key} と書いたポートと同じ扱いで、
+// SubTree の中ではそのキーをほかの {key} と同じく付け替える。
+//   UseIn<Pose> pose{this, "robot_pose"};
+template <typename T>
+class UseIn {
+ public:
+  UseIn(Component* owner, std::string key) {
+    owner->declare_port(PortDeclaration{
+        .name = std::move(key),
+        .output = false,
+        .fixed_key = true,
+        .type = &slot_type<T>(),
+        .default_value = {},
+        .port = this,
+        .bind = [](void* port, SlotBase* slot) { static_cast<UseIn*>(port)->slot_ = static_cast<const Slot<T>*>(slot); },
+    });
+  }
+
+  UseIn(const UseIn&) = delete;
+  UseIn& operator=(const UseIn&) = delete;
+
+  const T& get() const { return slot_->value; }
+  const T& operator*() const { return slot_->value; }
+  const T* operator->() const { return &slot_->value; }
+  uint32_t version() const { return slot_->version; }
+
+ private:
+  const Slot<T>* slot_ = nullptr;
+};
+
+// XML に書かず、C++ で決めたキーに書く。扱いは UseIn と同じ
+template <typename T>
+class UseOut {
+ public:
+  UseOut(Component* owner, std::string key) {
+    owner->declare_port(PortDeclaration{
+        .name = std::move(key),
+        .output = true,
+        .fixed_key = true,
+        .type = &slot_type<T>(),
+        .default_value = {},
+        .port = this,
+        .bind = [](void* port, SlotBase* slot) { static_cast<UseOut*>(port)->slot_ = static_cast<Slot<T>*>(slot); },
+    });
+  }
+
+  UseOut(const UseOut&) = delete;
+  UseOut& operator=(const UseOut&) = delete;
 
   void set(const T& value) {
     slot_->value = value;
