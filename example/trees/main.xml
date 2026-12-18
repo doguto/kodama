@@ -8,17 +8,17 @@
 
     <Fallback>
       <!-- 電池が減ったら配達を止めて充電に向かう。充電は終わるまで続ける -->
-      <While if="!IsBatteryLow(battery: battery, threshold: 0.3)">
+      <While if="!IsBatteryLow(threshold: 0.3)">
         <Sequence>
           <!-- 運んでいる途中で充電に割り込まれたら、拾い直さない -->
           <If if="!holding">
-            <SubTree id="PickUp" item_visible="{item_visible}" holding="{holding}"/>
+            <SubTree id="PickUp" holding="{holding}"/>
           </If>
           <MoveTo goal="shelf" duration_milliseconds="400"/>
           <Script code="holding := false; delivered += 1"/>
         </Sequence>
       </While>
-      <SubTree id="Recharge" battery="{battery}"/>
+      <SubTree id="Recharge"/>
     </Fallback>
   </Tree>
 </Kodama>

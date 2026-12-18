@@ -21,8 +21,9 @@ void add_use(const std::string& id, NodeCategory category, const PortDeclaration
   const std::string& key = declaration.name;
   const char* kind = declaration.output ? "Use" : "ReadonlyUse";
 
-  // XML の {key} の中身と同じ形だけを許す。'@' は SubTree の引数でしか使えない
-  if (key.empty() || key.find_first_of("{}") != std::string::npos || key[0] == '@') {
+  // XML の {key} の中身と同じ形だけを許す。'@' 付きは根のキー
+  const std::string name = !key.empty() && key[0] == '@' ? key.substr(1) : key;
+  if (name.empty() || name.find_first_of("{}@") != std::string::npos) {
     throw Error("node type '" + id + "' declares " + kind + " with an invalid key '" + key + "'");
   }
   for (auto& other : schema.uses) {

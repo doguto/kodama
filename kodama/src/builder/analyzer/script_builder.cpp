@@ -113,7 +113,7 @@ void ScriptBuilder::check_expression(script::Expression& expression) {
 
   // ReadonlyUse は、引数に {key} と書いたのと同じに扱う
   for (auto& use : schema->uses) {
-    context_.usage.key_uses.push_back({use.key, use.type, expression.location});
+    add_use(context_.usage, use, expression.location);
     expression.arguments.push_back({use_port_name(use.key), true, use.key, expression.location});
   }
 }

@@ -17,8 +17,6 @@ class SubTreeAnalyzer {
   std::unique_ptr<ir::Node> analyze(const xml::Element& element);
 
  private:
-  void add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location);
-
   TreeContext& context_;
 };
 

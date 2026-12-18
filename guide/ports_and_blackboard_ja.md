@@ -54,6 +54,7 @@ struct Approach : Action {
 - `ReadonlyUse<T>` は読み取りだけ. `In<T>` と同じ使い方. Condition が使えるのはこちらだけ
 - 属性に `{robot_pose}` と書いたポートと同じ扱い. 型の照合も `build` で行う
 - SubTree の中ではほかのキーと同じく付け替わる. 呼び出し側の `robot_pose="{pose}"` や `_autoremap` でつなぐ
+- キーを `@robot_pose` と書くと、どの深さの SubTree からでも根の `robot_pose` を指す（XML の `{@key}` と同じ）. 引数で渡さなくてよい. ロボットに1つしかない値に使う
 - 定義ファイルの属性では指せない. ポートと同じ名前のキーも宣言できる
 
 ## 独自型

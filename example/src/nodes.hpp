@@ -10,8 +10,10 @@
 using namespace kodama;
 using std::chrono::milliseconds;
 
+// battery と item_visible はシミュレータが決まった名前で post する。ロボットに1つしかない値なので、
+// '@' 付きでどの深さの SubTree からでも根のキーを読む
 struct IsBatteryLow : Condition {
-  In<double> battery{this, "battery"};
+  ReadonlyUse<double> battery{this, "@battery"};
   In<double> threshold{this, "threshold"};
 
   bool evaluate() override { return *battery < *threshold; }
@@ -43,7 +45,7 @@ struct MoveTo : Action {
 };
 
 struct WaitForItem : Action {
-  In<bool> visible{this, "visible"};
+  ReadonlyUse<bool> visible{this, "@item_visible"};
 
   Status on_tick() override {
     return *visible ? Status::Success : Status::Running;
@@ -75,7 +77,7 @@ struct Charge : Action {
   explicit Charge(Commands& commands) : commands(commands) {}
 
   Commands& commands;
-  In<double> battery{this, "battery"};
+  ReadonlyUse<double> battery{this, "@battery"};
   In<double> target{this, "target"};
 
   Status on_tick() override {

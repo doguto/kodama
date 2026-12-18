@@ -330,6 +330,60 @@ int main() {
       CHECK(has(error_of([&] { run("<SubTree id='Sub' step='3' count='1' copy='{out}'/>"); }), "cannot pass the literal '1' to key 'count' of tree 'Sub'"));
     }
 
+    // '@' 付きは、どの深さの SubTree からでも根のキーを指す。引数で渡さなくてよい
+    {
+      struct RootCountUp : Action {
+        ReadonlyUse<int> step{this, "@step"};
+        Use<int> count{this, "@count"};
+
+        Status on_tick() override {
+          count.set(*count + *step);
+          return Status::Success;
+        }
+      };
+      struct RootCountAbove : Condition {
+        ReadonlyUse<int> count{this, "@count"};
+
+        bool evaluate() override { return *count > 0; }
+      };
+      struct RootCountAsDouble : Action {
+        ReadonlyUse<double> count{this, "@count"};
+
+        Status on_tick() override { return Status::Success; }
+      };
+      fixture.builder.register_node<RootCountUp>("RootCountUp");
+      fixture.builder.register_condition<RootCountAbove>("RootCountAbove");
+      fixture.builder.register_node<RootCountAsDouble>("RootCountAsDouble");
+
+      const std::string trees =
+          "<Tree id='Inner'><Sequence><RootCountUp/><If if='RootCountAbove()'><Script code='seen := true'/></If></Sequence></Tree>"
+          "<Tree id='Outer'><SubTree id='Inner'/></Tree>";
+
+      auto blackboard = std::make_shared<Blackboard>();
+      blackboard->set("step", 2);
+      auto tree = fixture.build_file(
+          "<Kodama><Tree id='Main'><Sequence><RootCountUp/><SubTree id='Outer'/><ReadCount copy='{copy}'/></Sequence></Tree>" + trees + "</Kodama>",
+          "Main", blackboard);
+      while (tree->tick() == Status::Running) {
+      }
+
+      // 根の count を、根と2段下の SubTree が同じく使う。'@' の無いキー（seen）は付け替わる
+      CHECK(blackboard->get<int>("count") == 4 && blackboard->get<int>("copy") == 4);
+      CHECK(!blackboard->has("Outer#1/Inner#1/count") && !blackboard->has("Inner#1/count"));
+      CHECK(blackboard->get<bool>("Outer#1/Inner#1/seen") && !blackboard->has("seen"));
+
+      // 根のキーの型は、根のほかの使われ方・ほかの '@' と照らし合わせる
+      CHECK(has(error_of([&] {
+                  fixture.build_file("<Kodama><Tree id='Main'><Sequence><RootCountAsDouble/><SubTree id='Outer'/></Sequence></Tree>" + trees + "</Kodama>", "Main");
+                }),
+                "'@count' is int here, but double"));
+      CHECK(has(error_of([&] {
+                  fixture.build_file("<Kodama><Tree id='Main'><Sequence><Add a='1' out='{count}'/><SubTree id='Outer'/></Sequence></Tree>"
+                                     "<Tree id='Outer'><RootCountAsDouble/></Tree></Kodama>", "Main");
+                }),
+                "'@count' is double here, but int"));
+    }
+
     // 宣言の誤りは登録時に見つかる
     {
       struct TwiceKey : Action {
@@ -344,7 +398,7 @@ int main() {
         Status on_tick() override { return Status::Success; }
       };
       struct RootKey : Action {
-        ReadonlyUse<int> value{this, "@k"};
+        ReadonlyUse<int> value{this, "@@k"};
 
         Status on_tick() override { return Status::Success; }
       };
@@ -366,7 +420,7 @@ int main() {
 
       CHECK(has(error_of([&] { fixture.builder.register_node<TwiceKey>("TwiceKey"); }), "node type 'TwiceKey' declares key 'k' twice"));
       CHECK(has(error_of([&] { fixture.builder.register_node<BracedKey>("BracedKey"); }), "declares ReadonlyUse with an invalid key '{k}'"));
-      CHECK(has(error_of([&] { fixture.builder.register_node<RootKey>("RootKey"); }), "declares ReadonlyUse with an invalid key '@k'"));
+      CHECK(has(error_of([&] { fixture.builder.register_node<RootKey>("RootKey"); }), "declares ReadonlyUse with an invalid key '@@k'"));
       CHECK(has(error_of([&] { fixture.builder.register_condition<WritingCondition>("WritingCondition"); }),
                 "condition 'WritingCondition' declares Use 'k', but conditions cannot write"));
 

@@ -54,6 +54,7 @@ struct Approach : Action {
 - `ReadonlyUse<T>` only reads, like `In<T>`. Conditions can only use this one
 - Treated the same as a port written as `{robot_pose}`. Types are checked in `build`
 - Inside a SubTree the key is remapped like any other key. Connect it from the caller with `robot_pose="{pose}"` or `_autoremap`
+- Writing the key as `@robot_pose` points to the root `robot_pose` from a SubTree at any depth (same as `{@key}` in XML). No argument is needed. Use it for values the robot has only one of
 - Attributes in definition files cannot point to it. A key may share its name with a port
 
 ## Custom types

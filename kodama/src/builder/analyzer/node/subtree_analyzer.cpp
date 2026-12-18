@@ -56,7 +56,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
       std::string target = strip_braces(attribute_value);
 
       if (is_root_key(target)) {
-        add_root_key(strip_root_mark(target), key, element.location);
+        context_.usage.add_root_key(strip_root_mark(target), key, element.location);
         continue;
       }
 
@@ -78,7 +78,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
     }
   }
 
-  for (auto& [key, entry] : callee.signature.root_keys) add_root_key(key, entry, entry.location);
+  for (auto& [key, entry] : callee.signature.root_keys) context_.usage.add_root_key(key, entry, entry.location);
 
   if (scope.autoremap) {
     for (auto& [key, entry] : callee.signature.keys) {
@@ -109,26 +109,6 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
 
   NodeRemapper remapper([&](const std::string& key) { return scope.resolve(key); }, &callee.signature, id + "/");
   return remapper.remap(*callee.root);
-}
-
-void SubTreeAnalyzer::add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location) {
-  ir::Signature::Key added = entry;
-  added.location = location;
-
-  auto [found, inserted] = context_.usage.root_keys.emplace(key, added);
-  if (inserted) return;
-
-  if (!compatible(found->second, added)) {
-    fail(
-        location,
-        "'@" + key + "' is " + describe(added) + " here, but " + describe(found->second) + " in " + to_string(found->second.location));
-  }
-
-  found->second.written |= added.written;
-  if (!found->second.type || (added.exact && !found->second.exact)) {
-    found->second.type = added.type;
-    found->second.exact = added.exact;
-  }
 }
 
 }  // namespace kodama::builder
