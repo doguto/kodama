@@ -59,7 +59,7 @@ std::unique_ptr<script::Expression> ScriptBuilder::build_case_condition(const st
   return condition;
 }
 
-void ScriptBuilder::check_expression(const script::Expression& expression) {
+void ScriptBuilder::check_expression(script::Expression& expression) {
   for (auto& child : expression.children) check_expression(child);
 
   if (expression.operation == script::Operation::Variable && is_root_key(expression.text)) {
@@ -109,6 +109,12 @@ void ScriptBuilder::check_expression(const script::Expression& expression) {
     bool given = false;
     for (auto& argument : arguments) given |= argument.port == port.name;
     if (!given) fail(expression.location, expression.text + " requires argument '" + port.name + "'");
+  }
+
+  // ReadonlyUse は、引数に {key} と書いたのと同じに扱う
+  for (auto& use : schema->uses) {
+    add_use(context_.usage, use, expression.location);
+    expression.arguments.push_back({use_port_name(use.key), true, use.key, expression.location});
   }
 }
 

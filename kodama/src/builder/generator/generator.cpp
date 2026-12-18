@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "builder/generator/flat_tree.hpp"
+#include "builder/helper/key_notation_helper.hpp"
 #include "kodama/runtime/action.hpp"
 #include "kodama/runtime/control.hpp"
 #include "kodama/component/condition.hpp"
@@ -56,9 +57,10 @@ std::string where(const ir::Node& node) { return to_string(node.location) + ": "
 // ports の引数でポートをスロットへ結びつける。引数の無いポートはデフォルト値
 void bind_ports(const std::vector<PortDeclaration>& declarations, const ir::Ports& ports, Blackboard& blackboard, const std::string& head) {
   for (auto& port : declarations) {
+    const std::string name = port.fixed_key ? use_port_name(port.name) : port.name;
     const ir::Argument* argument = nullptr;
     for (auto& [port_name, given] : ports) {
-      if (port_name == port.name) argument = &given;
+      if (port_name == name) argument = &given;
     }
 
     SlotBase* slot;

@@ -15,6 +15,29 @@ const NodeSchema::Port* NodeSchema::port(const std::string_view name) const {
   return nullptr;
 }
 
+namespace {
+
+void add_use(const std::string& id, NodeCategory category, const PortDeclaration& declaration, NodeSchema& schema) {
+  const std::string& key = declaration.name;
+  const char* kind = declaration.output ? "Use" : "ReadonlyUse";
+
+  // XML の {key} の中身と同じ形だけを許す。'@' 付きは根のキー
+  const std::string name = !key.empty() && key[0] == '@' ? key.substr(1) : key;
+  if (name.empty() || name.find_first_of("{}@") != std::string::npos) {
+    throw Error("node type '" + id + "' declares " + kind + " with an invalid key '" + key + "'");
+  }
+  for (auto& other : schema.uses) {
+    if (other.key == key) throw Error("node type '" + id + "' declares key '" + key + "' twice");
+  }
+  if (category == NodeCategory::Condition && declaration.output) {
+    throw Error("condition '" + id + "' declares Use '" + key + "', but conditions cannot write");
+  }
+
+  schema.uses.push_back({key, declaration.output, declaration.type});
+}
+
+}  // namespace
+
 void NodeCatalog::add(const std::string& id, ComponentFactory factory, NodeCategory category) {
   NodeSchema schema;
   schema.category = category;
@@ -35,6 +58,11 @@ void NodeCatalog::add(const std::string& id, ComponentFactory factory, NodeCateg
   }
 
   for (auto& port : declarations) {
+    if (port.fixed_key) {
+      add_use(id, category, port, schema);
+      continue;
+    }
+
     for (auto& other : schema.ports) {
       if (other.name == port.name) throw Error("node type '" + id + "' declares port '" + port.name + "' twice");
     }
