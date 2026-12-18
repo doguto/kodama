@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <string>
 
-#include "world.hpp"
+#include "commands.hpp"
 
 using namespace kodama;
 using std::chrono::milliseconds;
@@ -52,9 +52,9 @@ struct WaitForItem : Action {
 
 // Retry の動きを見せるため、1回おきに失敗する
 struct Grasp : Action {
-  explicit Grasp(World& world) : world(world) {}
+  explicit Grasp(Commands& commands) : commands(commands) {}
 
-  World& world;
+  Commands& commands;
   Out<bool> holding{this, "holding"};
   int attempts = 0;
 
@@ -65,33 +65,33 @@ struct Grasp : Action {
     }
 
     std::printf("[Grasp] ok\n");
-    world.item_present = false;
+    commands.grasps.fetch_add(1);
     holding.set(true);
     return Status::Success;
   }
 };
 
 struct Charge : Action {
-  explicit Charge(World& world) : world(world) {}
+  explicit Charge(Commands& commands) : commands(commands) {}
 
-  World& world;
+  Commands& commands;
   In<double> battery{this, "battery"};
   In<double> target{this, "target"};
 
   Status on_tick() override {
-    if (!world.charging) {
-      world.charging = true;
+    if (!commands.charging) {
+      commands.charging = true;
       std::printf("[Charge] start (battery %.2f)\n", *battery);
     }
 
     if (*battery < *target) return Status::Running;
 
-    world.charging = false;
+    commands.charging = false;
     std::printf("[Charge] done (battery %.2f)\n", *battery);
     return Status::Success;
   }
 
   void on_halt() override {
-    world.charging = false;
+    commands.charging = false;
   }
 };
