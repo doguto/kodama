@@ -1,23 +1,34 @@
 #include "builder/optimizer/sync_group_optimizer.hpp"
 
+#include <iterator>
 #include <vector>
+
+#include "builder/ir/action.hpp"
+#include "builder/ir/constant.hpp"
+#include "builder/ir/control.hpp"
+#include "builder/ir/script.hpp"
+#include "builder/ir/single_child_node.hpp"
+#include "core/as.hpp"
 
 namespace kodama::builder {
 
+using ir::ControlKind;
+
 namespace {
 
-Kind sync_kind_of(const Kind kind) { return kind == Kind::Fallback ? Kind::SyncFallback : Kind::SyncSequence; }
+ControlKind sync_kind_of(const ControlKind kind) { return kind == ControlKind::Fallback ? ControlKind::SyncFallback : ControlKind::SyncSequence; }
 
 }  // namespace
 
 void SyncGroupOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
-  if (auto* decorator = ir::as<ir::Decorator>(*node)) optimize(decorator->child);
+  if (auto* parent = dynamic_cast<ir::SingleChildNode*>(node.get())) optimize(parent->child);
+  if (auto* parent = dynamic_cast<ir::MultipleChildrenNode*>(node.get())) {
+    for (auto& child : parent->children) optimize(child);
+  }
 
-  auto* control = ir::as<ir::Control>(*node);
+  auto* control = as<ir::Control>(*node);
   if (!control) return;
-  for (auto& child : control->children) optimize(child);
-
-  if (control->kind != Kind::Sequence && control->kind != Kind::Fallback) return;
+  if (control->kind != ControlKind::Sequence && control->kind != ControlKind::Fallback) return;
 
   // 子が全部すぐ終わるなら、このノードをまとめたものにする
   bool all_sync = true;
@@ -35,12 +46,11 @@ void SyncGroupOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
     while (last < children.size() && is_sync(*children[last])) last++;
 
     if (last - first >= 2) {
-      auto group = std::make_unique<ir::Control>();
-      group->kind = sync_kind_of(control->kind);
-      group->name = control->name;
-      group->location = children[first]->location;
-      for (size_t index = first; index < last; index++) group->children.push_back(std::move(children[index]));
-      grouped.push_back(std::move(group));
+      std::vector<std::unique_ptr<ir::Node>> members(
+          std::make_move_iterator(children.begin() + (long)first), std::make_move_iterator(children.begin() + (long)last));
+      const Location location = members.front()->location;
+      grouped.push_back(std::make_unique<ir::Control>(control->name, location, sync_kind_of(control->kind), std::move(members)));
+
       first = last;
       continue;
     }
@@ -52,13 +62,13 @@ void SyncGroupOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
 }
 
 bool SyncGroupOptimizer::is_sync(const ir::Node& node) const {
-  if (ir::as<ir::Script>(node) || ir::as<ir::Constant>(node)) return true;
+  if (as<ir::Script>(node) || as<ir::Constant>(node)) return true;
 
-  if (auto* control = ir::as<ir::Control>(node)) return control->kind == Kind::SyncSequence || control->kind == Kind::SyncFallback;
+  if (auto* control = as<ir::Control>(node)) return control->kind == ControlKind::SyncSequence || control->kind == ControlKind::SyncFallback;
 
-  if (auto* action = ir::as<ir::Action>(node)) {
-    const NodeSchema* schema = catalog_.find(action->type);
-    return schema && schema->category == NodeCategory::SyncAction;
+  if (auto* action = as<ir::Action>(node)) {
+    const ComponentSchema* schema = registry_.find(action->type);
+    return schema && schema->category == ComponentCategory::SyncAction;
   }
 
   return false;

@@ -1,6 +1,6 @@
 #include "builder/analyzer/scope.hpp"
 
-#include "builder/helper/key_notation_helper.hpp"
+#include "builder/analyzer/key_notation.hpp"
 
 namespace kodama::builder {
 

@@ -1,7 +1,6 @@
 #pragma once
 #include "builder/analyzer/tree_context.hpp"
-#include "builder/ir.hpp"
-#include "builder/parser/xml.hpp"
+#include "builder/parser/xml_parser.hpp"
 
 namespace kodama::builder {
 

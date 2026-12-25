@@ -4,9 +4,11 @@
 #include <string>
 #include <vector>
 
-#include "builder/ir.hpp"
+#include "builder/ir/signature.hpp"
 #include "kodama/core/location.hpp"
-#include "script/ast.hpp"
+#include "script/ast/expression.hpp"
+#include "script/ast/statement.hpp"
+#include "script/check/type.hpp"
 
 namespace kodama::builder {
 
@@ -30,9 +32,8 @@ struct KeyUsage {
   std::vector<ScriptUse> script_uses;
   std::set<std::string, std::less<>> written;
 
-  // 指す先の条件式と文の並びは、ノードを組み立てた側が生かしておく
-  std::vector<const script::Expression*> conditions;
-  std::vector<const std::vector<script::Statement>*> scripts;
+  std::vector<script::ExpressionPointer> conditions;
+  std::vector<script::Statement> statements;
 
   std::map<std::string, ir::Signature::Key, std::less<>> root_keys;
 };

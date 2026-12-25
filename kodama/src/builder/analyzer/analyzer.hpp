@@ -4,9 +4,9 @@
 #include <string_view>
 #include <vector>
 
-#include "builder/catalog.hpp"
-#include "builder/ir.hpp"
-#include "builder/parser/xml.hpp"
+#include "builder/component_registry.hpp"
+#include "builder/ir/tree.hpp"
+#include "builder/parser/xml_parser.hpp"
 
 namespace kodama::builder {
 
@@ -22,8 +22,8 @@ class Analyzer {
   };
 
   // existing_keys は build に渡された Blackboard にすでにあるキーの型
-  Analyzer(const NodeCatalog& catalog, ir::KeyTypeTable existing_keys, Options options)
-      : catalog_(catalog), existing_keys_(std::move(existing_keys)), options_(options) {}
+  Analyzer(const ComponentRegistry& registry, ir::KeyTypeTable existing_keys, Options options)
+      : registry_(registry), existing_keys_(std::move(existing_keys)), options_(options) {}
 
   // documents は定義ファイルごとの <Kodama>。ツリーの id はファイルをまたいで一意でなければならない。
   // 入口以外のツリーも検査する
@@ -39,7 +39,7 @@ class Analyzer {
  private:
   void analyze_trees(GlobalContext& context, const std::vector<const xml::Element*>& elements, std::string_view entry_tree_id) const;
 
-  const NodeCatalog& catalog_;
+  const ComponentRegistry& registry_;
   ir::KeyTypeTable existing_keys_;
   Options options_;
 };

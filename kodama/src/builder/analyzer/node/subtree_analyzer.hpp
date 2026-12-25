@@ -3,8 +3,9 @@
 #include <string>
 
 #include "builder/analyzer/tree_context.hpp"
-#include "builder/ir.hpp"
-#include "builder/parser/xml.hpp"
+#include "builder/ir/node.hpp"
+#include "builder/ir/signature.hpp"
+#include "builder/parser/xml_parser.hpp"
 
 namespace kodama::builder {
 
@@ -17,6 +18,9 @@ class SubTreeAnalyzer {
   std::unique_ptr<ir::Node> analyze(const xml::Element& element);
 
  private:
+  // 呼び出し先のキー entry につながる、呼び出し側のキー key の使われ方を記録する
+  void add_key_use(const std::string& key, const ir::Signature::Key& entry, const Location& location);
+
   void add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location);
 
   TreeContext& context_;

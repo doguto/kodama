@@ -2,9 +2,9 @@
 #include <map>
 #include <string>
 
-#include "builder/ir.hpp"
+#include "builder/ir/signature.hpp"
 #include "kodama/blackboard/slot.hpp"
-#include "script/ast.hpp"
+#include "script/check/type.hpp"
 
 namespace kodama::builder {
 

@@ -6,7 +6,7 @@
 namespace kodama {
 
 namespace builder {
-class Generator;
+class NodeGenerator;
 }
 
 // 子を1つ持つノード。TreeBuilder::register_node<T>("Name") で登録し、XML では子を1つ書く。
@@ -18,7 +18,7 @@ class Decorator : public Node {
   NodeResult enter_child() const { return running_child(child_); }
 
  private:
-  friend class builder::Generator;
+  friend class builder::NodeGenerator;
 
   uint32_t child_ = 0;
 };

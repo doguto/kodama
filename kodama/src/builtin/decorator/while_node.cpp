@@ -2,7 +2,7 @@
 
 namespace kodama::builtin {
 
-WhileNode::WhileNode(std::unique_ptr<script::BooleanExpression> condition, const int32_t loop_count, const Status otherwise)
+WhileNode::WhileNode(std::unique_ptr<script::BooleanEvaluator> condition, const int32_t loop_count, const Status otherwise)
     : condition_(std::move(condition)), loop_count_(loop_count), otherwise_(otherwise) {
   enable_check();
 }

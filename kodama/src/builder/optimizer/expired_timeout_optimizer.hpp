@@ -1,7 +1,7 @@
 #pragma once
 #include <memory>
 
-#include "builder/ir.hpp"
+#include "builder/ir/node.hpp"
 
 namespace kodama::builder {
 

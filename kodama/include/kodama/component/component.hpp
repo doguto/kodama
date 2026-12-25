@@ -9,7 +9,8 @@
 namespace kodama {
 
 namespace builder {
-class Generator;
+class ComponentInstantiator;
+class NodeGenerator;
 }
 
 // In<T> / Out<T> が持ち主に登録する、ポート1つの宣言
@@ -43,11 +44,12 @@ class Component {
   void declare_port(PortDeclaration declaration);
 
  protected:
-  // 作ったあとで Generator が設定するので、コンストラクタの中では使えない
+  // 作ったあとで builder が設定するので、コンストラクタの中では使えない
   Context& context() const { return *context_; }
 
  private:
-  friend class builder::Generator;
+  friend class builder::ComponentInstantiator;
+  friend class builder::NodeGenerator;
 
   Context* context_ = nullptr;
 };

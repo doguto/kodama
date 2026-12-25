@@ -5,10 +5,12 @@
 #include <string_view>
 #include <vector>
 
-#include "builder/analyzer/literal_reader.hpp"
-#include "builder/catalog.hpp"
-#include "builder/ir.hpp"
-#include "builder/parser/xml.hpp"
+#include "builder/analyzer/literal_checker.hpp"
+#include "builder/component_registry.hpp"
+#include "builder/ir/node.hpp"
+#include "builder/ir/signature.hpp"
+#include "builder/ir/variable_declaration.hpp"
+#include "builder/parser/xml_parser.hpp"
 
 namespace kodama::builder {
 
@@ -24,14 +26,14 @@ struct AnalyzedTree {
   std::map<std::string, ir::Signature::Key, std::less<>> keys;
 
   // 自分の <Variable> と、非公開キーになった呼び出し先の変数
-  std::vector<ir::Variable> variables;
+  std::vector<ir::VariableDeclaration> variables;
 };
 
 // Analyzer::analyze() 1回の解析全体で共有するもの
 struct GlobalContext {
-  GlobalContext(const NodeCatalog& catalog, bool strict) : catalog(catalog), strict(strict) {}
+  GlobalContext(const ComponentRegistry& registry, bool strict) : registry(registry), strict(strict) {}
 
-  const NodeCatalog& catalog;
+  const ComponentRegistry& registry;
 
   // 登録されていない種別をエラーにし、すべてのキーの型を確定させる
   bool strict;
@@ -45,7 +47,7 @@ struct GlobalContext {
   // 解析中のツリーの id の並び。再帰呼び出しを見つけるのに使う
   std::vector<std::string> call_stack;
 
-  LiteralReader literals;
+  LiteralChecker literals;
 };
 
 }  // namespace kodama::builder

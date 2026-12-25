@@ -1,5 +1,5 @@
 #pragma once
-#include "builder/ir.hpp"
+#include "builder/ir/tree.hpp"
 #include "kodama/blackboard/blackboard.hpp"
 
 namespace kodama::builder {

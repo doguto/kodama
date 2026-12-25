@@ -1,17 +1,19 @@
 #include "builder/optimizer/constant_leaf_optimizer.hpp"
 
-#include "builder/helper/replace_node_helper.hpp"
+#include "builder/ir/action.hpp"
+#include "builder/ir/constant.hpp"
+#include "core/as.hpp"
 
 namespace kodama::builder {
 
 bool ConstantLeafOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
-  const ir::Action* action = ir::as<ir::Action>(*node);
+  auto* action = as<ir::Action>(*node);
   if (!action) return false;
 
-  const NodeSchema* schema = catalog_.find(action->type);
-  if (!schema || !schema->has_no_effect()) return false;
+  const ComponentSchema* schema = registry_.find(action->type);
+  if (!schema || !schema->constant) return false;
 
-  node = replace_with_constant_node(*schema->constant, *node);
+  node = std::make_unique<ir::Constant>(action->name, action->location, *schema->constant);
   return true;
 }
 

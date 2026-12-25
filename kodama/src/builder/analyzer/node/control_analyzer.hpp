@@ -1,11 +1,10 @@
 #pragma once
 #include <memory>
-#include <string>
 
-#include "builder/analyzer/control_specification.hpp"
 #include "builder/analyzer/tree_context.hpp"
-#include "builder/ir.hpp"
-#include "builder/parser/xml.hpp"
+#include "builder/ir/control.hpp"
+#include "builder/ir/node.hpp"
+#include "builder/parser/xml_element.hpp"
 
 namespace kodama::builder {
 
@@ -14,8 +13,14 @@ class ControlAnalyzer {
  public:
   explicit ControlAnalyzer(TreeContext& context) : context_(context) {}
 
-  std::unique_ptr<ir::Node> analyze(
-      const xml::Element& element, const ControlSpecification& specification);
+  // 属性の無いもの
+  std::unique_ptr<ir::Node> analyze(const xml::Element& element, ir::ControlKind kind) const;
+
+  // <Parallel success_count failure_count>
+  std::unique_ptr<ir::Node> analyze_parallel(const xml::Element& element) const;
+
+  // <ParallelAll max_failures>
+  std::unique_ptr<ir::Node> analyze_parallel_all(const xml::Element& element) const;
 
  private:
   TreeContext& context_;

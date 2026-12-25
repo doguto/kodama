@@ -1,45 +1,63 @@
 #include "builder/analyzer/node/if_analyzer.hpp"
 
-#include <charconv>
+#include <cstdint>
+#include <optional>
+#include <string>
 
 #include "builder/analyzer/diagnostics.hpp"
-#include "builder/analyzer/node_analyzer.hpp"
+#include "builder/analyzer/node/node_analyzer.hpp"
 #include "builder/analyzer/script_builder.hpp"
+#include "builder/ir/if.hpp"
+#include "builder/ir/while.hpp"
 #include "kodama/core/status.hpp"
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> IfAnalyzer::analyze(const xml::Element& element) {
-  const bool is_while = element.name == "While";
-  if (is_while) check_attributes(element, {"if", "else", "loop_count"});
-  else check_attributes(element, {"if", "else"});
+namespace {
+
+void require_only_child(const xml::Element& element) {
   if (element.children.size() != 1) fail(element, "<" + element.name + "> must have exactly one child");
+}
 
-  Status otherwise = is_while ? Status::Failure : Status::Success;
-  if (const std::string* else_value = element.get_attribute_value("else")) {
-    if (*else_value == "Failure" || *else_value == "FAILURE") otherwise = Status::Failure;
-    else if (*else_value == "Success" || *else_value == "SUCCESS") otherwise = Status::Success;
-    else fail(element, "<" + element.name + "> else must be Success or Failure");
-  }
+// 属性 else。条件が偽のときの Status
+Status read_otherwise(const xml::Element& element, const Status default_status) {
+  const std::string* value = element.get_attribute_value("else");
+  if (!value) return default_status;
+  if (*value == "Failure" || *value == "FAILURE") return Status::Failure;
+  if (*value == "Success" || *value == "SUCCESS") return Status::Success;
+  fail(element, "<" + element.name + "> else must be Success or Failure");
+}
 
-  int32_t loop_count = -1;
-  if (const std::string* loop_count_value = is_while ? element.get_attribute_value("loop_count") : nullptr) {
-    const char* text_end = loop_count_value->data() + loop_count_value->size();
-    auto [parsed_end, error_code] = std::from_chars(loop_count_value->data(), text_end, loop_count);
-    if (error_code != std::errc() || parsed_end != text_end || loop_count == 0 || loop_count < -1) {
-      fail(element, "<While> loop_count must be -1 (endless) or a positive integer");
-    }
-  }
+int32_t read_loop_count(const xml::Element& element) {
+  const std::string* value = element.get_attribute_value("loop_count");
+  if (!value) return -1;
 
-  auto out = std::make_unique<ir::Decorator>();
-  out->name = element.name;
-  out->location = element.location;
-  out->kind = is_while ? Kind::While : Kind::If;
-  if (is_while) out->parameter = loop_count;
-  out->second_parameter = static_cast<int32_t>(otherwise);
-  out->condition = ScriptBuilder(context_).build_condition(element);
-  out->child = NodeAnalyzer(context_).analyze(element.children[0]);
-  return out;
+  const std::optional<int32_t> loop_count = parse_integer(*value);
+  if (!loop_count || *loop_count == 0 || *loop_count < -1) fail(element, "<While> loop_count must be -1 (endless) or a positive integer");
+  return *loop_count;
+}
+
+}  // namespace
+
+std::unique_ptr<ir::Node> IfAnalyzer::analyze_if(const xml::Element& element) const {
+  check_attributes(element, {"if", "else"});
+  require_only_child(element);
+
+  const Status otherwise = read_otherwise(element, Status::Success);
+  script::ExpressionPointer condition = ScriptBuilder(context_).build_condition(element);
+  std::unique_ptr<ir::Node> child = NodeAnalyzer(context_).analyze_only_child(element);
+  return std::make_unique<ir::If>(element.name, element.location, std::move(condition), otherwise, std::move(child));
+}
+
+std::unique_ptr<ir::Node> IfAnalyzer::analyze_while(const xml::Element& element) const {
+  check_attributes(element, {"if", "else", "loop_count"});
+  require_only_child(element);
+
+  const Status otherwise = read_otherwise(element, Status::Failure);
+  const int32_t loop_count = read_loop_count(element);
+  script::ExpressionPointer condition = ScriptBuilder(context_).build_condition(element);
+  std::unique_ptr<ir::Node> child = NodeAnalyzer(context_).analyze_only_child(element);
+  return std::make_unique<ir::While>(element.name, element.location, std::move(condition), otherwise, loop_count, std::move(child));
 }
 
 }  // namespace kodama::builder

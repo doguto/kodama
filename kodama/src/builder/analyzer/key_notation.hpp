@@ -1,0 +1,21 @@
+#pragma once
+#include <string>
+
+#include "builder/ir/port.hpp"
+
+namespace kodama::builder {
+
+// 定義ファイルでのキーの書き方。"{key}" はキー、それ以外はリテラル。
+// "@key" は根に求めるキーで、SubTree の引数にだけ書ける
+
+bool is_key(const std::string& raw);
+
+std::string strip_braces(const std::string& raw);
+
+ir::Argument argument_of(const std::string& resolved);
+
+bool is_root_key(const std::string& key);
+
+std::string strip_root_mark(const std::string& key);
+
+}  // namespace kodama::builder

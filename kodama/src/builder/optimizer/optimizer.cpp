@@ -1,10 +1,11 @@
 #include "builder/optimizer/optimizer.hpp"
 
+#include "builder/ir/multiple_children_node.hpp"
+#include "builder/ir/single_child_node.hpp"
 #include "builder/optimizer/constant_child_optimizer.hpp"
 #include "builder/optimizer/constant_leaf_optimizer.hpp"
 #include "builder/optimizer/expired_timeout_optimizer.hpp"
 #include "builder/optimizer/flatten_optimizer.hpp"
-#include "builder/optimizer/literal_branch_optimizer.hpp"
 #include "builder/optimizer/literal_case_optimizer.hpp"
 #include "builder/optimizer/literal_condition_optimizer.hpp"
 #include "builder/optimizer/script_fold_optimizer.hpp"
@@ -21,14 +22,15 @@ void Optimizer::optimize(ir::Tree& tree) const {
   optimize(tree.root);
 
   // 書き換えが済んだ木で、すぐ終わる子をまとめる。まとめたあとはほかの Optimizer に見せない
-  SyncGroupOptimizer(catalog_).optimize(tree.root);
+  SyncGroupOptimizer(registry_).optimize(tree.root);
   SlotLayoutOptimizer(blackboard_).optimize(tree);
 }
 
 void Optimizer::optimize(std::unique_ptr<ir::Node>& node) const {
-  if (auto* decorator = ir::as<ir::Decorator>(*node)) optimize(decorator->child);
-  if (auto* control = ir::as<ir::Control>(*node))
-    for (auto& child : control->children) optimize(child);
+  if (auto* parent = dynamic_cast<ir::SingleChildNode*>(node.get())) optimize(parent->child);
+  if (auto* parent = dynamic_cast<ir::MultipleChildrenNode*>(node.get())) {
+    for (auto& child : parent->children) optimize(child);
+  }
 
   while (rewrite(node)) {
   }
@@ -38,10 +40,9 @@ void Optimizer::optimize(std::unique_ptr<ir::Node>& node) const {
 // 定数が消えて隣り合った Script をまとめ、最後に子が1つになった制御ノードを外す
 bool Optimizer::rewrite(std::unique_ptr<ir::Node>& node) const {
   bool changed = false;
-  changed |= ConstantLeafOptimizer(catalog_).optimize(node);
+  changed |= ConstantLeafOptimizer(registry_).optimize(node);
   changed |= ScriptFoldOptimizer().optimize(node);
   changed |= LiteralConditionOptimizer().optimize(node);
-  changed |= LiteralBranchOptimizer().optimize(node);
   changed |= LiteralCaseOptimizer().optimize(node);
   changed |= TransparentDecoratorOptimizer().optimize(node);
   changed |= ExpiredTimeoutOptimizer().optimize(node);
