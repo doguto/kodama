@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/key_notation.hpp"
@@ -34,9 +35,8 @@ std::vector<Location> positions_of(const Element& element, const std::string_vie
 
 script::ExpressionPointer ScriptBuilder::build_condition(const Element& element) {
   script::ExpressionPointer condition =
-      script::parse_condition(require_attribute(element, "if"), file_name_of(element), positions_of(element, "if"));
+      resolve(script::parse_condition(require_attribute(element, "if"), file_name_of(element), positions_of(element, "if")));
 
-  check_expression(*condition);
   context_.usage.conditions.push_back(condition);
   return condition;
 }
@@ -47,7 +47,7 @@ std::vector<script::Statement> ScriptBuilder::build_statements(const Element& el
 
   for (auto& statement : statements) {
     if (is_root_key(statement.variable)) fail(statement.location, root_key_message);
-    check_expression(*statement.value);
+    statement.value = resolve(statement.value);
 
     context_.usage.written.insert(statement.variable);
     context_.usage.statements.push_back(statement);
@@ -76,24 +76,33 @@ script::ExpressionPointer ScriptBuilder::build_case_condition(
   return condition;
 }
 
-void ScriptBuilder::check_expression(const script::Expression& expression) {
-  if (auto* variable = as<script::Variable>(expression); variable && is_root_key(variable->key)) fail(variable->location, root_key_message);
-  if (auto* call = as<script::Call>(expression)) check_call(*call);
-  if (auto* unary = as<script::Unary>(expression)) check_expression(*unary->operand);
+script::ExpressionPointer ScriptBuilder::resolve(const script::ExpressionPointer& expression) {
+  if (auto* variable = as<script::Variable>(*expression); variable && is_root_key(variable->key)) fail(variable->location, root_key_message);
+  if (auto* call = as<script::Call>(*expression)) return resolve_call(expression, *call);
 
-  if (auto* binary = as<script::Binary>(expression)) {
-    check_expression(*binary->left);
-    check_expression(*binary->right);
+  if (auto* unary = as<script::Unary>(*expression)) {
+    return std::make_shared<script::Unary>(unary->location, unary->unary_operator, resolve(unary->operand));
   }
 
-  if (auto* conditional = as<script::Conditional>(expression)) {
-    check_expression(*conditional->condition);
-    check_expression(*conditional->when_true);
-    check_expression(*conditional->when_false);
+  // 誤りが複数あれば前から順に見つけるよう、部分式を1つずつ調べる
+  if (auto* binary = as<script::Binary>(*expression)) {
+    script::ExpressionPointer left = resolve(binary->left);
+    script::ExpressionPointer right = resolve(binary->right);
+    return std::make_shared<script::Binary>(binary->location, binary->binary_operator, std::move(left), std::move(right));
   }
+
+  if (auto* conditional = as<script::Conditional>(*expression)) {
+    script::ExpressionPointer condition = resolve(conditional->condition);
+    script::ExpressionPointer when_true = resolve(conditional->when_true);
+    script::ExpressionPointer when_false = resolve(conditional->when_false);
+    return std::make_shared<script::Conditional>(
+        conditional->location, std::move(condition), std::move(when_true), std::move(when_false));
+  }
+
+  return expression;
 }
 
-void ScriptBuilder::check_call(const script::Call& call) {
+script::ExpressionPointer ScriptBuilder::resolve_call(const script::ExpressionPointer& expression, const script::Call& call) {
   const ComponentSchema* schema = context_.global.registry.find(call.condition);
   if (!schema && context_.global.strict) fail(call.location, "unknown condition '" + call.condition + "'");
   if (schema && schema->category != ComponentCategory::Condition) {
@@ -108,13 +117,23 @@ void ScriptBuilder::check_call(const script::Call& call) {
     check_argument(call, *argument, schema);
   }
 
-  if (!schema) return;
+  if (!schema) return expression;
   for (auto& port : schema->ports) {
     if (port.has_default) continue;
 
     const bool is_given = std::any_of(arguments.begin(), arguments.end(), [&](auto& argument) { return argument.port == port.name; });
     if (!is_given) fail(call.location, call.condition + " requires argument '" + port.name + "'");
   }
+
+  if (schema->uses.empty()) return expression;
+
+  // ReadonlyUse は、引数に {key} と書いたのと同じに扱う
+  std::vector<script::CallArgument> resolved_arguments = arguments;
+  for (auto& use : schema->uses) {
+    add_use(context_.usage, use, call.location);
+    resolved_arguments.push_back({use_port_name(use.key), true, use.key, call.location});
+  }
+  return std::make_shared<script::Call>(call.location, call.condition, std::move(resolved_arguments));
 }
 
 void ScriptBuilder::check_argument(const script::Call& call, const script::CallArgument& argument, const ComponentSchema* schema) {

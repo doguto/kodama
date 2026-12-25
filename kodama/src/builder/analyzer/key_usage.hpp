@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "builder/component_schema.hpp"
 #include "builder/ir/signature.hpp"
 #include "kodama/core/location.hpp"
 #include "script/ast/expression.hpp"
@@ -35,7 +36,14 @@ struct KeyUsage {
   std::vector<script::ExpressionPointer> conditions;
   std::vector<script::Statement> statements;
 
+  // 根に求めるキー（'@' を外した名前）。SubTree の引数の {@key} と、'@' 付きの Use / ReadonlyUse が積む
   std::map<std::string, ir::Signature::Key, std::less<>> root_keys;
+
+  // 同じキーがすでに求められていれば、型が合うかを確かめてまとめる
+  void add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location);
 };
+
+// ノードの ReadonlyUse / Use を、キーの使われ方に加える
+void add_use(KeyUsage& usage, const ComponentSchema::Use& use, Location location);
 
 }  // namespace kodama::builder

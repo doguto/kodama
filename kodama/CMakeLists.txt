@@ -15,6 +15,7 @@ add_library(kodama
   src/builder/analyzer/diagnostics.cpp
   src/builder/analyzer/key_notation.cpp
   src/builder/analyzer/key_type.cpp
+  src/builder/analyzer/key_usage.cpp
   src/builder/analyzer/literal_checker.cpp
   src/builder/analyzer/node/attribute_reader.cpp
   src/builder/analyzer/node/control_analyzer.cpp

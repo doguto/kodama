@@ -21,8 +21,6 @@ class SubTreeAnalyzer {
   // 呼び出し先のキー entry につながる、呼び出し側のキー key の使われ方を記録する
   void add_key_use(const std::string& key, const ir::Signature::Key& entry, const Location& location);
 
-  void add_root_key(const std::string& key, const ir::Signature::Key& entry, Location location);
-
   TreeContext& context_;
 };
 

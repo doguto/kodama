@@ -34,6 +34,29 @@ struct Approach : Action {
 - 同じキーを別の型のポートで使うと `build` でエラー
 - 宣言にないポート名、既定値のないポートの省略も `build` でエラー
 
+## 決まったキーを使う
+
+定義ファイルに書かず、C++ でキーを決めて結ぶ.
+
+```cpp
+struct Localize : Action {
+  Use<Pose> pose{this, "robot_pose"};
+  ...
+};
+
+struct Approach : Action {
+  ReadonlyUse<Pose> pose{this, "robot_pose"};
+  ...
+};
+```
+
+- `Use<T>` は読み書き. `In<T>` の読み取りと `Out<T>` の書き込みの両方が使える
+- `ReadonlyUse<T>` は読み取りだけ. `In<T>` と同じ使い方. Condition が使えるのはこちらだけ
+- 属性に `{robot_pose}` と書いたポートと同じ扱い. 型の照合も `build` で行う
+- SubTree の中ではほかのキーと同じく付け替わる. 呼び出し側の `robot_pose="{pose}"` や `_autoremap` でつなぐ
+- キーを `@robot_pose` と書くと、どの深さの SubTree からでも根の `robot_pose` を指す（XML の `{@key}` と同じ）. 引数で渡さなくてよい. ロボットに1つしかない値に使う
+- 定義ファイルの属性では指せない. ポートと同じ名前のキーも宣言できる
+
 ## 独自型
 
 リテラルで書けるのは `std::string`・数値・`bool`（`true`/`false`/`1`/`0`）. 独自型は `Parse` を特殊化.

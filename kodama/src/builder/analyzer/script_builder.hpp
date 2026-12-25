@@ -26,11 +26,12 @@ class ScriptBuilder {
   script::ExpressionPointer build_case_condition(const std::string& variable, const std::string& case_value, const Location& location);
 
  private:
+  // 変数と Condition の呼び出しを検査し、Condition の ReadonlyUse を呼び出しの引数に加えた式を返す。
   // ツリーの中身では '@' を使えない
-  void check_expression(const script::Expression& expression);
+  script::ExpressionPointer resolve(const script::ExpressionPointer& expression);
 
-  // Condition の呼び出しは、引数をポートとして検査する
-  void check_call(const script::Call& call);
+  // 引数はポートとして検査する
+  script::ExpressionPointer resolve_call(const script::ExpressionPointer& expression, const script::Call& call);
 
   // schema が nullptr なら未登録の Condition で、ポートの型は検査しない
   void check_argument(const script::Call& call, const script::CallArgument& argument, const ComponentSchema* schema);

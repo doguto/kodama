@@ -13,26 +13,35 @@
 #include <vector>
 
 #include "nodes.hpp"
-#include "world.hpp"
+#include "commands.hpp"
 
 using namespace kodama;
 using std::chrono::milliseconds;
 
 namespace {
 
-// ROS のコールバックなど、tick スレッドの外から値が届く部分の代わり
-void run_sensors(Tree& tree, World& world, const std::atomic<bool>& stop) {
+// 実機と外の世界の代わり。電池とコンベアの物はこのスレッドだけが持ち、観測を post で木に送る。
+// 木からの指令は Commands で受け取る
+void run_simulator(Tree& tree, const Commands& commands, const std::atomic<bool>& stop) {
   double battery = 1.0;
+  bool item_present = false;
+  uint32_t grasps = 0;
 
   for (int cycle = 1; !stop; cycle++) {
     std::this_thread::sleep_for(milliseconds(50));
 
-    battery = std::clamp(battery + (world.charging ? 0.06 : -0.02), 0.0, 1.0);
-    if (cycle % 10 == 0) world.item_present = true;
+    battery = std::clamp(battery + (commands.charging ? 0.06 : -0.02), 0.0, 1.0);
 
-    bool item_visible = world.item_present;
+    // 掴まれた物はコンベアから無くなる
+    const uint32_t current_grasps = commands.grasps;
+    if (current_grasps != grasps) {
+      grasps = current_grasps;
+      item_present = false;
+    }
+    if (cycle % 10 == 0) item_present = true;
+
     tree.post<double>("battery", battery);
-    tree.post<bool>("item_visible", item_visible);
+    tree.post<bool>("item_visible", item_present);
     tree.wake();
   }
 }
@@ -42,14 +51,14 @@ void run_sensors(Tree& tree, World& world, const std::atomic<bool>& stop) {
 int main() {
   const int64_t goal = 5;
 
-  World robot_world;
+  Commands commands;
 
   TreeBuilder builder;
   builder.register_condition<IsBatteryLow>("IsBatteryLow");
   builder.register_node<MoveTo>("MoveTo");
   builder.register_node<WaitForItem>("WaitForItem");
-  builder.register_node<Grasp>("Grasp", std::ref(robot_world));
-  builder.register_node<Charge>("Charge", std::ref(robot_world));
+  builder.register_node<Grasp>("Grasp", std::ref(commands));
+  builder.register_node<Charge>("Charge", std::ref(commands));
 
   // ツリーごとにファイルを分け、まとめて渡す。SubTree はファイルをまたいで引ける
   const std::vector<std::string> paths = {"trees/main.xml", "trees/pick_up.xml", "trees/recharge.xml"};
@@ -68,7 +77,7 @@ int main() {
   Blackboard& black_board = tree.blackboard();
 
   std::atomic<bool> stop{false};
-  std::thread sensors([&] { run_sensors(tree, robot_world, stop); });
+  std::thread simulator([&] { run_simulator(tree, commands, stop); });
 
   while (black_board.get<int64_t>("delivered") < goal) {
     if (tree.tick() != Status::Running) tree.initialize();
@@ -77,6 +86,6 @@ int main() {
   std::cout << "delivered " << goal << " items" << std::endl;
 
   stop = true;
-  sensors.join();
+  simulator.join();
   tree.halt();
 }

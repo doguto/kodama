@@ -236,5 +236,200 @@ int main() {
               "<Variable pose> is declared int, but it is Position"));
   }
 
+  // ReadonlyUse / Use: XML に書かず、C++ で決めたキーに結びつく。{key} のポートと同じに解析・付け替えされる
+  {
+    struct CountUp : Action {
+      ReadonlyUse<int> step{this, "step"};
+      Use<int> count{this, "count"};
+
+      Status on_tick() override {
+        count.set(*count + *step);
+        return Status::Success;
+      }
+    };
+    struct ReadCount : Action {
+      ReadonlyUse<int> count{this, "count"};
+      Out<int> copy{this, "copy"};
+
+      Status on_tick() override {
+        copy.set(*count);
+        return Status::Success;
+      }
+    };
+    struct CountAbove : Condition {
+      ReadonlyUse<int> count{this, "count"};
+      In<int> limit{this, "limit"};
+
+      bool evaluate() override { return *count > *limit; }
+    };
+    struct ReadCountAsDouble : Action {
+      ReadonlyUse<double> count{this, "count"};
+
+      Status on_tick() override { return Status::Success; }
+    };
+    fixture.builder.register_node<CountUp>("CountUp");
+    fixture.builder.register_node<ReadCount>("ReadCount");
+    fixture.builder.register_node<ReadCountAsDouble>("ReadCountAsDouble");
+    fixture.builder.register_condition<CountAbove>("CountAbove");
+
+    // 書いて、別のノード・Condition・スクリプトから読む。外からも名前で読める
+    {
+      auto blackboard = std::make_shared<Blackboard>();
+      blackboard->set("step", 2);
+      auto tree = fixture.build(
+          "<Sequence><CountUp/><CountUp/><ReadCount copy='{c}'/>"
+          "<If if='CountAbove(limit: 3) &amp;&amp; count == 4'><Script code='ok := true'/></If></Sequence>",
+          blackboard);
+      while (tree->tick() == Status::Running) {
+      }
+      CHECK(blackboard->get<int>("count") == 4);
+      CHECK(blackboard->get<int>("c") == 4);
+      CHECK(blackboard->get<bool>("ok"));
+    }
+
+    // 型の食い違いは、ほかのポート・Blackboard・<Variable> と同じく解析時に位置付きで見つかる
+    {
+      CHECK(has(error_of([&] { fixture.build("<Sequence><Add a='1' out='{count}'/><ReadCountAsDouble/></Sequence>"); }),
+                "'count' is double here, but int in t.xml:1:32"));
+
+      auto blackboard = std::make_shared<Blackboard>();
+      blackboard->set("count", std::string("x"));
+      CHECK(has(error_of([&] { fixture.build("<ReadCount copy='{c}'/>", blackboard); }), "t.xml:1:22: 'count' is int here, but string in the blackboard"));
+
+      CHECK(has(error_of([&] { fixture.build("<ReadCount copy='{c}'/>", nullptr, "<Variable name='count' type='float'/>"); }),
+                "<Variable count> is declared float, but it is int"));
+    }
+
+    // XML の属性では指せない
+    CHECK(has(error_of([&] { fixture.build("<ReadCount count='{x}' copy='{c}'/>"); }), "<ReadCount> has no port 'count'"));
+
+    // SubTree の中では {key} と同じく付け替わる
+    {
+      const std::string sub = "<Tree id='Sub'><Sequence><CountUp/><ReadCount copy='{copy}'/></Sequence></Tree>";
+      auto run = [&](const std::string& call) {
+        auto blackboard = std::make_shared<Blackboard>();
+        auto tree = fixture.build_file("<Kodama><Tree id='Main'>" + call + "</Tree>" + sub + "</Kodama>", "Main", blackboard);
+        while (tree->tick() == Status::Running) {
+        }
+        return blackboard;
+      };
+
+      // 引数で渡さなければ SubTree の中だけのキー
+      auto local = run("<SubTree id='Sub' step='3' copy='{out}'/>");
+      CHECK(!local->has("count") && local->get<int>("Sub#1/count") == 3 && local->get<int>("out") == 3);
+
+      // 引数で呼び出し側のキーにつなぐ
+      auto mapped = run("<SubTree id='Sub' step='3' count='{total}' copy='{out}'/>");
+      CHECK(!mapped->has("count") && mapped->get<int>("total") == 3);
+
+      // _autoremap なら同じ名前のキーにつながる
+      auto autoremap = run("<Sequence><Script code='step := 5'/><SubTree id='Sub' _autoremap='true'/></Sequence>");
+      CHECK(autoremap->get<int>("count") == 5 && autoremap->get<int>("copy") == 5);
+
+      // 書くキーにリテラルは渡せない
+      CHECK(has(error_of([&] { run("<SubTree id='Sub' step='3' count='1' copy='{out}'/>"); }), "cannot pass the literal '1' to key 'count' of tree 'Sub'"));
+    }
+
+    // '@' 付きは、どの深さの SubTree からでも根のキーを指す。引数で渡さなくてよい
+    {
+      struct RootCountUp : Action {
+        ReadonlyUse<int> step{this, "@step"};
+        Use<int> count{this, "@count"};
+
+        Status on_tick() override {
+          count.set(*count + *step);
+          return Status::Success;
+        }
+      };
+      struct RootCountAbove : Condition {
+        ReadonlyUse<int> count{this, "@count"};
+
+        bool evaluate() override { return *count > 0; }
+      };
+      struct RootCountAsDouble : Action {
+        ReadonlyUse<double> count{this, "@count"};
+
+        Status on_tick() override { return Status::Success; }
+      };
+      fixture.builder.register_node<RootCountUp>("RootCountUp");
+      fixture.builder.register_condition<RootCountAbove>("RootCountAbove");
+      fixture.builder.register_node<RootCountAsDouble>("RootCountAsDouble");
+
+      const std::string trees =
+          "<Tree id='Inner'><Sequence><RootCountUp/><If if='RootCountAbove()'><Script code='seen := true'/></If></Sequence></Tree>"
+          "<Tree id='Outer'><SubTree id='Inner'/></Tree>";
+
+      auto blackboard = std::make_shared<Blackboard>();
+      blackboard->set("step", 2);
+      auto tree = fixture.build_file(
+          "<Kodama><Tree id='Main'><Sequence><RootCountUp/><SubTree id='Outer'/><ReadCount copy='{copy}'/></Sequence></Tree>" + trees + "</Kodama>",
+          "Main", blackboard);
+      while (tree->tick() == Status::Running) {
+      }
+
+      // 根の count を、根と2段下の SubTree が同じく使う。'@' の無いキー（seen）は付け替わる
+      CHECK(blackboard->get<int>("count") == 4 && blackboard->get<int>("copy") == 4);
+      CHECK(!blackboard->has("Outer#1/Inner#1/count") && !blackboard->has("Inner#1/count"));
+      CHECK(blackboard->get<bool>("Outer#1/Inner#1/seen") && !blackboard->has("seen"));
+
+      // 根のキーの型は、根のほかの使われ方・ほかの '@' と照らし合わせる
+      CHECK(has(error_of([&] {
+                  fixture.build_file("<Kodama><Tree id='Main'><Sequence><RootCountAsDouble/><SubTree id='Outer'/></Sequence></Tree>" + trees + "</Kodama>", "Main");
+                }),
+                "'@count' is int here, but double"));
+      CHECK(has(error_of([&] {
+                  fixture.build_file("<Kodama><Tree id='Main'><Sequence><Add a='1' out='{count}'/><SubTree id='Outer'/></Sequence></Tree>"
+                                     "<Tree id='Outer'><RootCountAsDouble/></Tree></Kodama>", "Main");
+                }),
+                "'@count' is double here, but int"));
+    }
+
+    // 宣言の誤りは登録時に見つかる
+    {
+      struct TwiceKey : Action {
+        ReadonlyUse<int> first{this, "k"};
+        Use<int> second{this, "k"};
+
+        Status on_tick() override { return Status::Success; }
+      };
+      struct BracedKey : Action {
+        ReadonlyUse<int> value{this, "{k}"};
+
+        Status on_tick() override { return Status::Success; }
+      };
+      struct RootKey : Action {
+        ReadonlyUse<int> value{this, "@@k"};
+
+        Status on_tick() override { return Status::Success; }
+      };
+      struct WritingCondition : Condition {
+        Use<int> value{this, "k"};
+
+        bool evaluate() override { return true; }
+      };
+      // 属性のポートと同じ名前のキーは別物なので、宣言できる
+      struct SameNameAsPort : Action {
+        In<int> port{this, "k"};
+        Use<int> key{this, "k"};
+
+        Status on_tick() override {
+          key.set(*port + 1);
+          return Status::Success;
+        }
+      };
+
+      CHECK(has(error_of([&] { fixture.builder.register_node<TwiceKey>("TwiceKey"); }), "node type 'TwiceKey' declares key 'k' twice"));
+      CHECK(has(error_of([&] { fixture.builder.register_node<BracedKey>("BracedKey"); }), "declares ReadonlyUse with an invalid key '{k}'"));
+      CHECK(has(error_of([&] { fixture.builder.register_node<RootKey>("RootKey"); }), "declares ReadonlyUse with an invalid key '@@k'"));
+      CHECK(has(error_of([&] { fixture.builder.register_condition<WritingCondition>("WritingCondition"); }),
+                "condition 'WritingCondition' declares Use 'k', but conditions cannot write"));
+
+      fixture.builder.register_node<SameNameAsPort>("SameNameAsPort");
+      auto blackboard = std::make_shared<Blackboard>();
+      auto tree = fixture.build("<SameNameAsPort k='41'/>", blackboard);
+      CHECK(tree->tick() == Status::Success && blackboard->get<int>("k") == 42);
+    }
+  }
+
   return report();
 }

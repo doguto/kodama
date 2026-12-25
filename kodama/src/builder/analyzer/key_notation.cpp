@@ -15,4 +15,6 @@ bool is_root_key(const std::string& key) { return !key.empty() && key[0] == '@';
 
 std::string strip_root_mark(const std::string& key) { return is_root_key(key) ? key.substr(1) : key; }
 
+std::string use_port_name(const std::string& key) { return "{" + key + "}"; }
+
 }  // namespace kodama::builder

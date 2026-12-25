@@ -76,6 +76,13 @@ ir::Ports RegisteredNodeAnalyzer::analyze_ports(const Element& element, const Co
       if (port.has_default || element.get_attribute_value(port.name)) continue;
       fail(element, "<" + element.name + "> requires port '" + port.name + "'");
     }
+
+    // ReadonlyUse / Use は、属性に {key} と書いたポートと同じに扱う。SubTree に埋め込むときもほかのポートと同じく付け替わる。
+    // '@' 付きは SubTree の引数の {@key} と同じく、どの深さからでも根のキーを指す
+    for (auto& use : schema->uses) {
+      add_use(context_.usage, use, element.location);
+      out.emplace_back(use_port_name(use.key), ir::Argument{ir::Argument::Form::Key, use.key});
+    }
   }
 
   return out;

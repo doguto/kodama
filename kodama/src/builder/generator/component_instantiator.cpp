@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "builder/analyzer/key_notation.hpp"
 #include "component/port_declaration_scope.hpp"
 #include "kodama/component/condition.hpp"
 
@@ -55,9 +56,10 @@ void ComponentInstantiator::bind_ports(
   const std::vector<PortDeclaration>& declarations, const ir::Ports& ports, const std::string& error_prefix
 ) const {
   for (auto& port : declarations) {
+    const std::string name = port.fixed_key ? use_port_name(port.name) : port.name;
     const ir::Argument* argument = nullptr;
     for (auto& [port_name, given] : ports) {
-      if (port_name == port.name) argument = &given;
+      if (port_name == name) argument = &given;
     }
 
     SlotBase* slot;

@@ -4,7 +4,7 @@
     <Sequence>
       <MoveTo goal="conveyor" duration_milliseconds="400"/>
       <Timeout milliseconds="3000">
-        <WaitForItem visible="{item_visible}"/>
+        <WaitForItem/>
       </Timeout>
       <Retry attempts="3">
         <Grasp holding="{holding}"/>
