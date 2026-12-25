@@ -2,7 +2,7 @@
 
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/key_type.hpp"
-#include "builder/analyzer/node_analyzer.hpp"
+#include "builder/analyzer/node/node_analyzer.hpp"
 #include "builder/analyzer/signature_builder.hpp"
 #include "builder/analyzer/tree_context.hpp"
 #include "builder/analyzer/variable_analyzer.hpp"

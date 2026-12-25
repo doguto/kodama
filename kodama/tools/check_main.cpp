@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "builder/analyzer/analyzer.hpp"
-#include "builder/catalog.hpp"
+#include "builder/component_registry.hpp"
 
 int main(int argument_count, char** arguments) {
   if (argument_count < 2) {
@@ -15,8 +15,8 @@ int main(int argument_count, char** arguments) {
   }
 
   // 登録された葉はアプリにしか分からないので、未登録の種別のポートは検査しない
-  kodama::builder::NodeCatalog catalog;
-  kodama::builder::add_builtin_actions(catalog);
+  kodama::builder::ComponentRegistry registry;
+  kodama::builder::add_builtin_actions(registry);
 
   try {
     std::vector<kodama::xml::Element> documents;
@@ -34,7 +34,7 @@ int main(int argument_count, char** arguments) {
     std::vector<const kodama::xml::Element*> document_pointers;
     for (const auto& document : documents) document_pointers.push_back(&document);
 
-    kodama::builder::Analyzer analyzer(catalog, {}, {false});
+    kodama::builder::Analyzer analyzer(registry, {}, {false});
     analyzer.check(document_pointers);
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

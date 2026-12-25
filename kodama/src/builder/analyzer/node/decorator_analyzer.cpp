@@ -1,23 +1,13 @@
 #include "builder/analyzer/node/decorator_analyzer.hpp"
 
 #include "builder/analyzer/diagnostics.hpp"
-#include "builder/analyzer/node_analyzer.hpp"
+#include "builder/analyzer/node/node_analyzer.hpp"
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> DecoratorAnalyzer::analyze(
-    const xml::Element& element, const ControlSpecification& specification) {
-  const ControlParameters parameters = read_parameters(element, specification);
-  if (element.children.size() != 1) fail(element, "<" + element.name + "> must have exactly one child");
-
-  auto out = std::make_unique<ir::Decorator>();
-  out->name = element.name;
-  out->location = element.location;
-  out->kind = specification.kind;
-  out->parameter = parameters.first;
-  out->second_parameter = parameters.second;
-  out->child = NodeAnalyzer(context_).analyze(element.children[0]);
-  return out;
+std::unique_ptr<ir::Node> DecoratorAnalyzer::analyze(const xml::Element& element) const {
+  check_attributes(element, {});
+  return std::make_unique<ir::Decorator>(element.name, element.location, kind_, NodeAnalyzer(context_).analyze_only_child(element));
 }
 
 }  // namespace kodama::builder

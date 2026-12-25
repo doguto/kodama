@@ -4,10 +4,12 @@
 #include <string>
 #include <vector>
 
-#include "builder/catalog.hpp"
-#include "builder/ir.hpp"
+#include "builder/component_schema.hpp"
+#include "builder/ir/signature.hpp"
 #include "kodama/core/location.hpp"
-#include "script/ast.hpp"
+#include "script/ast/expression.hpp"
+#include "script/ast/statement.hpp"
+#include "script/check/type.hpp"
 
 namespace kodama::builder {
 
@@ -31,9 +33,8 @@ struct KeyUsage {
   std::vector<ScriptUse> script_uses;
   std::set<std::string, std::less<>> written;
 
-  // 指す先の条件式と文の並びは、ノードを組み立てた側が生かしておく
-  std::vector<const script::Expression*> conditions;
-  std::vector<const std::vector<script::Statement>*> scripts;
+  std::vector<script::ExpressionPointer> conditions;
+  std::vector<script::Statement> statements;
 
   // 根に求めるキー（'@' を外した名前）。SubTree の引数の {@key} と、'@' 付きの Use / ReadonlyUse が積む
   std::map<std::string, ir::Signature::Key, std::less<>> root_keys;
@@ -43,6 +44,6 @@ struct KeyUsage {
 };
 
 // ノードの ReadonlyUse / Use を、キーの使われ方に加える
-void add_use(KeyUsage& usage, const NodeSchema::Use& use, Location location);
+void add_use(KeyUsage& usage, const ComponentSchema::Use& use, Location location);
 
 }  // namespace kodama::builder

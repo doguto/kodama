@@ -1,9 +1,5 @@
 #pragma once
-#include <cstddef>
-#include <cstdint>
-#include <functional>
 #include <memory>
-#include <new>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -11,41 +7,21 @@
 #include <vector>
 
 #include "kodama/blackboard/blackboard.hpp"
-#include "kodama/runtime/action.hpp"
+#include "kodama/component/component_category.hpp"
+#include "kodama/component/component_factory.hpp"
 #include "kodama/component/condition.hpp"
+#include "kodama/runtime/action.hpp"
 #include "kodama/runtime/control.hpp"
 #include "kodama/runtime/decorator.hpp"
 #include "kodama/runtime/sync_action.hpp"
 #include "kodama/tree.hpp"
+#include "kodama/tree_source.hpp"
 
 namespace kodama {
 
 namespace builder {
-class NodeCatalog;
+class ComponentRegistry;
 }
-
-// 登録した種別がどこに書けるか
-enum class NodeCategory : uint8_t { Action, SyncAction, Decorator, Control, Condition };
-
-// 登録した型を、builder が用意した場所に作る。場所は Tree がノードをまとめて置く領域
-struct ComponentFactory {
-  size_t size;
-  size_t alignment;
-  std::function<Component*(void* memory)> construct;
-
-  template <typename T, typename... Arguments>
-  static ComponentFactory of(Arguments&&... arguments) {
-    return {sizeof(T), alignof(T), [... captured = std::forward<Arguments>(arguments)](void* memory) -> Component* {
-              return new (memory) T(captured...);
-            }};
-  }
-};
-
-// 定義ファイル 1 つ分。file はエラーメッセージに出す名前
-struct TreeSource {
-  std::string_view text;
-  std::string file = "<string>";
-};
 
 class TreeBuilder {
  public:
@@ -67,10 +43,10 @@ class TreeBuilder {
     add(
       id,
       ComponentFactory::of<T>(std::forward<Arguments>(arguments)...),
-      std::is_base_of_v<Decorator, T>    ? NodeCategory::Decorator
-      : std::is_base_of_v<Control, T>    ? NodeCategory::Control
-      : std::is_base_of_v<SyncAction, T> ? NodeCategory::SyncAction
-                                         : NodeCategory::Action
+      std::is_base_of_v<Decorator, T>    ? ComponentCategory::Decorator
+      : std::is_base_of_v<Control, T>    ? ComponentCategory::Control
+      : std::is_base_of_v<SyncAction, T> ? ComponentCategory::SyncAction
+                                         : ComponentCategory::Action
     );
   }
 
@@ -81,7 +57,7 @@ class TreeBuilder {
     add(
       id,
       ComponentFactory::of<T>(std::forward<Arguments>(arguments)...),
-      NodeCategory::Condition
+      ComponentCategory::Condition
     );
   }
 
@@ -103,9 +79,9 @@ class TreeBuilder {
   ) const;
 
  private:
-  void add(const std::string& id, ComponentFactory factory, NodeCategory category) const;
+  void add(const std::string& id, ComponentFactory factory, ComponentCategory category) const;
 
-  std::unique_ptr<builder::NodeCatalog> catalog_;
+  std::unique_ptr<builder::ComponentRegistry> registry_;
   bool enable_optimization_ = true;
 };
 

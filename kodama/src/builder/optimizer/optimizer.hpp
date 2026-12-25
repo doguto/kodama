@@ -1,8 +1,8 @@
 #pragma once
 #include <memory>
 
-#include "builder/catalog.hpp"
-#include "builder/ir.hpp"
+#include "builder/component_registry.hpp"
+#include "builder/ir/tree.hpp"
 #include "kodama/blackboard/blackboard.hpp"
 
 namespace kodama::builder {
@@ -13,8 +13,8 @@ namespace kodama::builder {
 // 子を先に済ませるので、子が定数や Script になったことを親の Optimizer が使える
 class Optimizer {
  public:
-  // catalog は組み込みの定数の葉を見分けるため、blackboard はすでにあるスロットを配置から外すために使う
-  Optimizer(const NodeCatalog& catalog, const Blackboard& blackboard) : catalog_(catalog), blackboard_(blackboard) {}
+  // registry は組み込みの定数の葉を見分けるため、blackboard はすでにあるスロットを配置から外すために使う
+  Optimizer(const ComponentRegistry& registry, const Blackboard& blackboard) : registry_(registry), blackboard_(blackboard) {}
 
   void optimize(ir::Tree& tree) const;
 
@@ -22,7 +22,7 @@ class Optimizer {
   void optimize(std::unique_ptr<ir::Node>& node) const;
   bool rewrite(std::unique_ptr<ir::Node>& node) const;
 
-  const NodeCatalog& catalog_;
+  const ComponentRegistry& registry_;
   const Blackboard& blackboard_;
 };
 

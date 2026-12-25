@@ -1,8 +1,8 @@
 #include "builder/analyzer/key_usage.hpp"
 
 #include "builder/analyzer/diagnostics.hpp"
+#include "builder/analyzer/key_notation.hpp"
 #include "builder/analyzer/key_type.hpp"
-#include "builder/helper/key_notation_helper.hpp"
 
 namespace kodama::builder {
 
@@ -26,7 +26,7 @@ void KeyUsage::add_root_key(const std::string& key, const ir::Signature::Key& en
   }
 }
 
-void add_use(KeyUsage& usage, const NodeSchema::Use& use, Location location) {
+void add_use(KeyUsage& usage, const ComponentSchema::Use& use, Location location) {
   if (is_root_key(use.key)) {
     usage.add_root_key(strip_root_mark(use.key), ir::Signature::Key{use.type, true, use.output, location}, location);
     return;

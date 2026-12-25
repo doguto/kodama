@@ -1,24 +1,23 @@
 #pragma once
 #include <memory>
-#include <string>
 
-#include "builder/analyzer/control_specification.hpp"
 #include "builder/analyzer/tree_context.hpp"
-#include "builder/ir.hpp"
-#include "builder/parser/xml.hpp"
+#include "builder/ir/control.hpp"
+#include "builder/ir/node.hpp"
+#include "builder/parser/xml_element.hpp"
 
 namespace kodama::builder {
 
-// Sequence / Fallback / Parallel など、子を複数持つ組み込みの制御ノード
+// <Sequence> / <SequenceWithMemory> / <Fallback>。子を1つ以上持ち、属性の無い制御ノード
 class ControlAnalyzer {
  public:
-  explicit ControlAnalyzer(TreeContext& context) : context_(context) {}
+  ControlAnalyzer(TreeContext& context, const ir::ControlKind kind) : context_(context), kind_(kind) {}
 
-  std::unique_ptr<ir::Node> analyze(
-      const xml::Element& element, const ControlSpecification& specification);
+  std::unique_ptr<ir::Node> analyze(const xml::Element& element) const;
 
  private:
   TreeContext& context_;
+  ir::ControlKind kind_;
 };
 
 }  // namespace kodama::builder

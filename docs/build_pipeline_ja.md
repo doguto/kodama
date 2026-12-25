@@ -17,7 +17,7 @@ flowchart TD
 | XmlParser | テキスト → `xml::Element` | XML の構文解析 | `src/builder/parser/` |
 | Analyzer | `xml::Element` → `ir::Tree` | 構文・構造の検査、SubTree の展開、ポートの検査、スクリプトの解析、型推論 | `src/builder/analyzer/` |
 | Optimizer | `ir::Tree` → `ir::Tree` | 実行結果を変えない最適化（[optimization_ja.md](optimization_ja.md)） | `src/builder/optimizer/` |
-| Generator | `ir::Tree` → `Tree` | 平坦化、スロット確保、実行時ノードの生成とポート接続、式のコンパイル | `src/builder/generator/` |
+| Generator | `ir::Tree` → `Tree` | スロット確保、実行時ノードの生成とポート接続、式のコンパイル | `src/builder/generator/` |
 
 公開されるのは `TreeBuilder` のみ. 各段階と中間表現は内部実装.
 
@@ -29,10 +29,12 @@ flowchart TD
 
 ## 中間表現（IR）
 
-Analyzer が入口のツリーから生成する、SubTree 展開済みの木（`src/builder/ir.hpp`）. 階層構造のまま保持し、Optimizer での書き換えを容易に.
+Analyzer が入口のツリーから生成する、SubTree 展開済みの木（`src/builder/ir/`）. 階層構造のまま保持し、Optimizer での書き換えを容易に.
 
-- ノードは `Action`・`Script`・`Constant`・`Decorator`（子1つ）・`Control`（子1つ以上）の5種. 子の数は型で保証
-- Condition はノードにならず、式（`src/script/ast.hpp`）の中の呼び出し
+- ノードは種類毎に1つの型（`Repeat`・`Parallel`・`Switch` 等）で、その種類のパラメータだけを持つ. パラメータの無い組み込みは `Decorator`・`Control` にまとめて `kind` で区別
+- 子を持つ型は `SingleChildNode`（子1つ）か `MultipleChildrenNode`（子1つ以上）を継承. 子の数は型で保証
+- 種類毎の処理は `Visitor` で実装. 種類を足すと、対応していない処理はコンパイルエラー
+- Condition はノードにならず、式（`src/script/ast/`）の中の呼び出し
 - 各ノードは元ファイルの位置を保持し、どの段階のエラーにも位置を出力
 - `TreeBuilder::dump_ir` で Generator に渡す直前の IR を文字列で確認可能
 
@@ -44,9 +46,9 @@ Analyzer が入口のツリーから生成する、SubTree 展開済みの木（
 
 ## Generator
 
-- IR を行きがけ順の配列に平坦化し、各ノードに実行時ノードを1つ生成（組み込みは `src/builtin/`、登録種別はそのインスタンス）
+- IR を行きがけ順にたどり、各ノードに実行時ノードを1つ生成（組み込みは `src/builtin/`、登録種別はそのインスタンス）
 - ポートにスロットへのポインタを設定. 条件とスクリプトは型の決まった式の木にコンパイル
-- 平坦化した配列は構築後に破棄. `Tree` に残るのは実行時ノードの配列と最大深さのみ
+- IR は構築後に破棄. `Tree` に残るのは実行時ノードの配列と最大深さのみ
 
 ## ポートの宣言
 

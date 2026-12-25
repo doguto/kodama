@@ -1,20 +1,22 @@
 #include "builder/optimizer/literal_case_optimizer.hpp"
 
-#include "builder/helper/expression_helper.hpp"
+#include "builder/ir/switch.hpp"
+#include "core/as.hpp"
+#include "script/ast/boolean_literal.hpp"
 
 namespace kodama::builder {
 
 bool LiteralCaseOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
-  auto* control = ir::as<ir::Control>(*node);
-  if (!control || control->kind != Kind::Switch) return false;
+  auto* switch_node = as<ir::Switch>(*node);
+  if (!switch_node) return false;
 
-  auto& cases = control->cases;
-  auto& children = control->children;
+  auto& cases = switch_node->cases;
+  auto& children = switch_node->children;
   bool changed = false;
 
   for (size_t index = 0; index < cases.size();) {
-    const bool* value = literal_boolean(*cases[index]);
-    if (!value) {
+    auto* literal = as<script::BooleanLiteral>(*cases[index]);
+    if (!literal) {
       index++;
       continue;
     }
@@ -22,7 +24,7 @@ bool LiteralCaseOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
     changed = true;
 
     // 選ばれない case
-    if (!*value) {
+    if (!literal->value) {
       cases.erase(cases.begin() + (long)index);
       children.erase(children.begin() + (long)index);
       continue;
@@ -39,7 +41,6 @@ bool LiteralCaseOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
     return true;
   }
 
-  control->parameter = (int32_t)cases.size();
   return changed;
 }
 

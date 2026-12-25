@@ -8,7 +8,7 @@
 #include "builder/analyzer/node_remapper.hpp"
 #include "builder/analyzer/scope.hpp"
 #include "builder/analyzer/tree_analyzer.hpp"
-#include "builder/helper/key_notation_helper.hpp"
+#include "builder/analyzer/key_notation.hpp"
 
 namespace kodama::builder {
 
@@ -33,7 +33,6 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
   scope.signature = &callee.signature;
 
   // 引数を呼び出し先のシグネチャと照らし合わせ、呼び出し側のキーの使われ方に加える
-  KeyUsage& usage = context_.usage;
   std::set<std::string, std::less<>> given;
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
@@ -60,22 +59,13 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
         continue;
       }
 
-      if (key.exact || !key.type) usage.key_uses.push_back({target, key.type, element.location});
-      else usage.script_uses.push_back({target, script_type_of(*key.type), element.location});
-
-      if (key.written) usage.written.insert(target);
+      add_key_use(target, key, element.location);
       continue;
     }
 
     const std::string description = "key '" + attribute_name + "' of tree '" + id + "'";
     if (key.written) fail(element, "cannot pass the literal '" + attribute_value + "' to " + description + ", which the tree writes");
-    if (!key.type) continue;
-
-    if (!key.type->parse) fail(element, description + " is " + describe(key) + ", which cannot be written as a literal");
-
-    if (!global.literals.readable(*key.type, attribute_value)) {
-      fail(element, description + ": cannot read '" + attribute_value + "' as " + describe(key));
-    }
+    if (key.type) global.literals.check(element.location, description, *key.type, describe(key), attribute_value);
   }
 
   for (auto& [key, entry] : callee.signature.root_keys) context_.usage.add_root_key(key, entry, entry.location);
@@ -84,10 +74,7 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
     for (auto& [key, entry] : callee.signature.keys) {
       if (given.count(key) || key[0] == '_') continue;
 
-      if (entry.exact || !entry.type) usage.key_uses.push_back({key, entry.type, element.location});
-      else usage.script_uses.push_back({key, script_type_of(*entry.type), element.location});
-
-      if (entry.written) usage.written.insert(key);
+      add_key_use(key, entry, element.location);
     }
   }
 
@@ -102,13 +89,20 @@ std::unique_ptr<ir::Node> SubTreeAnalyzer::analyze(const Element& element) {
     std::string resolved = scope.resolve(variable.name);
     if (resolved != "{" + scope.prefix + variable.name + "}") continue;
 
-    ir::Variable renamed = variable;
+    ir::VariableDeclaration renamed = variable;
     renamed.name = strip_braces(resolved);
     context_.inlined_variables.push_back(std::move(renamed));
   }
 
   NodeRemapper remapper([&](const std::string& key) { return scope.resolve(key); }, &callee.signature, id + "/");
   return remapper.remap(*callee.root);
+}
+
+void SubTreeAnalyzer::add_key_use(const std::string& key, const ir::Signature::Key& entry, const Location& location) {
+  KeyUsage& usage = context_.usage;
+  if (entry.exact || !entry.type) usage.key_uses.push_back({key, entry.type, location});
+  else usage.script_uses.push_back({key, script_type_of(*entry.type), location});
+  if (entry.written) usage.written.insert(key);
 }
 
 }  // namespace kodama::builder

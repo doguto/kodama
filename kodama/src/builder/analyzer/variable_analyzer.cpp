@@ -4,7 +4,7 @@
 
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/key_type.hpp"
-#include "builder/helper/key_notation_helper.hpp"
+#include "builder/analyzer/key_notation.hpp"
 
 namespace kodama::builder {
 
@@ -23,7 +23,7 @@ const std::map<std::string_view, script::Type, std::less<>> variable_types = {
 
 void VariableAnalyzer::analyze(const Element& element) {
 
-  ir::Variable variable;
+  ir::VariableDeclaration variable;
   variable.location = element.location;
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
@@ -37,12 +37,12 @@ void VariableAnalyzer::analyze(const Element& element) {
     } else if (attribute_name == "initial_value") {
       variable.initial_value = attribute_value;
     } else {
-      fail(element, "<Variable> has no attribute '" + attribute_name + "'");
+      fail_unknown_attribute(element, attribute_name);
     }
   }
 
   if (variable.name.empty()) fail(element, "<Variable> requires 'name'");
-  if (is_root_key(variable.name)) fail(element, at_message);
+  if (is_root_key(variable.name)) fail(element, root_key_message);
   if (variable.type == script::Type::Unknown) fail(element, "<Variable> requires 'type'");
   if (!element.children.empty()) fail(element, "<Variable> must not have children");
 

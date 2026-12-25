@@ -12,42 +12,48 @@ find_package(Threads REQUIRED)
 add_library(kodama
   src/blackboard/blackboard.cpp
   src/builder/analyzer/analyzer.cpp
-  src/builder/analyzer/control_specification.cpp
   src/builder/analyzer/diagnostics.cpp
+  src/builder/analyzer/key_notation.cpp
   src/builder/analyzer/key_type.cpp
   src/builder/analyzer/key_usage.cpp
-  src/builder/analyzer/literal_reader.cpp
+  src/builder/analyzer/literal_checker.cpp
+  src/builder/analyzer/node/attribute_reader.cpp
   src/builder/analyzer/node/control_analyzer.cpp
   src/builder/analyzer/node/decorator_analyzer.cpp
+  src/builder/analyzer/node/delay_analyzer.cpp
   src/builder/analyzer/node/if_analyzer.cpp
   src/builder/analyzer/node/if_else_analyzer.cpp
+  src/builder/analyzer/node/node_analyzer.cpp
+  src/builder/analyzer/node/parallel_all_analyzer.cpp
+  src/builder/analyzer/node/parallel_analyzer.cpp
   src/builder/analyzer/node/registered_node_analyzer.cpp
+  src/builder/analyzer/node/repeat_analyzer.cpp
+  src/builder/analyzer/node/retry_analyzer.cpp
   src/builder/analyzer/node/script_analyzer.cpp
   src/builder/analyzer/node/subtree_analyzer.cpp
   src/builder/analyzer/node/switch_analyzer.cpp
-  src/builder/analyzer/node_analyzer.cpp
+  src/builder/analyzer/node/timeout_analyzer.cpp
+  src/builder/analyzer/node/while_analyzer.cpp
   src/builder/analyzer/node_remapper.cpp
   src/builder/analyzer/scope.cpp
   src/builder/analyzer/script_builder.cpp
-  src/builder/analyzer/script_literal.cpp
   src/builder/analyzer/signature_builder.cpp
   src/builder/analyzer/tree_analyzer.cpp
   src/builder/analyzer/variable_analyzer.cpp
-  src/builder/catalog.cpp
-  src/builder/generator/flat_tree.cpp
+  src/builder/component_registry.cpp
+  src/builder/component_schema.cpp
+  src/builder/generator/component_instantiator.cpp
   src/builder/generator/generator.cpp
-  src/builder/helper/expression_helper.cpp
-  src/builder/helper/key_notation_helper.cpp
-  src/builder/helper/location_helper.cpp
-  src/builder/helper/replace_node_helper.cpp
-  src/builder/ir.cpp
-  src/builder/ir_dump.cpp
-  src/builder/kind.cpp
+  src/builder/generator/node_generator.cpp
+  src/builder/generator/tree_size.cpp
+  src/builder/ir/control.cpp
+  src/builder/ir/decorator.cpp
+  src/builder/ir/dump.cpp
+  src/builder/ir/visitor.cpp
   src/builder/optimizer/constant_child_optimizer.cpp
   src/builder/optimizer/constant_leaf_optimizer.cpp
   src/builder/optimizer/expired_timeout_optimizer.cpp
   src/builder/optimizer/flatten_optimizer.cpp
-  src/builder/optimizer/literal_branch_optimizer.cpp
   src/builder/optimizer/literal_case_optimizer.cpp
   src/builder/optimizer/literal_condition_optimizer.cpp
   src/builder/optimizer/optimizer.cpp
@@ -58,7 +64,8 @@ add_library(kodama
   src/builder/optimizer/status_map_optimizer.cpp
   src/builder/optimizer/sync_group_optimizer.cpp
   src/builder/optimizer/transparent_decorator_optimizer.cpp
-  src/builder/parser/xml.cpp
+  src/builder/parser/xml_element.cpp
+  src/builder/parser/xml_parser.cpp
   src/builder/tree_builder.cpp
   src/builder/type_name.cpp
   src/builtin/action/script_action.cpp
@@ -91,12 +98,16 @@ add_library(kodama
   src/runtime/strand.cpp
   src/runtime/tree.cpp
   src/runtime/waker.cpp
-  src/script/ast.cpp
-  src/script/check.cpp
-  src/script/compiler.cpp
-  src/script/lexer.cpp
-  src/script/parser.cpp
-  src/script/slot_kind.cpp
+  src/script/ast/binary.cpp
+  src/script/ast/statement.cpp
+  src/script/ast/unary.cpp
+  src/script/check/slot_kind.cpp
+  src/script/check/type.cpp
+  src/script/check/type_checker.cpp
+  src/script/compile/compiler.cpp
+  src/script/parser/lexer.cpp
+  src/script/parser/literal_reader.cpp
+  src/script/parser/parser.cpp
 )
 add_library(kodama::kodama ALIAS kodama)
 target_include_directories(kodama PUBLIC
@@ -117,17 +128,25 @@ include(cmake/kodamaTrees.cmake)
 
 if(KODAMA_BUILD_TESTS)
   enable_testing()
-  foreach(test_name analyzer generator optimizer ports executor threading script nodes)
-    add_executable(kodama_test_${test_name} test/test_${test_name}.cpp)
-    target_link_libraries(kodama_test_${test_name} PRIVATE kodama)
-    target_include_directories(kodama_test_${test_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_compile_options(kodama_test_${test_name} PRIVATE -Wall -Wextra)
-    add_test(NAME ${test_name} COMMAND kodama_test_${test_name})
-  endforeach()
-  add_executable(kodama_test_reference_fuzz test/test_reference_fuzz.cpp)
-  target_link_libraries(kodama_test_reference_fuzz PRIVATE kodama)
-  target_include_directories(kodama_test_reference_fuzz PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-  add_test(NAME reference_fuzz COMMAND kodama_test_reference_fuzz 2000)
+
+  # テストの置き場所は src と同じ分け方。add_kodama_test(<名前> <ソース> [引数...])
+  function(add_kodama_test name source)
+    add_executable(kodama_test_${name} ${source})
+    target_link_libraries(kodama_test_${name} PRIVATE kodama)
+    target_include_directories(kodama_test_${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/test)
+    target_compile_options(kodama_test_${name} PRIVATE -Wall -Wextra)
+    add_test(NAME ${name} COMMAND kodama_test_${name} ${ARGN})
+  endfunction()
+
+  add_kodama_test(analyzer test/builder/test_analyzer.cpp)
+  add_kodama_test(generator test/builder/test_generator.cpp)
+  add_kodama_test(optimizer test/builder/test_optimizer.cpp)
+  add_kodama_test(nodes test/builtin/test_nodes.cpp)
+  add_kodama_test(ports test/component/test_ports.cpp)
+  add_kodama_test(script test/script/test_script.cpp)
+  add_kodama_test(executor test/tree/test_executor.cpp)
+  add_kodama_test(threading test/tree/test_threading.cpp)
+  add_kodama_test(reference_fuzz test/fuzz/test_reference_fuzz.cpp 2000)
 
   add_test(NAME check_ok COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/robot.xml)
   add_test(NAME check_bad COMMAND kodama_check ${CMAKE_CURRENT_SOURCE_DIR}/test/data/broken.xml)

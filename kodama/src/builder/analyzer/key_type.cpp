@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "builder/type_name.hpp"
-#include "script/slot_kind.hpp"
+#include "script/check/slot_kind.hpp"
 
 namespace kodama::builder {
 

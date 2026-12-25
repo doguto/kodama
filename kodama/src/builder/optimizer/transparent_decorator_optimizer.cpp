@@ -1,25 +1,29 @@
 #include "builder/optimizer/transparent_decorator_optimizer.hpp"
 
+#include "builder/ir/delay.hpp"
+#include "builder/ir/repeat.hpp"
+#include "builder/ir/retry.hpp"
+#include "core/as.hpp"
+
 namespace kodama::builder {
 
 bool TransparentDecoratorOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
-  auto* decorator = ir::as<ir::Decorator>(*node);
-  if (!decorator) return false;
-
-  switch (decorator->kind) {
-    case Kind::Repeat:
-    case Kind::Retry:
-      if (decorator->parameter != 1) return false;
-      break;
-    case Kind::Delay:
-      if (decorator->parameter > 0) return false;
-      break;
-    default:
-      return false;
+  if (auto* repeat = as<ir::Repeat>(*node); repeat && repeat->limit == 1) {
+    node = std::move(repeat->child);
+    return true;
   }
 
-  node = std::move(decorator->child);
-  return true;
+  if (auto* retry = as<ir::Retry>(*node); retry && retry->limit == 1) {
+    node = std::move(retry->child);
+    return true;
+  }
+
+  if (auto* delay = as<ir::Delay>(*node); delay && delay->milliseconds <= 0) {
+    node = std::move(delay->child);
+    return true;
+  }
+
+  return false;
 }
 
 }  // namespace kodama::builder

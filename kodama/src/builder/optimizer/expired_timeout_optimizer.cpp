@@ -1,14 +1,16 @@
 #include "builder/optimizer/expired_timeout_optimizer.hpp"
 
-#include "builder/helper/replace_node_helper.hpp"
+#include "builder/ir/constant.hpp"
+#include "builder/ir/timeout.hpp"
+#include "core/as.hpp"
 
 namespace kodama::builder {
 
 bool ExpiredTimeoutOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
-  auto* decorator = ir::as<ir::Decorator>(*node);
-  if (!decorator || decorator->kind != Kind::Timeout || decorator->parameter > 0) return false;
+  auto* timeout = as<ir::Timeout>(*node);
+  if (!timeout || timeout->milliseconds > 0) return false;
 
-  node = replace_with_constant_node(Status::Failure, *decorator);
+  node = std::make_unique<ir::Constant>(timeout->name, timeout->location, Status::Failure);
   return true;
 }
 

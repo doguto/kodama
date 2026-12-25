@@ -51,5 +51,5 @@
 
 ## テスト
 
-- `test/test_optimizer.cpp`: 書き換えの種類毎に、最適化後の木の形を確認
-- `test/test_reference_fuzz.cpp`: ランダムなツリーを参照実装と最適化なし・ありで実行し、イベントログの一致を確認
+- `test/builder/test_optimizer.cpp`: 書き換えの種類毎に、最適化後の木の形を確認
+- `test/fuzz/test_reference_fuzz.cpp`: ランダムなツリーを参照実装と最適化なし・ありで実行し、イベントログの一致を確認
