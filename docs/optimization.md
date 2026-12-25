@@ -51,5 +51,5 @@ The gains apply when a node is first entered and when returning upward after a c
 
 ## Tests
 
-- `test/test_optimizer.cpp`: Checks the shape of the optimized tree for each kind of rewrite
-- `test/test_reference_fuzz.cpp`: Runs random trees on a reference implementation and on kodama with optimization off and on, and checks that the event logs match
+- `test/builder/test_optimizer.cpp`: Checks the shape of the optimized tree for each kind of rewrite
+- `test/fuzz/test_reference_fuzz.cpp`: Runs random trees on a reference implementation and on kodama with optimization off and on, and checks that the event logs match
