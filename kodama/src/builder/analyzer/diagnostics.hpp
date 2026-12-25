@@ -26,6 +26,12 @@ const std::string& require_attribute(const xml::Element& element, std::string_vi
 // keys 以外の属性をエラーにする
 void check_attributes(const xml::Element& element, std::initializer_list<std::string_view> allowed_keys);
 
+// 子がちょうど1つでなければ fail する
+void require_only_child(const xml::Element& element);
+
+// 子がなければ fail する。子の数を返す
+int32_t require_children(const xml::Element& element);
+
 // text 全体が整数でなければ nullopt
 std::optional<int32_t> parse_integer(std::string_view text);
 

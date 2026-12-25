@@ -8,21 +8,16 @@
 
 namespace kodama::builder {
 
-// Inverter / Repeat / Timeout など、子を1つ持つ組み込みのデコレータ
+// <Inverter> / <ForceSuccess> / <ForceFailure> / <KeepRunningUntilFailure>。属性の無いデコレータ
 class DecoratorAnalyzer {
  public:
-  explicit DecoratorAnalyzer(TreeContext& context) : context_(context) {}
+  DecoratorAnalyzer(TreeContext& context, const ir::DecoratorKind kind) : context_(context), kind_(kind) {}
 
-  // 属性の無いもの
-  std::unique_ptr<ir::Node> analyze(const xml::Element& element, ir::DecoratorKind kind) const;
-
-  std::unique_ptr<ir::Node> analyze_repeat(const xml::Element& element) const;
-  std::unique_ptr<ir::Node> analyze_retry(const xml::Element& element) const;
-  std::unique_ptr<ir::Node> analyze_timeout(const xml::Element& element) const;
-  std::unique_ptr<ir::Node> analyze_delay(const xml::Element& element) const;
+  std::unique_ptr<ir::Node> analyze(const xml::Element& element) const;
 
  private:
   TreeContext& context_;
+  ir::DecoratorKind kind_;
 };
 
 }  // namespace kodama::builder

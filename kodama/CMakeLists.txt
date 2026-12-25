@@ -16,15 +16,23 @@ add_library(kodama
   src/builder/analyzer/key_notation.cpp
   src/builder/analyzer/key_type.cpp
   src/builder/analyzer/literal_checker.cpp
+  src/builder/analyzer/node/attribute_reader.cpp
   src/builder/analyzer/node/control_analyzer.cpp
   src/builder/analyzer/node/decorator_analyzer.cpp
+  src/builder/analyzer/node/delay_analyzer.cpp
   src/builder/analyzer/node/if_analyzer.cpp
   src/builder/analyzer/node/if_else_analyzer.cpp
   src/builder/analyzer/node/node_analyzer.cpp
+  src/builder/analyzer/node/parallel_all_analyzer.cpp
+  src/builder/analyzer/node/parallel_analyzer.cpp
   src/builder/analyzer/node/registered_node_analyzer.cpp
+  src/builder/analyzer/node/repeat_analyzer.cpp
+  src/builder/analyzer/node/retry_analyzer.cpp
   src/builder/analyzer/node/script_analyzer.cpp
   src/builder/analyzer/node/subtree_analyzer.cpp
   src/builder/analyzer/node/switch_analyzer.cpp
+  src/builder/analyzer/node/timeout_analyzer.cpp
+  src/builder/analyzer/node/while_analyzer.cpp
   src/builder/analyzer/node_remapper.cpp
   src/builder/analyzer/scope.cpp
   src/builder/analyzer/script_builder.cpp

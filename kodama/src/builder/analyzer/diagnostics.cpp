@@ -29,6 +29,15 @@ void check_attributes(const xml::Element& element, const std::initializer_list<s
   }
 }
 
+void require_only_child(const xml::Element& element) {
+  if (element.children.size() != 1) fail(element, "<" + element.name + "> must have exactly one child");
+}
+
+int32_t require_children(const xml::Element& element) {
+  if (element.children.empty()) fail(element, "<" + element.name + "> must have at least one child");
+  return (int32_t)element.children.size();
+}
+
 std::optional<int32_t> parse_integer(const std::string_view text) {
   int32_t value = 0;
   const char* text_end = text.data() + text.size();

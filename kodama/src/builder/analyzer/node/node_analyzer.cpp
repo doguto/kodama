@@ -3,12 +3,19 @@
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/node/control_analyzer.hpp"
 #include "builder/analyzer/node/decorator_analyzer.hpp"
+#include "builder/analyzer/node/delay_analyzer.hpp"
 #include "builder/analyzer/node/if_analyzer.hpp"
 #include "builder/analyzer/node/if_else_analyzer.hpp"
+#include "builder/analyzer/node/parallel_all_analyzer.hpp"
+#include "builder/analyzer/node/parallel_analyzer.hpp"
 #include "builder/analyzer/node/registered_node_analyzer.hpp"
+#include "builder/analyzer/node/repeat_analyzer.hpp"
+#include "builder/analyzer/node/retry_analyzer.hpp"
 #include "builder/analyzer/node/script_analyzer.hpp"
 #include "builder/analyzer/node/subtree_analyzer.hpp"
 #include "builder/analyzer/node/switch_analyzer.hpp"
+#include "builder/analyzer/node/timeout_analyzer.hpp"
+#include "builder/analyzer/node/while_analyzer.hpp"
 
 namespace kodama::builder {
 
@@ -20,24 +27,24 @@ std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const xml::Element& element) con
 
   if (name == "SubTree") return SubTreeAnalyzer(context_).analyze(element);
 
-  if (name == "Sequence") return ControlAnalyzer(context_).analyze(element, ControlKind::Sequence);
-  if (name == "SequenceWithMemory") return ControlAnalyzer(context_).analyze(element, ControlKind::SequenceWithMemory);
-  if (name == "Fallback") return ControlAnalyzer(context_).analyze(element, ControlKind::Fallback);
-  if (name == "Parallel") return ControlAnalyzer(context_).analyze_parallel(element);
-  if (name == "ParallelAll") return ControlAnalyzer(context_).analyze_parallel_all(element);
+  if (name == "Sequence") return ControlAnalyzer(context_, ControlKind::Sequence).analyze(element);
+  if (name == "SequenceWithMemory") return ControlAnalyzer(context_, ControlKind::SequenceWithMemory).analyze(element);
+  if (name == "Fallback") return ControlAnalyzer(context_, ControlKind::Fallback).analyze(element);
+  if (name == "Parallel") return ParallelAnalyzer(context_).analyze(element);
+  if (name == "ParallelAll") return ParallelAllAnalyzer(context_).analyze(element);
 
-  if (name == "Inverter") return DecoratorAnalyzer(context_).analyze(element, DecoratorKind::Inverter);
-  if (name == "ForceSuccess") return DecoratorAnalyzer(context_).analyze(element, DecoratorKind::ForceSuccess);
-  if (name == "ForceFailure") return DecoratorAnalyzer(context_).analyze(element, DecoratorKind::ForceFailure);
-  if (name == "KeepRunningUntilFailure") return DecoratorAnalyzer(context_).analyze(element, DecoratorKind::KeepRunningUntilFailure);
-  if (name == "Repeat") return DecoratorAnalyzer(context_).analyze_repeat(element);
-  if (name == "Retry" || name == "RetryUntilSuccessful") return DecoratorAnalyzer(context_).analyze_retry(element);
-  if (name == "Timeout") return DecoratorAnalyzer(context_).analyze_timeout(element);
-  if (name == "Delay") return DecoratorAnalyzer(context_).analyze_delay(element);
+  if (name == "Inverter") return DecoratorAnalyzer(context_, DecoratorKind::Inverter).analyze(element);
+  if (name == "ForceSuccess") return DecoratorAnalyzer(context_, DecoratorKind::ForceSuccess).analyze(element);
+  if (name == "ForceFailure") return DecoratorAnalyzer(context_, DecoratorKind::ForceFailure).analyze(element);
+  if (name == "KeepRunningUntilFailure") return DecoratorAnalyzer(context_, DecoratorKind::KeepRunningUntilFailure).analyze(element);
+  if (name == "Repeat") return RepeatAnalyzer(context_).analyze(element);
+  if (name == "Retry" || name == "RetryUntilSuccessful") return RetryAnalyzer(context_).analyze(element);
+  if (name == "Timeout") return TimeoutAnalyzer(context_).analyze(element);
+  if (name == "Delay") return DelayAnalyzer(context_).analyze(element);
 
   if (name == "Script") return ScriptAnalyzer(context_).analyze(element);
-  if (name == "If") return IfAnalyzer(context_).analyze_if(element);
-  if (name == "While") return IfAnalyzer(context_).analyze_while(element);
+  if (name == "If") return IfAnalyzer(context_).analyze(element);
+  if (name == "While") return WhileAnalyzer(context_).analyze(element);
   if (name == "IfElse") return IfElseAnalyzer(context_).analyze(element);
   if (SwitchAnalyzer::is_switch(name)) return SwitchAnalyzer(context_).analyze(element);
 
@@ -54,7 +61,7 @@ std::unique_ptr<ir::Node> NodeAnalyzer::analyze(const xml::Element& element) con
 }
 
 std::unique_ptr<ir::Node> NodeAnalyzer::analyze_only_child(const xml::Element& element) const {
-  if (element.children.size() != 1) fail(element, "<" + element.name + "> must have exactly one child");
+  require_only_child(element);
   return analyze(element.children[0]);
 }
 
