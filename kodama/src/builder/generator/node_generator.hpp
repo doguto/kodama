@@ -52,7 +52,11 @@ class NodeGenerator final : private ir::Visitor {
   void visit(const ir::CustomControl& node) override;
 
   template <typename T, typename... Arguments>
-  void place(Arguments&&... arguments);
+  T& place(Arguments&&... arguments);
+
+  // まとめたノードは Control ではなく、子を添字ではなく直接持つ
+  template <typename T>
+  void place_sync(const ir::Control& node);
 
   // 登録された種別を作る。Base は Node・Decorator・Control
   template <typename Base>

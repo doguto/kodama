@@ -30,18 +30,6 @@
 
 namespace kodama::builder {
 
-namespace {
-
-// まとめたノードには、子を添字ではなく直接渡す
-template <typename T>
-void set_direct_children(Node& parent, const std::vector<uint32_t>& children, const std::vector<NodePointer>& nodes) {
-  std::vector<Node*> pointers;
-  for (const uint32_t child : children) pointers.push_back(nodes[child].get());
-  static_cast<T&>(parent).set_children(std::move(pointers));
-}
-
-}  // namespace
-
 NodeGenerator::NodeGenerator(
   const ComponentRegistry& registry,
   const script::Environment& environment,
@@ -63,8 +51,23 @@ std::vector<NodePointer> NodeGenerator::generate(const ir::Node& root) {
 }
 
 template <typename T, typename... Arguments>
-void NodeGenerator::place(Arguments&&... arguments) {
-  add(NodePointer(new (memory_.allocate(sizeof(T), alignof(T))) T(std::forward<Arguments>(arguments)...)));
+T& NodeGenerator::place(Arguments&&... arguments) {
+  T* node = new (memory_.allocate(sizeof(T), alignof(T))) T(std::forward<Arguments>(arguments)...);
+  add(NodePointer(node));
+  return *node;
+}
+
+template <typename T>
+void NodeGenerator::place_sync(const ir::Control& node) {
+  T& created = place<T>();
+
+  std::vector<Node*> children;
+  for (auto& child : node.children) {
+    const size_t index = nodes_.size();
+    child->accept(*this);
+    children.push_back(nodes_[index].get());
+  }
+  created.set_children(std::move(children));
 }
 
 template <typename Base>
@@ -154,20 +157,14 @@ void NodeGenerator::visit(const ir::CustomDecorator& node) {
 }
 
 void NodeGenerator::visit(const ir::Control& node) {
-  const size_t index = nodes_.size();
   switch (node.kind) {
     case ir::ControlKind::Sequence: place<builtin::SequenceNode>(); break;
     case ir::ControlKind::SequenceWithMemory: place<builtin::SequenceWithMemoryNode>(); break;
     case ir::ControlKind::Fallback: place<builtin::FallbackNode>(); break;
-    case ir::ControlKind::SyncSequence: place<builtin::SyncSequenceNode>(); break;
-    case ir::ControlKind::SyncFallback: place<builtin::SyncFallbackNode>(); break;
+    case ir::ControlKind::SyncSequence: return place_sync<builtin::SyncSequenceNode>(node);
+    case ir::ControlKind::SyncFallback: return place_sync<builtin::SyncFallbackNode>(node);
   }
   generate_children(node);
-
-  Node& created = *nodes_[index];
-  const std::vector<uint32_t>& children = static_cast<Control&>(created).children_;
-  if (node.kind == ir::ControlKind::SyncSequence) set_direct_children<builtin::SyncSequenceNode>(created, children, nodes_);
-  if (node.kind == ir::ControlKind::SyncFallback) set_direct_children<builtin::SyncFallbackNode>(created, children, nodes_);
 }
 
 void NodeGenerator::visit(const ir::Parallel& node) {
