@@ -1,6 +1,6 @@
 #pragma once
 #include "builder/analyzer/global_context.hpp"
-#include "builder/parser/xml.hpp"
+#include "builder/parser/xml_parser.hpp"
 
 namespace kodama::builder {
 

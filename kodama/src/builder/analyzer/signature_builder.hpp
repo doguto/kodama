@@ -1,6 +1,6 @@
 #pragma once
 #include "builder/analyzer/tree_context.hpp"
-#include "builder/ir.hpp"
+#include "builder/ir/signature.hpp"
 
 namespace kodama::builder {
 

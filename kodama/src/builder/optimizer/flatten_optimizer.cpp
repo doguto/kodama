@@ -4,16 +4,17 @@
 #include <iterator>
 #include <vector>
 
-#include "builder/helper/control_kind_helper.hpp"
+#include "builder/ir/control.hpp"
+#include "core/as.hpp"
 
 namespace kodama::builder {
 
 bool FlattenOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
-  auto* control = ir::as<ir::Control>(*node);
-  if (!control || !is_sequential(control->kind)) return false;
+  auto* control = as<ir::Control>(*node);
+  if (!control) return false;
 
   auto same_kind = [&](const std::unique_ptr<ir::Node>& child) {
-    auto* nested = ir::as<ir::Control>(*child);
+    auto* nested = as<ir::Control>(*child);
     return nested && nested->kind == control->kind;
   };
 
@@ -27,7 +28,7 @@ bool FlattenOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
       continue;
     }
 
-    auto& grandchildren = ir::as<ir::Control>(*child)->children;
+    auto& grandchildren = as<ir::Control>(*child)->children;
     flattened.insert(flattened.end(), std::make_move_iterator(grandchildren.begin()), std::make_move_iterator(grandchildren.end()));
   }
 

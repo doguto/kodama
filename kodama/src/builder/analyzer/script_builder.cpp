@@ -1,130 +1,134 @@
 #include "builder/analyzer/script_builder.hpp"
 
+#include <algorithm>
+#include <memory>
+#include <string_view>
+
 #include "builder/analyzer/diagnostics.hpp"
-#include "builder/analyzer/script_literal.hpp"
-#include "builder/helper/key_notation_helper.hpp"
-#include "builder/helper/location_helper.hpp"
+#include "builder/analyzer/key_notation.hpp"
 #include "builder/type_name.hpp"
-#include "script/parser.hpp"
+#include "core/as.hpp"
+#include "script/ast/binary.hpp"
+#include "script/ast/case_literal.hpp"
+#include "script/ast/conditional.hpp"
+#include "script/ast/unary.hpp"
+#include "script/ast/variable.hpp"
+#include "script/parser/literal_reader.hpp"
+#include "script/parser/parser.hpp"
 
 namespace kodama::builder {
 
 using xml::Element;
 
-std::unique_ptr<script::Expression> ScriptBuilder::build_condition(const Element& element) {
-  auto condition = std::make_unique<script::Expression>(
-    script::parse_condition(require_attribute(element, "if"),
-      file_name_of(element.location),
-      attribute_positions(element, "if"))
-  );
-  check_expression(*condition);
+namespace {
 
-  context_.usage.conditions.push_back(condition.get());
+std::string file_name_of(const Element& element) { return element.location.file ? *element.location.file : std::string(); }
+
+// 属性の値の各文字の、元ファイル上の位置
+std::vector<Location> positions_of(const Element& element, const std::string_view attribute_name) {
+  const std::vector<Location>* positions = element.positions_of(attribute_name);
+  return positions ? *positions : std::vector<Location>();
+}
+
+}  // namespace
+
+script::ExpressionPointer ScriptBuilder::build_condition(const Element& element) {
+  script::ExpressionPointer condition =
+      script::parse_condition(require_attribute(element, "if"), file_name_of(element), positions_of(element, "if"));
+
+  check_expression(*condition);
+  context_.usage.conditions.push_back(condition);
   return condition;
 }
 
-std::vector<script::Statement> ScriptBuilder::build_script(const Element& element) {
-  auto statements = script::parse_statements(
-    require_attribute(element, "code"),
-    file_name_of(element.location),
-    attribute_positions(element, "code")
-  );
+std::vector<script::Statement> ScriptBuilder::build_statements(const Element& element) {
+  std::vector<script::Statement> statements =
+      script::parse_statements(require_attribute(element, "code"), file_name_of(element), positions_of(element, "code"));
 
   for (auto& statement : statements) {
-    if (is_root_key(statement.variable)) fail(statement.location, at_message);
+    if (is_root_key(statement.variable)) fail(statement.location, root_key_message);
+    check_expression(*statement.value);
 
-    check_expression(statement.value);
     context_.usage.written.insert(statement.variable);
+    context_.usage.statements.push_back(statement);
   }
-
   return statements;
 }
 
-std::unique_ptr<script::Expression> ScriptBuilder::build_case_condition(const std::string& variable, const std::string& case_value, const Location& location) const {
-  auto condition = std::make_unique<script::Expression>();
-  condition->operation = script::Operation::Equal;
-  condition->location = location;
-  condition->children.push_back(operand(variable, location));
+script::ExpressionPointer ScriptBuilder::build_case_condition(
+  const std::string& variable, const std::string& case_value, const Location& location
+) {
+  // "{key}" なら変数、それ以外はリテラル
+  auto operand = [&](const std::string& text, const script::ExpressionPointer& literal) -> script::ExpressionPointer {
+    if (!is_key(text)) return literal;
+    if (is_root_key(strip_braces(text))) fail(location, root_key_message);
+    return std::make_shared<script::Variable>(location, strip_braces(text));
+  };
 
-  // BT.CPP と同じく "1" を string とも int とも比べられるよう、変数の型に合わせて読む
-  script::Expression case_expression = operand(case_value, location);
-  if (case_expression.operation == script::Operation::Literal) {
-    case_expression.flexible = true;
-    case_expression.literal_type = script::Type::String;
-    case_expression.text = case_value;
-  }
+  auto condition = std::make_shared<script::Binary>(
+      location,
+      script::BinaryOperator::Equal,
+      operand(variable, script::read_literal(location, variable, script::Type::Unknown)),
+      // BT.CPP と同じく "1" を string とも int とも比べられるよう、変数の型に合わせて読む
+      operand(case_value, std::make_shared<script::CaseLiteral>(location, case_value)));
 
-  condition->children.push_back(std::move(case_expression));
-  context_.usage.conditions.push_back(condition.get());
+  context_.usage.conditions.push_back(condition);
   return condition;
 }
 
 void ScriptBuilder::check_expression(const script::Expression& expression) {
-  for (auto& child : expression.children) check_expression(child);
+  if (auto* variable = as<script::Variable>(expression); variable && is_root_key(variable->key)) fail(variable->location, root_key_message);
+  if (auto* call = as<script::Call>(expression)) check_call(*call);
+  if (auto* unary = as<script::Unary>(expression)) check_expression(*unary->operand);
 
-  if (expression.operation == script::Operation::Variable && is_root_key(expression.text)) {
-    fail(expression.location, at_message);
+  if (auto* binary = as<script::Binary>(expression)) {
+    check_expression(*binary->left);
+    check_expression(*binary->right);
   }
 
-  if (expression.operation != script::Operation::Call) return;
-
-  const NodeSchema* schema = context_.global.catalog.find(expression.text);
-  if (!schema && context_.global.strict) fail(expression.location, "unknown condition '" + expression.text + "'");
-  if (schema && schema->category != NodeCategory::Condition) {
-    fail(expression.location, "'" + expression.text + "' is not a condition (register it with register_condition)");
-  }
-
-  const auto& arguments = expression.arguments;
-  for (size_t index = 0; index < arguments.size(); index++) {
-    const script::CallArgument& argument = arguments[index];
-
-    for (size_t other = 0; other < index; other++) {
-      if (arguments[other].port == argument.port) fail(argument.location, "argument '" + argument.port + "' is given twice");
-    }
-    if (argument.is_key && is_root_key(argument.text)) fail(argument.location, at_message);
-
-    if (!schema) {
-      if (argument.is_key) context_.usage.key_uses.push_back({argument.text, nullptr, argument.location});
-      continue;
-    }
-
-    const NodeSchema::Port* port = schema->port(argument.port);
-    if (!port) fail(argument.location, expression.text + " has no port '" + argument.port + "'");
-
-    const std::string description = "port '" + argument.port + "' of " + expression.text;
-    if (argument.is_key) {
-      context_.usage.key_uses.push_back({argument.text, port->type, argument.location});
-    } else if (!port->type->parse) {
-      fail(argument.location, description + " is " + type_name(*port->type) + ", which cannot be written as a literal");
-    } else if (!context_.global.literals.readable(*port->type, argument.text)) {
-      fail(argument.location, description + ": cannot read '" + argument.text + "' as " + type_name(*port->type));
-    }
-  }
-
-  if (!schema) return;
-
-  for (auto& port : schema->ports) {
-    if (port.has_default) continue;
-
-    bool given = false;
-    for (auto& argument : arguments) given |= argument.port == port.name;
-    if (!given) fail(expression.location, expression.text + " requires argument '" + port.name + "'");
+  if (auto* conditional = as<script::Conditional>(expression)) {
+    check_expression(*conditional->condition);
+    check_expression(*conditional->when_true);
+    check_expression(*conditional->when_false);
   }
 }
 
-script::Expression ScriptBuilder::operand(const std::string& raw, const Location& location) const {
-  script::Expression expression;
-  expression.location = location;
-
-  if (!is_key(raw)) {
-    make_literal(expression, raw, script::Type::Unknown);
-    return expression;
+void ScriptBuilder::check_call(const script::Call& call) {
+  const ComponentSchema* schema = context_.global.registry.find(call.condition);
+  if (!schema && context_.global.strict) fail(call.location, "unknown condition '" + call.condition + "'");
+  if (schema && schema->category != ComponentCategory::Condition) {
+    fail(call.location, "'" + call.condition + "' is not a condition (register it with register_condition)");
   }
 
-  expression.operation = script::Operation::Variable;
-  expression.text = strip_braces(raw);
-  if (is_root_key(expression.text)) fail(location, at_message);
-  return expression;
+  const auto& arguments = call.arguments;
+  for (auto argument = arguments.begin(); argument != arguments.end(); ++argument) {
+    const bool is_repeated = std::any_of(arguments.begin(), argument, [&](auto& other) { return other.port == argument->port; });
+    if (is_repeated) fail(argument->location, "argument '" + argument->port + "' is given twice");
+
+    check_argument(call, *argument, schema);
+  }
+
+  if (!schema) return;
+  for (auto& port : schema->ports) {
+    if (port.has_default) continue;
+
+    const bool is_given = std::any_of(arguments.begin(), arguments.end(), [&](auto& argument) { return argument.port == port.name; });
+    if (!is_given) fail(call.location, call.condition + " requires argument '" + port.name + "'");
+  }
+}
+
+void ScriptBuilder::check_argument(const script::Call& call, const script::CallArgument& argument, const ComponentSchema* schema) {
+  if (argument.is_key && is_root_key(argument.text)) fail(argument.location, root_key_message);
+
+  const ComponentSchema::Port* port = schema ? schema->port(argument.port) : nullptr;
+  if (schema && !port) fail(argument.location, call.condition + " has no port '" + argument.port + "'");
+
+  if (argument.is_key) {
+    context_.usage.key_uses.push_back({argument.text, port ? port->type : nullptr, argument.location});
+  } else if (port) {
+    const std::string description = "port '" + argument.port + "' of " + call.condition;
+    context_.global.literals.check(argument.location, description, *port->type, type_name(*port->type), argument.text);
+  }
 }
 
 }  // namespace kodama::builder

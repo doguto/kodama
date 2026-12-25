@@ -8,7 +8,7 @@
 #include "builder/analyzer/key_type.hpp"
 #include "builder/analyzer/node_remapper.hpp"
 #include "builder/analyzer/tree_analyzer.hpp"
-#include "builder/helper/key_notation_helper.hpp"
+#include "builder/analyzer/key_notation.hpp"
 #include "builder/type_name.hpp"
 
 namespace kodama::builder {
@@ -16,7 +16,7 @@ namespace kodama::builder {
 using xml::Element;
 
 void Analyzer::check(const std::vector<const Element*>& documents) {
-  GlobalContext context(catalog_, options_.strict);
+  GlobalContext context(registry_, options_.strict);
   analyze_trees(context, documents, {});
 }
 
@@ -29,7 +29,7 @@ ir::Tree Analyzer::analyze(const Element& document, const std::string_view entry
 ir::Tree Analyzer::analyze(const std::vector<const Element*>& documents, std::string_view entry_tree_id) {
   if (entry_tree_id.empty()) throw Error("the id of the entry tree is required");
 
-  GlobalContext context(catalog_, options_.strict);
+  GlobalContext context(registry_, options_.strict);
   analyze_trees(context, documents, entry_tree_id);
 
   const AnalyzedTree& analyzed = context.trees.find(entry_tree_id)->second;
@@ -91,7 +91,7 @@ void Analyzer::analyze_trees(GlobalContext& context, const std::vector<const Ele
     if (element->name != "Kodama") fail(*element, "root element must be <Kodama>");
 
     for (const auto& attribute_name : element->attributes | std::views::keys) {
-      fail(*element, "<Kodama> has no attribute '" + attribute_name + "'");
+      fail_unknown_attribute(*element, attribute_name);
     }
 
     for (auto& tree_element : element->children) {
@@ -102,7 +102,7 @@ void Analyzer::analyze_trees(GlobalContext& context, const std::vector<const Ele
       if (!id || id->empty()) fail(tree_element, "<Tree> requires 'id'");
 
       for (const auto& attribute_name : tree_element.attributes | std::views::keys) {
-        if (attribute_name != "id") fail(tree_element, "<Tree> has no attribute '" + attribute_name + "'");
+        if (attribute_name != "id") fail_unknown_attribute(tree_element, attribute_name);
       }
 
       auto [found, inserted] = context.definitions.emplace(*id, &tree_element);

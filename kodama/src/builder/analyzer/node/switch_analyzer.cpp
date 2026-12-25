@@ -1,62 +1,74 @@
 #include "builder/analyzer/node/switch_analyzer.hpp"
 
-#include <charconv>
-#include <regex>
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "builder/analyzer/diagnostics.hpp"
-#include "builder/analyzer/node_analyzer.hpp"
+#include "builder/analyzer/node/node_analyzer.hpp"
 #include "builder/analyzer/script_builder.hpp"
+#include "builder/ir/switch.hpp"
 
 namespace kodama::builder {
 
-std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element) const {
-  // SwitchN の case 数. Switch なら決めない
-  static const std::regex switch_pattern("Switch([0-9]*)");
-  std::smatch match;
-  if (!std::regex_match(element.name, match, switch_pattern)) fail(element, "unknown element <" + element.name + ">");
+namespace {
 
-  int expect = -1;
-  if (match[1].length() > 0) {
-    const std::string digits = match[1];
-    auto [parsed_end, error_code] = std::from_chars(digits.data(), digits.data() + digits.size(), expect);
-    if (error_code != std::errc() || expect < 1) fail(element, "unknown element <" + element.name + ">");
-  }
+constexpr std::string_view switch_name = "Switch";
 
-  const std::string& variable = require_attribute(element, "variable");
+// SwitchN の case の数。Switch なら決めない
+std::optional<int32_t> expected_case_count(const xml::Element& element) {
+  const std::string_view digits = std::string_view(element.name).substr(switch_name.size());
+  if (digits.empty()) return std::nullopt;
 
-  std::vector<const std::string*> cases;
-  for (int case_number = 1;; case_number++) {
-    const std::string* case_value = element.get_attribute_value("case_" + std::to_string(case_number));
-    if (!case_value) break;
-    cases.push_back(case_value);
-  }
+  const std::optional<int32_t> count = parse_integer(digits);
+  if (!count || *count < 1) fail(element, "unknown element <" + element.name + ">");
+  return count;
+}
+
+// case_1 から順に、途切れるまで
+std::vector<std::string> read_cases(const xml::Element& element) {
+  std::vector<std::string> cases;
+  while (const std::string* value = element.get_attribute_value("case_" + std::to_string(cases.size() + 1))) cases.push_back(*value);
 
   for (auto& [attribute_name, attribute_value] : element.attributes) {
-    bool ok = attribute_name == "variable";
-    for (size_t case_index = 0; case_index < cases.size(); case_index++) ok |= attribute_name == "case_" + std::to_string(case_index + 1);
-    if (!ok) fail(element, "<" + element.name + "> has no attribute '" + attribute_name + "'");
+    bool known = attribute_name == "variable";
+    for (size_t index = 0; index < cases.size(); index++) known |= attribute_name == "case_" + std::to_string(index + 1);
+    if (!known) fail_unknown_attribute(element, attribute_name);
   }
 
-  if (cases.empty()) fail(element, "<" + element.name + "> requires case_1");
+  return cases;
+}
 
-  if (expect > 0 && (int)cases.size() != expect) {
-    fail(element, "<" + element.name + "> requires case_1 .. case_" + std::to_string(expect));
+}  // namespace
+
+bool SwitchAnalyzer::is_switch(const std::string_view name) {
+  if (!name.starts_with(switch_name)) return false;
+
+  const std::string_view digits = name.substr(switch_name.size());
+  return std::all_of(digits.begin(), digits.end(), [](const char character) { return character >= '0' && character <= '9'; });
+}
+
+std::unique_ptr<ir::Node> SwitchAnalyzer::analyze(const xml::Element& element) const {
+  const std::optional<int32_t> expected = expected_case_count(element);
+  const std::string& variable = require_attribute(element, "variable");
+  const std::vector<std::string> case_values = read_cases(element);
+
+  if (case_values.empty()) fail(element, "<" + element.name + "> requires case_1");
+  if (expected && (int32_t)case_values.size() != *expected) {
+    fail(element, "<" + element.name + "> requires case_1 .. case_" + std::to_string(*expected));
+  }
+  if (element.children.size() != case_values.size() + 1) {
+    fail(element, "<" + element.name + "> needs " + std::to_string(case_values.size() + 1) + " children (one per case and a default)");
   }
 
-  if (element.children.size() != cases.size() + 1) {
-    fail(element, "<" + element.name + "> needs " + std::to_string(cases.size() + 1) + " children (one per case and a default)");
+  std::vector<script::ExpressionPointer> cases;
+  for (const std::string& value : case_values) {
+    cases.push_back(ScriptBuilder(context_).build_case_condition(variable, value, element.location));
   }
 
-  auto out = std::make_unique<ir::Control>();
-  out->name = element.name;
-  out->location = element.location;
-  out->kind = Kind::Switch;
-  out->parameter = (int32_t)cases.size();
-
-  for (auto* case_value : cases) out->cases.push_back(ScriptBuilder(context_).build_case_condition(variable, *case_value, element.location));
-  for (auto& child : element.children) out->children.push_back(NodeAnalyzer(context_).analyze(child));
-  return out;
+  return std::make_unique<ir::Switch>(element.name, element.location, std::move(cases), NodeAnalyzer(context_).analyze_children(element));
 }
 
 }  // namespace kodama::builder

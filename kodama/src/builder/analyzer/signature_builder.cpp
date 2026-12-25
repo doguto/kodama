@@ -6,7 +6,12 @@
 #include "builder/analyzer/diagnostics.hpp"
 #include "builder/analyzer/key_type.hpp"
 #include "builder/type_name.hpp"
-#include "script/check.hpp"
+#include "core/as.hpp"
+#include "script/ast/binary.hpp"
+#include "script/ast/conditional.hpp"
+#include "script/ast/unary.hpp"
+#include "script/ast/variable.hpp"
+#include "script/check/type_checker.hpp"
 
 namespace kodama::builder {
 
@@ -79,21 +84,27 @@ ir::Signature SignatureBuilder::build() const {
     environment[name] = {type, true};
   };
 
-  std::function<void(const script::Expression&)> walk = [&](const script::Expression& expression) {
-    if (expression.operation == script::Operation::Variable) check(expression.text, expression.location);
-    for (auto& child : expression.children) walk(child);
+  std::function<void(const script::Expression&)> check_variables = [&](const script::Expression& expression) {
+    if (auto* variable = as<script::Variable>(expression)) check(variable->key, variable->location);
+    if (auto* unary = as<script::Unary>(expression)) check_variables(*unary->operand);
+    if (auto* binary = as<script::Binary>(expression)) {
+      check_variables(*binary->left);
+      check_variables(*binary->right);
+    }
+    if (auto* conditional = as<script::Conditional>(expression)) {
+      check_variables(*conditional->condition);
+      check_variables(*conditional->when_true);
+      check_variables(*conditional->when_false);
+    }
   };
 
-  for (auto* condition : usage.conditions) walk(*condition);
-
-  for (auto* statements : usage.scripts) {
-    for (auto& statement : *statements) {
-      check(statement.variable, statement.location);
-      walk(statement.value);
-    }
+  for (auto& condition : usage.conditions) check_variables(*condition);
+  for (auto& statement : usage.statements) {
+    check(statement.variable, statement.location);
+    check_variables(*statement.value);
   }
 
-  script::infer(usage.conditions, usage.scripts, environment, context_.global.strict);
+  script::infer(usage.conditions, usage.statements, environment, context_.global.strict);
 
   ir::Signature out;
   auto add = [&](const std::string& key, const SlotType* type, bool exact) {

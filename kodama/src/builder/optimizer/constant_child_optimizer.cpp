@@ -1,41 +1,42 @@
 #include "builder/optimizer/constant_child_optimizer.hpp"
 
-#include <optional>
-
-#include "builder/helper/control_kind_helper.hpp"
-#include "builder/helper/replace_node_helper.hpp"
+#include "builder/ir/constant.hpp"
+#include "builder/ir/control.hpp"
+#include "core/as.hpp"
 
 namespace kodama::builder {
 
 bool ConstantChildOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
-  auto* control = ir::as<ir::Control>(*node);
-  if (!control || !is_sequential(control->kind)) return false;
+  auto* control = as<ir::Control>(*node);
+  if (!control) return false;
 
-  const Status continue_status = continue_status_of(control->kind);
+  // 子がこれを返す間は続け、逆の結果で止まる
+  const Status continue_status = control->kind == ir::ControlKind::Fallback ? Status::Failure : Status::Success;
   auto& children = control->children;
   bool changed = false;
 
   for (size_t index = 0; index < children.size();) {
-    const std::optional<Status> constant = constant_status(*children[index]);
+    auto* constant = as<ir::Constant>(*children[index]);
 
-    if (constant == continue_status) {
+    if (!constant) {
+      index++;
+      continue;
+    }
+
+    if (constant->status == continue_status) {
       children.erase(children.begin() + (long)index);
       changed = true;
       continue;
     }
 
     // 止める定数。後ろの子には届かない
-    if (constant) {
-      changed |= children.size() != index + 1;
-      children.resize(index + 1);
-      break;
-    }
-
-    index++;
+    changed |= children.size() != index + 1;
+    children.resize(index + 1);
+    break;
   }
 
   if (children.empty()) {
-    node = replace_with_constant_node(continue_status, *control);
+    node = std::make_unique<ir::Constant>(control->name, control->location, continue_status);
     return true;
   }
 

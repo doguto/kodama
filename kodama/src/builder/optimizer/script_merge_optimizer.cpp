@@ -3,20 +3,23 @@
 #include <iterator>
 #include <vector>
 
-#include "builder/helper/control_kind_helper.hpp"
+#include "builder/ir/control.hpp"
+#include "builder/ir/script.hpp"
+#include "core/as.hpp"
 
 namespace kodama::builder {
 
 bool ScriptMergeOptimizer::optimize(std::unique_ptr<ir::Node>& node) const {
-  auto* control = ir::as<ir::Control>(*node);
-  if (!control || !is_sequential(control->kind) || control->kind == Kind::Fallback) return false;
+  auto* control = as<ir::Control>(*node);
+  if (!control) return false;
+  if (control->kind != ir::ControlKind::Sequence && control->kind != ir::ControlKind::SequenceWithMemory) return false;
 
   std::vector<std::unique_ptr<ir::Node>> merged;
   bool changed = false;
 
   for (auto& child : control->children) {
-    auto* script = ir::as<ir::Script>(*child);
-    auto* previous = merged.empty() ? nullptr : ir::as<ir::Script>(*merged.back());
+    auto* script = as<ir::Script>(*child);
+    auto* previous = merged.empty() ? nullptr : as<ir::Script>(*merged.back());
     if (!script || !previous) {
       merged.push_back(std::move(child));
       continue;

@@ -3,7 +3,7 @@
 #include <utility>
 #include <vector>
 
-#include "builder/ir.hpp"
+#include "builder/ir/signature.hpp"
 
 namespace kodama::builder {
 
