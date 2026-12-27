@@ -61,13 +61,21 @@
 
 ### @ キー
 
-`{@key}` は、どの深さの SubTree からでも入口のツリーの `key` を指す.
+SubTree の引数に `{@key}` と書くと、どの深さからでも入口のツリーの `key` につながる.
 
 ```xml
+<Tree id="Main">
+  <SubTree id="Work"/>
+</Tree>
+<Tree id="Work">
+  <SubTree id="Recharge" battery="{@battery}"/>
+</Tree>
 <Tree id="Recharge">
-  <Charge battery="{@battery}" target="0.9"/>
+  <Charge battery="{battery}" target="0.9"/>
 </Tree>
 ```
+
+SubTree の引数以外では使えない.
 
 ## 複数ファイル
 

@@ -61,13 +61,21 @@ Keys in the callee are scoped to each call. Pass them as arguments to connect th
 
 ### @ keys
 
-`{@key}` refers to `key` of the entry tree from a SubTree at any depth.
+`{@key}` in a SubTree argument connects to `key` of the entry tree from any depth.
 
 ```xml
+<Tree id="Main">
+  <SubTree id="Work"/>
+</Tree>
+<Tree id="Work">
+  <SubTree id="Recharge" battery="{@battery}"/>
+</Tree>
 <Tree id="Recharge">
-  <Charge battery="{@battery}" target="0.9"/>
+  <Charge battery="{battery}" target="0.9"/>
 </Tree>
 ```
+
+It can only be used in SubTree arguments.
 
 ## Multiple files
 
